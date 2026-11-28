@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using Bastion.Modules.Housing.Application.ListOffers;
 using Bastion.Modules.Housing.Application.ListPlaces;
+using Bastion.Modules.Housing.Application.MarketStatistics;
 using Bastion.Modules.Housing.Application.Places;
 using Bastion.Modules.Housing.Domain;
 using Bastion.Platform.Abstractions;
@@ -56,7 +57,7 @@ public static class OfferEndpoints
             + "and how many offers the statistics leave out (excludedFromStatistics) or count (countedInStatistics).");
 
         app.MapGet("/offers/summary", async (
-            ListOffersHandler handler, CancellationToken cancellationToken, [AsParameters] OfferFilterQuery filter) =>
+            MarketStatisticsHandler handler, CancellationToken cancellationToken, [AsParameters] OfferFilterQuery filter) =>
             TypedResults.Ok(await handler.Summarize(filter.ToFilter(), cancellationToken)))
         .WithName("SummarizeHousingOffers")
         .WithSummary("Returns the typical price, price per m², rent, total monthly cost and area of the offers that match the filters: "
@@ -64,8 +65,8 @@ public static class OfferEndpoints
             + "(the rent field when plausible, or the amount the description states). The total cost is the price plus "
             + "the admin rent; rentSources counts its offers by where their rent comes from (Stated, Description, Included, Nominal, Estimated). "
             + "Every value leaves out the excluded offers (rooms, parking spaces, typos, sale or token prices, auctions, workers' quarters, "
-            + "prices per m² far outside their group: Tukey's fences, by default 3 × IQR of ln(price per m²), in the offer's group by rooms and place); count includes them and excluded "
-            + "counts them by reason.");
+            + "prices per m² far outside their group: Tukey's fences, by default 3 × IQR of ln(price per m²), in the offer's group by rooms and place); count includes them, excluded "
+            + "counts them by reason and counted is what is left.");
 
         app.MapGet("/features", () =>
             TypedResults.Ok(FeatureCategories.All.Select(f => new FeatureListItem(f, FeatureCategories.Of(f))).ToList()))

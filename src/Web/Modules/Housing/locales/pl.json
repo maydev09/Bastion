@@ -2,6 +2,7 @@
   "title": "Nieruchomości",
   "nav": {
     "offers": "Oferty",
+    "market": "Rynek",
     "collection": "Pobieranie danych"
   },
   "collection": {
@@ -346,7 +347,9 @@
     "pricePerM2": "Cena za m²",
     "populationBelow": "poniżej {{to}}",
     "populationRange": "{{from}}–{{to}}",
-    "populationFrom": "od {{from}}"
+    "populationFrom": "od {{from}}",
+    "building": "Budynek",
+    "floorHint": "-1 to suterena, 0 to parter."
   },
   "detail": {
     "back": "Wszystkie oferty",
@@ -592,7 +595,8 @@
     "few_one": "tylko {{count}} oferta",
     "few_few": "tylko {{count}} oferty",
     "few_many": "tylko {{count}} ofert",
-    "few_other": "tylko {{count}} oferty"
+    "few_other": "tylko {{count}} oferty",
+    "middle80": "80% ofert: {{low}}–{{high}}"
   },
   "shortcuts": {
     "title": "Skróty klawiszowe",
@@ -649,5 +653,86 @@
     "ranges": "Cena, razem z czynszem, cena za m² i metraż to zakres od–do; kliknięcie słupka na wykresie ustawia jego zakres, a drugie kliknięcie innego słupka go rozszerza.",
     "history": "W Historii zmian „Zmiany oferty” i „Cena obniżona” muszą być spełnione naraz.",
     "counts": "Liczba przy opcji mówi, ile ofert pokaże lista po jej zaznaczeniu, przy pozostałych filtrach bez zmian."
+  },
+  "viewSwitch": {
+    "label": "Widok",
+    "offers": "Oferty",
+    "market": "Rynek"
+  },
+  "marketPage": {
+    "title": "Rynek",
+    "loading": "Wczytywanie porównania…",
+    "groups_one": "{{count, number}} grupa",
+    "groups_few": "{{count, number}} grupy",
+    "groups_many": "{{count, number}} grup",
+    "groups_other": "{{count, number}} grupy",
+    "groupByLabel": "Porównaj według",
+    "groupBy": {
+      "Place": "Miejscowość",
+      "District": "Dzielnica",
+      "PlaceSize": "Wielkość miejscowości",
+      "Rooms": "Pokoje",
+      "Voivodeship": "Województwo",
+      "BuildingType": "Rodzaj budynku",
+      "BuildYear": "Rok budowy",
+      "Floor": "Piętro",
+      "Furnished": "Umeblowanie"
+    },
+    "groupByOption": {
+      "Place": "Miejscowość",
+      "District": "Dzielnica",
+      "PlaceSize": "Wielkość",
+      "Rooms": "Pokoje",
+      "Voivodeship": "Województwo",
+      "BuildingType": "Budynek",
+      "BuildYear": "Rok budowy",
+      "Floor": "Piętro",
+      "Furnished": "Umeblowanie"
+    },
+    "unknown": {
+      "Place": "Bez miejscowości",
+      "District": "Poza dzielnicami",
+      "PlaceSize": "Nieznana wielkość",
+      "Rooms": "Bez liczby pokoi",
+      "Voivodeship": "Bez województwa",
+      "BuildingType": "Bez rodzaju budynku",
+      "BuildYear": "Bez roku budowy",
+      "Floor": "Bez piętra",
+      "Furnished": "Szczegóły jeszcze niepobrane"
+    },
+    "offers": "Oferty",
+    "uncertain": "mało ofert",
+    "hint": "Mediana z dokładnością (±), a pod nią środkowa połowa ofert; po najechaniu 80% ofert. Szare grupy mają mniej niż {{min}} ofert. Kliknij wiersz, aby zobaczyć jego oferty.",
+    "placeGroups": "Lokalizacja",
+    "flatGroups": "Mieszkanie",
+    "buildYear": {
+      "upTo": "do {{max}}",
+      "from": "od {{min}}",
+      "range": "{{min}}–{{max}}"
+    },
+    "floor": {
+      "cellar": "Suterena",
+      "ground": "Parter",
+      "range": "Piętra {{min}}–{{max}}",
+      "from": "Piętro {{min}} i wyżej"
+    },
+    "furnished": {
+      "Yes": "Umeblowane",
+      "No": "Nieumeblowane",
+      "NotStated": "Nie podano"
+    },
+    "margin": "±{{percent}}%",
+    "spread": "80% ofert: {{p10}}–{{p90}}",
+    "spreadWithMedian": "80% ofert: {{p10}}–{{p90}}. Mediana z 95% pewnością: {{low}}–{{high}}."
+  },
+  "buildingTypeName": {
+    "Block": "Blok",
+    "Apartment": "Apartamentowiec",
+    "Tenement": "Kamienica",
+    "House": "Dom",
+    "Terraced": "Szeregowiec",
+    "Infill": "Plomba",
+    "Loft": "Loft",
+    "Other": "Inny budynek"
   }
 }

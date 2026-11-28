@@ -78,6 +78,11 @@ export function MarketSummary({ filter }: { filter: OfferFilter }) {
                 ` · ${t("summary.from", { count: spread.count })}`}
             </dd>
           )}
+          {spread && spread.count >= smallSample && (
+            <dd className={styles.detail}>
+              {t("summary.middle80", { low: low(spread.p10), high: show(spread.p90) })}
+            </dd>
+          )}
           {spread && note && <dd className={styles.detail}>{note}</dd>}
         </div>
       ))}

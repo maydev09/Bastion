@@ -1,0 +1,48 @@
+/* The grouping choice and, under it, how to read the table. */
+.toolbar {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+}
+
+/* The two sets of the choice side by side, one under the other when there is no room. */
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-6);
+  width: 100%;
+}
+
+/* A set shares its width equally between its options, so it gets a width that fits the longest of them (four
+   location options, five flat options) and never shrinks below it: without room for both, the second goes below. */
+.choice {
+  display: grid;
+  flex: none;
+  max-width: 100%;
+  gap: var(--space-1);
+
+  & > [role="group"] {
+    width: 34rem;
+    max-width: 100%;
+  }
+}
+
+.flatChoice > [role="group"] {
+  width: 42rem;
+}
+
+.choiceTitle {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+.hint {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 0.875rem;
+}
+
+/* Too few offers for a stable median: the values are shown, but grayed out. */
+.uncertain {
+  color: var(--color-muted);
+}

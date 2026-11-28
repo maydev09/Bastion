@@ -13,6 +13,7 @@ import { ToggleGroup } from "@shared/ui/ToggleGroup";
 import styles from "./OfferFilters.module.css";
 import {
   answers,
+  buildingTypes,
   countFilters,
   noFilter,
   placeRoles,
@@ -58,6 +59,7 @@ type SectionId =
   | "area"
   | "rooms"
   | "furnished"
+  | "building"
   | "features"
   | "history"
   | "data";
@@ -131,6 +133,11 @@ export function OfferFilters({ filter, onChange, onHide, previousVisit, searchRe
     area: [filter.areaMin, filter.areaMax].filter((v) => v != null).length,
     rooms: filter.rooms.length + (filter.roomsMin != null ? 1 : 0),
     furnished: filter.furnished ? 1 : 0,
+    building:
+      filter.buildingType.length +
+      [filter.buildYearMin, filter.buildYearMax, filter.floorMin, filter.floorMax].filter(
+        (v) => v != null,
+      ).length,
     features: filter.feature.length,
     history: (filter.changed != null ? 1 : 0) + (filter.priceCut ? 1 : 0),
     data: (filter.detailsFetched != null ? 1 : 0) + (filter.excludedFromStatistics != null ? 1 : 0),
@@ -385,6 +392,51 @@ export function OfferFilters({ filter, onChange, onHide, previousVisit, searchRe
             }
           />
           <p className={styles.hint}>{t("filters.furnishedHint")}</p>
+        </>,
+      )}
+
+      {section(
+        "building",
+        t("filters.building"),
+        <>
+          <div className={styles.group}>
+            <span className={styles.groupTitle}>{t("field.buildingType")}</span>
+            {buildingTypes.map((type) => (
+              <Checkbox
+                key={type}
+                checked={filter.buildingType.includes(type)}
+                onChange={(on) => set({ buildingType: toggle(filter.buildingType, type, on) })}
+                hint={shownCount(facets?.buildingTypes, type)}
+              >
+                {t(`buildingTypeName.${type}`)}
+              </Checkbox>
+            ))}
+          </div>
+          <div className={styles.group}>
+            <span className={styles.groupTitle}>{t("field.buildYear")}</span>
+            <Range
+              title={t("field.buildYear")}
+              unit=""
+              min={filter.buildYearMin}
+              max={filter.buildYearMax}
+              onChange={(buildYearMin, buildYearMax) => set({ buildYearMin, buildYearMax })}
+              histogram={null}
+              show={String}
+            />
+          </div>
+          <div className={styles.group}>
+            <span className={styles.groupTitle}>{t("field.floor")}</span>
+            <Range
+              title={t("field.floor")}
+              unit=""
+              min={filter.floorMin}
+              max={filter.floorMax}
+              onChange={(floorMin, floorMax) => set({ floorMin, floorMax })}
+              histogram={null}
+              show={String}
+            />
+            <p className={styles.hint}>{t("filters.floorHint")}</p>
+          </div>
         </>,
       )}
 

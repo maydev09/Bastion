@@ -108,6 +108,10 @@ LargeAreaM2 = 300
 ParkingMaxAreaM2 = 20    # a title about a parking space is one only when the area or the price is this small;
 ParkingMaxPrice = 700    # most such titles are flats with a parking space
 
+# The market view and the statistics tools (MarketStatisticsHandler).
+[Modules.Housing.MarketStatistics]
+MinGroupSize = 30        # a group with fewer offers counted in the statistics is marked uncertain
+
 # ----- Shared by all modules -----
 
 [Jobs]

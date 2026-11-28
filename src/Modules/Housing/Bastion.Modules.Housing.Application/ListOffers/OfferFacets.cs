@@ -22,6 +22,8 @@ public sealed record OfferFacets
 
     public required IReadOnlyDictionary<Answer, int> Furnished { get; init; }
 
+    public required IReadOnlyDictionary<BuildingType, int> BuildingTypes { get; init; }
+
     public required IReadOnlyDictionary<Feature, int> Features { get; init; }
 
     public required int Changed { get; init; }

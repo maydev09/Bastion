@@ -24,7 +24,7 @@ describe("Shell", () => {
     const targets = within(nav)
       .getAllByRole("link")
       .map((link) => link.getAttribute("href"));
-    expect(targets).toEqual(["/", "/housing/offers", "/housing/collection"]);
+    expect(targets).toEqual(["/", "/housing/offers", "/housing/market", "/housing/collection"]);
   });
 
   it("does not open the page of a disabled module", async () => {

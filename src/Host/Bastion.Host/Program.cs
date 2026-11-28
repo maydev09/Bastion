@@ -60,6 +60,8 @@ builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.Converters.Add(new JsonStringEnumConverter());
 });
 builder.Services.AddOpenApi();
+// Read-only tools for LLM clients over Streamable HTTP at /mcp; each enabled module adds its own (ADR 0021).
+builder.Services.AddMcpServer(options => options.ServerInstructions = McpInstructions.Text).WithHttpTransport();
 builder.Services.AddProblemDetails();
 builder.Services.AddValidation();
 
@@ -92,6 +94,7 @@ app.MapGet("/api/platform/modules", () => TypedResults.Ok(modules.Select(m => ne
 app.MapDatabaseStatus();
 app.MapAppVersion();
 app.MapModuleEndpoints(modules);
+app.MapMcp("/mcp");
 app.MapFallback("/api/{**path}", () => TypedResults.NotFound());
 app.MapFallbackToFile("index.html");
 

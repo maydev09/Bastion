@@ -1,6 +1,6 @@
 using Bastion.Modules.Housing.Domain;
 
-namespace Bastion.Modules.Housing.Application.ListOffers;
+namespace Bastion.Modules.Housing.Application.MarketStatistics;
 
 // What the offers of a filter typically cost and offer; a value no offer has is null.
 // Money is in PLN: offers priced in another currency are left out of it. Excluded offers (rooms, parking spaces, typos, see
@@ -8,6 +8,9 @@ namespace Bastion.Modules.Housing.Application.ListOffers;
 public sealed record OfferSummary
 {
     public required int Count { get; init; }
+
+    // The offers the values are computed from: Count without the excluded ones.
+    public required int Counted { get; init; }
 
     // The offers of Count the values leave out, by reason; a reason no offer has is missing.
     public required IReadOnlyDictionary<StatisticsExclusionReason, int> Excluded { get; init; }

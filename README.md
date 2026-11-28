@@ -130,6 +130,12 @@ Its scraping traffic goes through a VPN container (ADR 0019); secrets are encryp
    SSH access: `scripts/backup-pull.sh <user>@<server>` (to `~/bastion-backups`, or
    `$BASTION_BACKUP_DIR`). To restore a dump or test a backup, see
    [docs/disaster-recovery.md](docs/disaster-recovery.md).
+7. **Ask Claude about the data:** Bastion serves read-only MCP tools at `/mcp` (ADR 0021), from wherever the
+   UI opens. Add them to Claude Code once on your machine, with the address you open the UI with:
+
+   ```bash
+   claude mcp add --transport http bastion http://<server>:8080/mcp
+   ```
 
 ## License
 

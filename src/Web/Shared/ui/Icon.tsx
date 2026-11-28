@@ -22,6 +22,7 @@ const paths = {
   dashboard: "M2.5 2.5h4.5V7H2.5ZM9 2.5h4.5V7H9ZM2.5 9H7v4.5H2.5ZM9 9h4.5v4.5H9Z",
   house: "M2.5 7.5 8 3l5.5 4.5M4 6.5v7h3v-4h2v4h3v-7",
   list: "M6 4h7.5M6 8h7.5M6 12h7.5M2.5 4h.01M2.5 8h.01M2.5 12h.01",
+  chart: "M2.5 2.5v11h11M5.5 11V8M8.5 11V5M11.5 11V7",
   download: "M8 2.5v8M4.5 7 8 10.5 11.5 7M3 13.5h10",
   briefcase: "M2.5 5.5h11v7.5h-11ZM6 5.5v-2h4v2M2.5 9h11",
   info: "M8 14.5a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13ZM8 7.25v4M8 4.75h.01",
