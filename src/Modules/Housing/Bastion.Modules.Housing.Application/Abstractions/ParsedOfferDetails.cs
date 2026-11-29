@@ -22,7 +22,10 @@ public sealed record ParsedOfferDetails(
     string? Description = null,
     IReadOnlyList<Feature>? Features = null,
     Answer? Furnished = null,
-    IReadOnlyDictionary<string, string>? RejectedValues = null)
+    IReadOnlyDictionary<string, string>? RejectedValues = null,
+    string? SellerId = null,
+    OfferSellerType? SellerType = null,
+    string? SellerReference = null)
 {
     // An amount is money only with its currency.
     public OfferDetails ToDomain() => new(
@@ -41,5 +44,8 @@ public sealed record ParsedOfferDetails(
         Description,
         Features,
         Furnished,
-        RejectedValues);
+        RejectedValues,
+        SellerId,
+        SellerType,
+        SellerReference);
 }

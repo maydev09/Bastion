@@ -94,7 +94,15 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
          FROM housing.offer_change c
          WHERE c.offer_id = o.id AND c.changes ? 'price'
          ORDER BY c.changed_at DESC, c.id DESC
-         LIMIT 1) AS previous_price
+         LIMIT 1) AS previous_price,
+        (SELECT count(*)::int
+         FROM housing.offer_duplicate other
+         WHERE other.first_offer_id = coalesce((SELECT first_offer_id FROM housing.offer_duplicate WHERE offer_id = o.id), o.id)
+        ) AS other_listing_count,
+        (SELECT coalesce(flat_first.external_created_at, flat_first.created_at)
+         FROM housing.offer_duplicate dup
+         JOIN housing.offer flat_first ON flat_first.id = dup.first_offer_id
+         WHERE dup.offer_id = o.id) AS flat_listed_since
         """;
 
     // The monthly cost and the estimate of its rent, last in a row: each is read as its own object, from its first column
@@ -189,6 +197,25 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
     private const string DetailsFetchedCondition =
         "EXISTS (SELECT 1 FROM housing.offer_detail_fetch f WHERE f.offer_id = o.id AND f.fetched_at IS NOT NULL)";
 
+    // A flat one seller listed more than once (housing.offer_duplicate) is one offer: its newest listed listing that matches
+    // the filter. The listed listings with a newer one in their flat (its first offer and the offers matched with it) that
+    // matches it too are the older ones: so a filter that rules out the newest listing still finds an older one. Inside, o
+    // is the newer listing, so the filter's conditions apply to it. Found once per query, not per offer.
+    private static string BuildOlderListings(string where) => $"""
+        SELECT listing.id
+        FROM (SELECT first_offer_id AS flat, offer_id AS id FROM housing.offer_duplicate
+              UNION SELECT first_offer_id, first_offer_id FROM housing.offer_duplicate) listing
+        JOIN housing.offer older ON older.id = listing.id
+        WHERE older.removed_at IS NULL
+          AND EXISTS (
+              SELECT 1
+              FROM housing.offer_duplicate later
+              JOIN housing.offer o ON o.id = later.offer_id
+              WHERE later.first_offer_id = listing.flat
+                AND (o.created_at, o.id) > (older.created_at, older.id)
+                AND {where})
+        """;
+
     private const string ExcludedCondition = "EXISTS (SELECT 1 FROM housing.statistics_exclusion exclusion WHERE exclusion.offer_id = o.id)";
 
     // housing.offer_change keeps a price change as [old, new]; a price removed (new is null) is no cut.
@@ -204,7 +231,7 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
         SELECT {OfferColumns},
             o.deposit, o.deposit_currency, o.available_from, o.floor, o.building_floors,
             o.build_year, o.building_type, o.heating, o.condition, o.latitude, o.longitude, o.location_radius_m,
-            o.description, f.fetched_at AS details_fetched_at, {CostColumns}, {ExclusionColumns}
+            o.description, o.seller_type, f.fetched_at AS details_fetched_at, {CostColumns}, {ExclusionColumns}
         FROM housing.offer o
         LEFT JOIN housing.place p ON p.id = o.place_id
         LEFT JOIN housing.district d ON d.id = o.district_id
@@ -222,6 +249,17 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
         FROM housing.offer_change
         WHERE offer_id = @Id
         ORDER BY changed_at DESC, id DESC;
+
+        -- The listings of the offer's flat: its first offer and the offers matched with it; none when it has no other.
+        WITH flat AS (
+            SELECT coalesce((SELECT first_offer_id FROM housing.offer_duplicate WHERE offer_id = @Id), @Id) AS first_offer_id)
+        SELECT o.id, o.url, o.price, o.price_currency, o.external_created_at, o.created_at, o.removed_at, d.reason
+        FROM flat
+        JOIN housing.offer o ON o.id = flat.first_offer_id
+            OR o.id IN (SELECT offer_id FROM housing.offer_duplicate WHERE first_offer_id = flat.first_offer_id)
+        LEFT JOIN housing.offer_duplicate d ON d.offer_id = o.id
+        WHERE EXISTS (SELECT 1 FROM housing.offer_duplicate WHERE first_offer_id = flat.first_offer_id)
+        ORDER BY o.created_at, o.id;
         """;
 
     private const string NearbySql = """
@@ -269,7 +307,10 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
             location_radius_m = CASE WHEN @RejectedValues::jsonb ? 'location_radius_m' THEN NULL ELSE COALESCE(@LocationRadiusM, location_radius_m) END,
             description = COALESCE(@Description, description),
             furnished = COALESCE(@Furnished, furnished),
-            rejected_values = @RejectedValues::jsonb
+            rejected_values = @RejectedValues::jsonb,
+            seller_id = COALESCE(@SellerId, seller_id),
+            seller_type = COALESCE(@SellerType, seller_type),
+            seller_reference = COALESCE(@SellerReference, seller_reference)
         WHERE source_id = @SourceId AND external_id = @ExternalId
         RETURNING id
         """;
@@ -763,14 +804,17 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
     public async Task<IReadOnlyList<StatisticsRow>> ListStatisticsRowsAsync(
         OfferFilter filter, IReadOnlyList<PopulationRange> placeSizes, CancellationToken cancellationToken)
     {
+        // Also the older listings of a flat listed more than once: the statistics count them as left out.
+        var matching = BuildFilterWhere(filter, placeSizes);
         var sql = $"""
-            SELECT o.price, o.price_currency, o.area_m2, o.rooms,
+            SELECT o.id IN ({BuildOlderListings(matching)}) AS is_older_listing,
+                o.price, o.price_currency, o.area_m2, o.rooms,
                 p.id AS place_id, p.name AS place_name, p.kind AS place_kind, p.population, p.voivodeship,
                 coalesce(d.parent_id, d.id) AS district_id, coalesce(parent.name, d.name) AS district_name,
                 CASE WHEN d.parent_id IS NOT NULL THEN d.id END AS neighborhood_id,
                 o.building_type, o.build_year, o.floor, o.furnished,
                 mc.rent, mc.rent_source, mc.total AS total_cost, mc.currency AS cost_currency,
-                coalesce(o.external_created_at, o.created_at) AS listed_since,
+                coalesce(fo.external_created_at, fo.created_at, o.external_created_at, o.created_at) AS listed_since,
                 ex.reason AS exclusion_reason
             FROM housing.offer o
             LEFT JOIN housing.place p ON p.id = o.place_id
@@ -778,7 +822,9 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
             LEFT JOIN housing.district parent ON parent.id = d.parent_id
             LEFT JOIN housing.monthly_cost mc ON mc.offer_id = o.id
             LEFT JOIN housing.statistics_exclusion ex ON ex.offer_id = o.id
-            WHERE {BuildWhere(filter, placeSizes)}
+            LEFT JOIN housing.offer_duplicate dup ON dup.offer_id = o.id
+            LEFT JOIN housing.offer fo ON fo.id = dup.first_offer_id
+            WHERE {matching}
             """;
         await using var connection = await db.OpenConnectionAsync(cancellationToken);
         var rows = await connection.QueryAsync<StatisticsRow>(
@@ -824,10 +870,18 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
         });
     }
 
-    // Only the filters in use become conditions, so the plain list stays a plain query.
+    // The listed offers that match the filter, a flat listed more than once as one offer (see BuildOlderListings).
     private static string BuildWhere(OfferFilter filter, IReadOnlyList<PopulationRange> placeSizes)
     {
+        var matching = BuildFilterWhere(filter, placeSizes);
+        return $"{matching} AND o.id NOT IN ({BuildOlderListings(matching).Trim()})";
+    }
+
+    // Only the filters in use become conditions, so the plain list stays a plain query.
+    private static string BuildFilterWhere(OfferFilter filter, IReadOnlyList<PopulationRange> placeSizes)
+    {
         var conditions = new List<string> { "o.removed_at IS NULL" };
+
         var byPlace = filter.Voivodeships.Count > 0 || filter.PlaceIds.Count > 0 || filter.DistrictIds.Count > 0 || filter.NeighborhoodIds.Count > 0;
         if (byPlace && filter.WithoutPlace)
         {
@@ -992,7 +1046,8 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
         var changes = (await results.ReadAsync<(int Id, DateTimeOffset ChangedAt, string Changes)>())
             .Select(c => new OfferChange(c.Id, c.ChangedAt, ReadFieldChanges(c.Changes)))
             .ToList();
-        return (await WithNearbyAsync(connection, [offer with { Features = features, Changes = changes }], cancellationToken))[0];
+        var listings = (await results.ReadAsync<FlatListing>()).ToList();
+        return (await WithNearbyAsync(connection, [offer with { Features = features, Changes = changes, Listings = listings }], cancellationToken))[0];
     }
 
     private static OfferListItem AddCostAndExclusion(
@@ -1095,6 +1150,9 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
             details.Description,
             Furnished = (int?)details.Furnished,
             RejectedValues = details.RejectedValues is { } rejected ? JsonSerializer.Serialize(rejected) : null,
+            details.SellerId,
+            SellerType = (int?)details.SellerType,
+            details.SellerReference,
         }, transaction, cancellationToken: cancellationToken));
         if (offerId is null)
         {

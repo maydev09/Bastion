@@ -5,6 +5,9 @@ namespace Bastion.Modules.Housing.Application.Abstractions;
 // One listed offer as the statistics read it: the values they summarize and the groups it falls into.
 public sealed record StatisticsRow
 {
+    // A listing of a flat whose newer listing is listed too: the offer list does not show it, the statistics leave it out.
+    public bool IsOlderListing { get; init; }
+
     public decimal? Price { get; init; }
 
     public Currency? PriceCurrency { get; init; }
@@ -47,7 +50,7 @@ public sealed record StatisticsRow
 
     public Currency? CostCurrency { get; init; }
 
-    // The portal's first date of the offer, or ours when the portal gives none.
+    // The portal's first date of the flat's first offer (this one, or FirstOfferId's), or ours when the portal gives none.
     public DateTimeOffset ListedSince { get; init; }
 
     public StatisticsExclusionReason? ExclusionReason { get; init; }

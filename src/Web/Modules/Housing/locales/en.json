@@ -64,7 +64,8 @@
         "detailsRemoved": "Removed from the portal (410)",
         "detailsRetried": "Requests retried",
         "estimatedRents": "Fees estimated",
-        "excludedOffers": "Left out of statistics"
+        "excludedOffers": "Left out of statistics",
+        "duplicateOffers": "Repeated listings"
       }
     },
     "SyncAllOffers": {
@@ -83,7 +84,8 @@
         "detailsRemoved": "Removed from the portal (410)",
         "detailsRetried": "Requests retried",
         "estimatedRents": "Fees estimated",
-        "excludedOffers": "Left out of statistics"
+        "excludedOffers": "Left out of statistics",
+        "duplicateOffers": "Repeated listings"
       }
     },
     "ReparseOffers": {
@@ -118,7 +120,7 @@
     },
     "RecalculateDerivedData": {
       "name": "Recalculate costs and statistics exclusions",
-      "description": "Calculates again from the listed offers the typical rent per m² and the usual price ranges per m² of groups of offers, and with them the monthly cost (price + fees) of every listed offer and whether the statistics leave it out (rooms, parking spaces, wrong prices and areas). A saved offer gets both at once; this job refreshes all of them as the market moves.",
+      "description": "Calculates again from the listed offers the typical rent per m² and the usual price ranges per m² of groups of offers, and with them the monthly cost (price + fees) of every listed offer and whether the statistics leave it out (rooms, parking spaces, wrong prices and areas). A saved offer gets both at once; this job refreshes all of them as the market moves. It also joins the listings of one flat by the same seller (posted twice under the same number, or again after it was taken off, with nearly the same description), so the statistics count the flat once.",
       "counts": {
         "rentRates": "Rent rates of groups",
         "statedRents": "Fees stated",
@@ -137,7 +139,11 @@
         "auctions": "Auctions",
         "perPerson": "Workers' quarters, price per person",
         "rentForRenovation": "Rent for renovation",
-        "unusualPrices": "Unusual price"
+        "unusualPrices": "Unusual price",
+        "flatsWithDuplicates": "Flats with several listings",
+        "duplicateOffers": "Repeated listings",
+        "sameReference": "Same seller number",
+        "similarDescription": "Listed again"
       }
     },
     "RawCaptureRetention": {
@@ -423,6 +429,12 @@
     "placeRole": "Role",
     "population": "Residents",
     "source": "Portal",
+    "seller": "Seller",
+    "sellerType": {
+      "Agency": "real estate agency",
+      "Private": "private person",
+      "Developer": "developer"
+    },
     "addedOnPortal": "Added on the portal",
     "updatedOnPortal": "Changed on the portal",
     "firstFetched": "First fetched",
@@ -451,6 +463,31 @@
     },
     "count_one": "{{count}} change",
     "count_other": "{{count}} changes"
+  },
+  "listings": {
+    "title": "Listings of this flat",
+    "since": "on the market since {{date}}",
+    "note": "The same seller listed this flat more than once. The offer list and the statistics show it once, as its newest listing, and count its time on the market from the first one.",
+    "current": "this offer",
+    "open": "fetched {{date}}",
+    "listed": "listed",
+    "first": "first listing",
+    "column": {
+      "listing": "Listing",
+      "addedOnPortal": "Added on portal",
+      "removed": "Taken off",
+      "price": "Price",
+      "reason": "Match"
+    },
+    "reason": {
+      "SameReference": "same seller number",
+      "SimilarDescription": "listed again, same description"
+    },
+    "mark_one": "+{{count}} listing of this flat",
+    "mark_other": "+{{count}} listings of this flat",
+    "markSince_one": "+{{count}} listing · on the market since {{date}}",
+    "markSince_other": "+{{count}} listings · on the market since {{date}}",
+    "markHint": "The same seller listed this flat more than once; the list shows the newest listing, all of them are on the offer card."
   },
   "field": {
     "title": "Title",
@@ -563,12 +600,17 @@
   },
   "summary": {
     "price": "Typical rent price",
-    "pricePerM2": "Typical per m²",
+    "pricePerM2": "Typical rent per m²",
     "rent": "Typical fees",
     "totalCost": "Typical total with fees",
+    "totalCostPerM2": "Typical total per m²",
     "rentSources": "estimated: {{estimated, number}} · from the description: {{description, number}}",
     "excluded_one": "without {{count, number}} offer left out of statistics",
     "excluded_other": "without {{count, number}} offers left out of statistics",
+    "duplicates_one": "without {{count, number}} repeated listing",
+    "duplicates_other": "without {{count, number}} repeated listings",
+    "duplicatesHint_one": "A flat listed more than once counts once: {{count, number}} older listing left out.",
+    "duplicatesHint_other": "Flats listed more than once count once: {{count, number}} older listings left out.",
     "allExcluded": "Typical prices count none of these offers: all of them are left out of statistics.",
     "area": "Typical area",
     "middle": "middle half: {{low}}–{{high}}",
@@ -576,7 +618,18 @@
     "from_other": "of {{count, number}} offers",
     "few_one": "only {{count}} offer",
     "few_other": "only {{count}} offers",
-    "middle80": "80% of offers: {{low}}–{{high}}"
+    "middle80": "80% of offers: {{low}}–{{high}}",
+    "typical": "Typical:",
+    "short": {
+      "price": "rent",
+      "rent": "fees",
+      "totalCost": "total",
+      "pricePerM2": "rent per m²",
+      "totalCostPerM2": "total per m²",
+      "area": "area"
+    },
+    "showDetails": "Show ranges and offer counts",
+    "hideDetails": "Fold to one line"
   },
   "shortcuts": {
     "title": "Keyboard shortcuts",

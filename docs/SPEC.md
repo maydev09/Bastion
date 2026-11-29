@@ -102,9 +102,15 @@ Replaces the legacy flat offers scraper.
   Next to the official status the user sees a size by population, with thresholds from
   configuration. Matching is portal-neutral: each source turns its own location format into
   a hint that one matcher resolves.
-- **Duplicates across portals:** offers that are probably the same flat on different
-  portals (or posted twice on one) are grouped, so the list shows one entry with links
-  to every source. A grouping is a suggestion: the user can confirm or split it.
+- **Duplicates of one seller:** offers of one seller that list one flat are stored as one flat (`offer_duplicate`,
+  recalculated at the end of every collecting run): posted twice under the seller's same number, or listed again after
+  the earlier listing was removed, with a nearly unchanged description. Both offers stay; the offer list, the filter
+  counts and the statistics show the flat once, as its newest listing, marked with the number of its other listings and
+  since when it has been on the market; the offer card lists every listing of the flat (the dates and prices of each). Offers of one seller listed at the same time under different numbers are different
+  flats (units of one building with a template text).
+- **Duplicates across sellers and portals:** offers that are probably the same flat listed by different agencies or on
+  different portals are grouped, so the list shows one entry with links to every source. A grouping is a suggestion:
+  the user can confirm or split it.
 - Triage: browse, filter and sort offers (the view, e.g. page, sort order and filters, is part of the
   link, so a copied link opens the same view). Filters: place and voivodeship (or offers whose location
   matched no place; the place search also finds places without offers and shows them grayed out), the district
@@ -216,7 +222,8 @@ and is extracted into the library when the job offers module needs it.
   server"); database backups are pulled to another machine (ADR 0020).
   The web UI has no login (single user, see AGENTS.md "Focus on the core problem");
   revisit only if Bastion is ever reachable from the internet.
-- Duplicate matching: which signals decide that two offers are the same (exact
-  checksum of key fields, or a similarity score over address, price, area, rooms,
-  title), and is a group stored or derived from the data? Decide before the
-  second portal of a module is added.
+- Duplicate matching across sellers and portals: which signals decide that two offers of different sellers are the
+  same flat? Their texts differ (each agency writes its own), and the point, area, price and build year alone tell a
+  flat poorly from its neighbors (2026-11-29); photos (a perceptual hash, which means downloading images) are the likely
+  strong signal, with a probability from attribute weights (record linkage). Groups are stored, as for one seller.
+  Decide in the next duplicates step, before the second portal of a module is added.

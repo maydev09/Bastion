@@ -4,6 +4,7 @@ namespace Bastion.Modules.Housing.Domain;
 // A separate record, because Offer holds the listing fields and its ListingHash covers only them.
 // Null means unknown and never clears a stored value; Features replace the stored set.
 // RejectedValues: implausible portal values by column name (build_year -> "195014"); they replace the stored ones, null means none.
+// SellerId: the seller's account on the portal; SellerReference: the seller's own number of the offer.
 public sealed record OfferDetails(
     Money? Rent = null,
     Money? Deposit = null,
@@ -20,4 +21,7 @@ public sealed record OfferDetails(
     string? Description = null,
     IReadOnlyList<Feature>? Features = null,
     Answer? Furnished = null,
-    IReadOnlyDictionary<string, string>? RejectedValues = null);
+    IReadOnlyDictionary<string, string>? RejectedValues = null,
+    string? SellerId = null,
+    OfferSellerType? SellerType = null,
+    string? SellerReference = null);

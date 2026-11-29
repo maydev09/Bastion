@@ -15,6 +15,7 @@ using Bastion.Modules.Housing.Application.ListOffers;
 using Bastion.Modules.Housing.Application.ListPlaces;
 using Bastion.Modules.Housing.Application.MarketStatistics;
 using Bastion.Modules.Housing.Application.MonthlyCosts;
+using Bastion.Modules.Housing.Application.OfferDuplicates;
 using Bastion.Modules.Housing.Application.StatisticsExclusions;
 using Bastion.Modules.Housing.Application.Places;
 using Bastion.Modules.Housing.Application.RawCaptures;
@@ -88,6 +89,10 @@ public sealed class HousingModule : IModule
             .Bind(moduleSection.GetSection(StatisticsExclusionOptions.Section))
             .ValidateDataAnnotations()
             .ValidateOnStart();
+        services.AddOptions<OfferDuplicateOptions>()
+            .Bind(moduleSection.GetSection(OfferDuplicateOptions.Section))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
         services.AddOptions<MarketStatisticsOptions>()
             .Bind(moduleSection.GetSection(MarketStatisticsOptions.Section))
             .ValidateDataAnnotations()
@@ -110,11 +115,13 @@ public sealed class HousingModule : IModule
         services.AddSingleton<IRawCaptureRepository, RawCaptureRepository>();
         services.AddSingleton<IMonthlyCostRepository, MonthlyCostRepository>();
         services.AddSingleton<IStatisticsExclusionRepository, StatisticsExclusionRepository>();
+        services.AddSingleton<IOfferDuplicateRepository, OfferDuplicateRepository>();
         services.AddSingleton<IRawCaptureFileStorage, RawCaptureFileStorage>();
         services.AddSingleton<RawCaptureService>();
         // Singletons: DerivedDataService holds the lock that lets one calculation run at a time.
         services.AddSingleton<MonthlyCostService>();
         services.AddSingleton<StatisticsExclusionService>();
+        services.AddSingleton<OfferDuplicateService>();
         services.AddSingleton<DerivedDataService>();
         services.AddTransient<ImportOffersHandler>();
         services.AddTransient<FetchDetailsHandler>();

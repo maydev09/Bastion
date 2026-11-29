@@ -38,6 +38,15 @@ In `__NEXT_DATA__` each listing item has `advertOwner` (name, contacts, photo) a
 masks the names, photos, contacts in free text and session values before a raw page is stored;
 the other fields of these objects (ids, types) stay.
 
+The detail page's `ad.owner` is the seller's account: a numeric `id` and a `type` (`agency`, `private`, `developer`),
+also for a private person. Bastion stores the id and the type with the offer (`offer.seller_id`, `seller_type`) to
+recognize one flat listed more than once by the same seller; never the name, phone or photo.
+`ad.referenceId` is the seller's own number of the offer (an agency's system), filled in about 80% of agency offers and
+6% of private ones (2026-11-29). An agency gives one number to one listing: the same number twice at the same time is the
+same flat posted twice, but a flat listed again after its listing was removed gets a new number (e.g. `100877`, then
+`540567`, then `255632`), and the units of one building often share a template text under consecutive numbers
+(`1877-5`, `1873-5`).
+
 ## Anti-bot measures
 
 Reported by others: `403` for requests from data centers (e.g. GitHub Actions runners).
