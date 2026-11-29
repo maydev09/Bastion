@@ -27,6 +27,7 @@
   },
   "status": {
     "loading": "Loading…",
+    "waitingForBackend": "Waiting for the backend to start…",
     "modulesFailed": "Could not load the list of modules. Is the backend running?",
     "notFound": "This page does not exist."
   },

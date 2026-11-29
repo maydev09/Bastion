@@ -27,6 +27,7 @@
   },
   "status": {
     "loading": "Wczytywanie…",
+    "waitingForBackend": "Czekam, aż backend wystartuje…",
     "modulesFailed": "Nie udało się wczytać listy modułów. Czy backend działa?",
     "notFound": "Nie ma takiej strony."
   },
