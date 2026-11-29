@@ -57,13 +57,6 @@ export function MarketSummary({ filter }: { filter: OfferFilter }) {
       noteHint: duplicates > 0 ? t("summary.duplicatesHint", { count: duplicates }) : undefined,
     },
     {
-      title: t("summary.pricePerM2"),
-      short: t("summary.short.pricePerM2"),
-      spread: summary.data.pricePerM2,
-      show: money,
-      low: whole,
-    },
-    {
       title: t("summary.rent"),
       short: t("summary.short.rent"),
       spread: summary.data.rent,
@@ -81,6 +74,13 @@ export function MarketSummary({ filter }: { filter: OfferFilter }) {
         estimated: summary.data.rentSources.Estimated ?? 0,
         description: summary.data.rentSources.Description ?? 0,
       }),
+    },
+    {
+      title: t("summary.pricePerM2"),
+      short: t("summary.short.pricePerM2"),
+      spread: summary.data.pricePerM2,
+      show: money,
+      low: whole,
     },
     {
       title: t("summary.area"),
