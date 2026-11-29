@@ -31,7 +31,7 @@ public sealed class HousingTools(MarketStatisticsHandler market, ListOffersHandl
         market.CompareGroups(ToFilter(filter), groupBy, ToPage(page, pageSize, PageRequest.MaxPageSize), sort, direction, cancellationToken);
 
     [McpServerTool(Name = "housing_summarize_offers", ReadOnly = true, Idempotent = true, OpenWorld = false, Destructive = false)]
-    [Description("Returns the typical price, price per m², admin rent, total monthly cost (price plus admin rent), area and days "
+    [Description("Returns the typical price, price per m², admin rent, total monthly cost (price plus admin rent) and its value per m², area and days "
         + "listed of the listed offers that match the filter: the median, the middle half (quartiles) and how many offers have "
         + "the value, with p10 and p90 and a 95% interval of the median. Money is in PLN. count includes the offers excluded from the statistics, excluded counts them by reason, "
         + "duplicates counts the older listings of flats listed more than once (each flat counts once), counted is what the values are computed from; "

@@ -24,7 +24,8 @@ public sealed class MarketStatisticsHandler(
         + "token prices, auctions, workers' quarters, prices per m² far outside their group by Tukey's fences) are in count but "
         + "left out of every value; excluded counts them by reason and counted is what is left. rent counts only known admin "
         + "rents (the plausible rent field, or the amount the description states). totalCost is the price plus the admin rent, "
-        + "where the rent may be estimated: rentSources says from where (Stated, Description, Included, Nominal, Estimated). "
+        + "where the rent may be estimated: rentSources says from where (Stated, Description, Included, Nominal, Estimated); "
+        + "totalCostPerM2 is that total per m² of area, pricePerM2 the price alone. "
         + "p10 and p90 bound the middle 80% of the offers. medianLow and medianHigh are a 95% interval of the median from the "
         + "order of the values (no distribution assumed): the median of other offers of the same kind would lie in it 95 times "
         + "in 100; medianMarginPercent is its wider half in percent of the median. "
@@ -382,6 +383,7 @@ public sealed class MarketStatisticsHandler(
             PricePerM2 = ComputeSpread(priced.Select(r => r.AreaM2 > 0 ? r.Price / r.AreaM2 : null)),
             Rent = ComputeSpread(costs.Where(r => r.RentSource is RentSource.Stated or RentSource.Description).Select(r => r.Rent)),
             TotalCost = ComputeSpread(costs.Select(r => r.TotalCost)),
+            TotalCostPerM2 = ComputeSpread(costs.Select(r => r.AreaM2 > 0 ? r.TotalCost / r.AreaM2 : null)),
             RentSources = costs.GroupBy(r => r.RentSource!.Value).ToDictionary(g => g.Key, g => g.Count()),
             AreaM2 = ComputeSpread(counted.Select(r => r.AreaM2)),
             DaysListed = ComputeSpread(counted.Select(r => (decimal?)(decimal)(now - r.ListedSince).TotalDays)),

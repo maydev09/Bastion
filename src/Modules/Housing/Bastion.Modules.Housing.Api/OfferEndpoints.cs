@@ -65,7 +65,7 @@ public static class OfferEndpoints
         .WithSummary("Returns the typical price, price per m², rent, total monthly cost and area of the offers that match the filters: "
             + "the median, the middle half and how many offers have the value. Money is in PLN. The rent counts only known rents "
             + "(the rent field when plausible, or the amount the description states). The total cost is the price plus "
-            + "the admin rent; rentSources counts its offers by where their rent comes from (Stated, Description, Included, Nominal, Estimated). "
+            + "the admin rent, and totalCostPerM2 that total per m²; rentSources counts its offers by where their rent comes from (Stated, Description, Included, Nominal, Estimated). "
             + "Every value leaves out the excluded offers (rooms, parking spaces, typos, sale or token prices, auctions, workers' quarters, "
             + "prices per m² far outside their group: Tukey's fences, by default 3 × IQR of ln(price per m²), in the offer's group by rooms and place); count includes them, excluded "
             + "counts them by reason; a flat one seller lists more than once counts once, with its newest listing (duplicates "

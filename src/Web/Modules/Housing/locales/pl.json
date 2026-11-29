@@ -618,9 +618,10 @@
   },
   "summary": {
     "price": "Typowa cena najmu",
-    "pricePerM2": "Typowo za m²",
+    "pricePerM2": "Typowy najem za m²",
     "rent": "Typowy czynsz",
     "totalCost": "Typowo razem z czynszem",
+    "totalCostPerM2": "Typowo razem za m²",
     "rentSources": "szacowany: {{estimated, number}} · z opisu: {{description, number}}",
     "excluded_one": "bez {{count, number}} oferty spoza statystyk",
     "excluded_few": "bez {{count, number}} ofert spoza statystyk",
@@ -649,9 +650,10 @@
     "typical": "Typowo:",
     "short": {
       "price": "najem",
-      "pricePerM2": "za m²",
       "rent": "czynsz",
       "totalCost": "razem",
+      "pricePerM2": "najem za m²",
+      "totalCostPerM2": "razem za m²",
       "area": "metraż"
     },
     "showDetails": "Pokaż zakresy i liczby ofert",

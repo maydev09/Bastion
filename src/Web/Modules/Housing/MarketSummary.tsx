@@ -83,6 +83,13 @@ export function MarketSummary({ filter }: { filter: OfferFilter }) {
       low: whole,
     },
     {
+      title: t("summary.totalCostPerM2"),
+      short: t("summary.short.totalCostPerM2"),
+      spread: summary.data.totalCostPerM2,
+      show: money,
+      low: whole,
+    },
+    {
       title: t("summary.area"),
       short: t("summary.short.area"),
       spread: summary.data.areaM2,

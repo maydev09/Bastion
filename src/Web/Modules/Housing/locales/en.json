@@ -600,9 +600,10 @@
   },
   "summary": {
     "price": "Typical rent price",
-    "pricePerM2": "Typical per m²",
+    "pricePerM2": "Typical rent per m²",
     "rent": "Typical fees",
     "totalCost": "Typical total with fees",
+    "totalCostPerM2": "Typical total per m²",
     "rentSources": "estimated: {{estimated, number}} · from the description: {{description, number}}",
     "excluded_one": "without {{count, number}} offer left out of statistics",
     "excluded_other": "without {{count, number}} offers left out of statistics",
@@ -621,9 +622,10 @@
     "typical": "Typical:",
     "short": {
       "price": "rent",
-      "pricePerM2": "per m²",
       "rent": "fees",
       "totalCost": "total",
+      "pricePerM2": "rent per m²",
+      "totalCostPerM2": "total per m²",
       "area": "area"
     },
     "showDetails": "Show ranges and offer counts",

@@ -30,6 +30,9 @@ public sealed record OfferSummary
     // The price plus the admin rent of the offers with a monthly cost (see OfferListItem.TotalCost).
     public Spread? TotalCost { get; init; }
 
+    // TotalCost per m² of area, of the same offers that have an area.
+    public Spread? TotalCostPerM2 { get; init; }
+
     // The offers in TotalCost by where their rent comes from (see OfferListItem.RentSource); a source no offer has is missing.
     public required IReadOnlyDictionary<RentSource, int> RentSources { get; init; }
 
