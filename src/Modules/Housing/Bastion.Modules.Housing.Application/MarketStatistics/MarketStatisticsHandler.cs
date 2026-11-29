@@ -28,9 +28,11 @@ public sealed class MarketStatisticsHandler(
         + "p10 and p90 bound the middle 80% of the offers. medianLow and medianHigh are a 95% interval of the median from the "
         + "order of the values (no distribution assumed): the median of other offers of the same kind would lie in it 95 times "
         + "in 100; medianMarginPercent is its wider half in percent of the median. "
-        + "daysListed is counted from the portal's first date of the offer, which sellers keep when they renew an offer. "
-        + "A group with fewer counted offers than minGroupSize is uncertain. The same flat listed by several agencies is "
-        + "still counted once per listing (about 3-5% of the offers).";
+        + "A flat one seller lists more than once (posted twice under the seller's same number, or listed again after the earlier "
+        + "offer was removed, with a nearly unchanged description) is one offer, its newest listing, as in the offer list; "
+        + "duplicates counts its older listings that are still listed, which count leaves out. daysListed is counted from the portal's first date of the flat's first offer, which sellers keep "
+        + "when they renew an offer. A group with fewer counted offers than minGroupSize is uncertain. The same flat listed by "
+        + "several agencies is still counted once per listing (about 3-5% of the offers).";
 
     // The Rooms group that also holds the offers with more rooms.
     private const int MoreRoomsFrom = 4;
@@ -61,7 +63,9 @@ public sealed class MarketStatisticsHandler(
     {
         var rows = await ListRowsAsync(filter, cancellationToken);
         var now = time.GetUtcNow();
-        var groups = SortGroups(BuildGroups(rows, filter, groupBy, now), groupBy, sort, direction);
+        // A group of only older listings (the newer listing of their flat lies in another group) has no offer.
+        var built = BuildGroups(rows, filter, groupBy, now).Where(g => g.Statistics.Count > 0).ToList();
+        var groups = SortGroups(built, groupBy, sort, direction);
         return new MarketComparison
         {
             GroupBy = groupBy,
@@ -361,16 +365,19 @@ public sealed class MarketStatisticsHandler(
 
     private static OfferSummary Summarize(IReadOnlyList<StatisticsRow> rows, DateTimeOffset now)
     {
-        var counted = rows.Where(r => r.ExclusionReason is null).ToList();
+        // A flat listed more than once is one offer, its newest listing, as in the offer list.
+        var offers = rows.Where(r => !r.IsOlderListing).ToList();
+        var counted = offers.Where(r => r.ExclusionReason is null).ToList();
         var priced = counted.Where(r => r.PriceCurrency == OfferFilter.PriceCurrency).ToList();
         var costs = counted.Where(r => r.CostCurrency == OfferFilter.PriceCurrency && r.TotalCost is not null).ToList();
         return new OfferSummary
         {
-            Count = rows.Count,
+            Count = offers.Count,
             Counted = counted.Count,
-            Excluded = rows.Where(r => r.ExclusionReason is not null)
+            Excluded = offers.Where(r => r.ExclusionReason is not null)
                 .GroupBy(r => r.ExclusionReason!.Value)
                 .ToDictionary(g => g.Key, g => g.Count()),
+            Duplicates = rows.Count - offers.Count,
             Price = ComputeSpread(priced.Select(r => r.Price)),
             PricePerM2 = ComputeSpread(priced.Select(r => r.AreaM2 > 0 ? r.Price / r.AreaM2 : null)),
             Rent = ComputeSpread(costs.Where(r => r.RentSource is RentSource.Stated or RentSource.Description).Select(r => r.Rent)),

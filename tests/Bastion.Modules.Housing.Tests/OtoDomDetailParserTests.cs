@@ -53,6 +53,28 @@ public class OtoDomDetailParserTests
     }
 
     [Test]
+    public void Reads_who_lists_the_offer()
+    {
+        const string page = """
+            <script id="__NEXT_DATA__" type="application/json">
+            {"props":{"pageProps":{"ad":{"id":1,"referenceId":"REFERENCE","owner":OWNER}}}}
+            </script>
+            """;
+        static string Page(string owner, string reference) => page.Replace("REFERENCE", reference).Replace("OWNER", owner);
+
+        var (_, agency) = OtoDomDetailParser.Parse(Page("""{"id":9854121,"type":"agency","name":"RentPlanet"}""", " 1877-5 "));
+        var (_, person) = OtoDomDetailParser.Parse(Page("""{"id":12153572,"type":"private","name":"***"}""", ""));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That((agency.SellerId, agency.SellerType, agency.SellerReference),
+                Is.EqualTo(("9854121", (OfferSellerType?)OfferSellerType.Agency, "1877-5")));
+            Assert.That((person.SellerId, person.SellerType, person.SellerReference),
+                Is.EqualTo(("12153572", (OfferSellerType?)OfferSellerType.Private, (string?)null)));
+        });
+    }
+
+    [Test]
     public void Leaves_unknown_and_missing_values_empty()
     {
         const string html = """

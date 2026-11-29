@@ -75,6 +75,15 @@
   color: var(--color-warning);
 }
 
+/* Under the title in the list: the flat has other listings. */
+.listings {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+  color: var(--color-muted);
+}
+
 /* On the offer card, above the description: why the statistics leave the offer out. */
 .exclusionNote {
   display: flex;

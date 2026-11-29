@@ -15,6 +15,7 @@ import { FilterChips } from "./FilterChips";
 import { MarketSummary } from "./MarketSummary";
 import { RentCell, TotalCostCell } from "./MonthlyCost";
 import styles from "./Housing.module.css";
+import { ListingsMark } from "./ListingsMark";
 import { ExclusionMark } from "./StatisticsExclusion";
 import { OfferFilters } from "./OfferFilters";
 import { offersQuery } from "./offersQuery";
@@ -123,6 +124,7 @@ export function OfferList() {
         cell: (offer) => (
           <>
             <OfferLink offer={offer} />
+            <ListingsMark offer={offer} />
             <ExclusionMark offer={offer} />
           </>
         ),

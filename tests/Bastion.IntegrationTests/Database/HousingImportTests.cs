@@ -939,6 +939,95 @@ public class HousingImportTests
     }
 
     [Test]
+    public async Task A_flat_one_seller_lists_twice_or_again_counts_once()
+    {
+        await using var factory = App(WithFakes);
+        using var client = factory.CreateClient();
+        await JobRuns.Run(client, ImportPlaces);
+        ParsedOffer Flat(string id, string title, decimal price) =>
+            new(id, title, new Uri($"https://www.otodom.pl/pl/oferta/offer-ID{id}"), PropertyType.Apartment, Transaction.Rent, At(10),
+                price, Currency.Pln, 45m, 2, LocationKey: WarszawaKey, Floor: 3);
+        const string text = "<p>Dwa pokoje na trzecim piętrze, balkon od południa, kuchnia z oknem, blisko metra i parku.</p>";
+        ParsedOfferDetails Seller(string seller, string? reference, string description) => new(
+            Latitude: 52.2297m, Longitude: 21.0122m, Description: description, SellerId: seller, SellerType: OfferSellerType.Agency,
+            SellerReference: reference);
+        _source.Pages = [[
+            Flat("1", "First listing", 3000m),
+            Flat("2", "Same number, posted twice", 3000m),
+            Flat("3", "Another unit of the building", 3000m),
+            Flat("4", "Another agency", 3000m),
+        ]];
+        _source.Details["1"] = Seller("100", "A-1", text);
+        _source.Details["2"] = Seller("100", "a-1", text);
+        // One template text for the units of a building: listed at the same time under another number, another flat.
+        _source.Details["3"] = Seller("100", "A-2", text);
+        _source.Details["4"] = Seller("200", "A-1", text);
+        await RunImport(client);
+
+        // The first listing is taken off and the flat comes again under a new number, its text nearly unchanged.
+        await Sql("UPDATE housing.offer SET removed_at = now() WHERE external_id = '1'");
+        _source.Pages = [[Flat("5", "Listed again", 2900m)]];
+        _source.Details["5"] = Seller("100", "A-9", text.Replace("</p>", " Od zaraz.</p>"));
+        var run = await JobRuns.Run(client, Import);
+        var again = await CardOf(client, "Listed again");
+        var other = await CardOf(client, "Another unit of the building");
+        var list = (await client.GetFromJsonAsync<PagedResult<OfferListItem>>("/api/housing/offers", Json))!;
+        var summary = await client.GetFromJsonAsync<OfferSummary>("/api/housing/offers/summary", Json);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(run.Summary!.Counts["duplicateOffers"], Is.EqualTo(2));
+            Assert.That(again.SellerType, Is.EqualTo(OfferSellerType.Agency));
+            Assert.That(again.Listings.Select(l => (l.Price, l.Reason, l.RemovedAt is null)), Is.EqualTo(new (decimal?, OfferDuplicateReason?, bool)[]
+            {
+                (3000m, null, false),
+                (3000m, OfferDuplicateReason.SameReference, true),
+                (2900m, OfferDuplicateReason.SimilarDescription, true),
+            }));
+            Assert.That(other.Listings, Is.Empty);
+            // Listed now: the flat twice (2 and 5), the other unit and the other agency's offer. The flat is one offer, its
+            // newest listing, which tells of the two others.
+            Assert.That(list.Items.Select(o => (o.Title, o.OtherListingCount)), Is.EquivalentTo(new[]
+            {
+                ("Listed again", 2), ("Another unit of the building", 0), ("Another agency", 0),
+            }));
+            Assert.That(list.Items.Single(o => o.Title == "Listed again").FlatListedSince, Is.EqualTo(At(10)));
+            Assert.That((summary!.Count, summary.Duplicates, summary.Counted, summary.Price!.Count), Is.EqualTo((3, 1, 3, 3)));
+        });
+    }
+
+    [Test]
+    public async Task Two_offers_that_come_at_once_after_one_was_removed_join_neither()
+    {
+        await using var factory = App(WithFakes);
+        using var client = factory.CreateClient();
+        await JobRuns.Run(client, ImportPlaces);
+        ParsedOffer Flat(string id, string title) =>
+            new(id, title, new Uri($"https://www.otodom.pl/pl/oferta/offer-ID{id}"), PropertyType.Apartment, Transaction.Rent, At(10),
+                3000m, Currency.Pln, 45m, 2, LocationKey: WarszawaKey, Floor: 3);
+        ParsedOfferDetails Unit(string reference) => new(
+            Latitude: 52.2297m, Longitude: 21.0122m, SellerId: "100", SellerType: OfferSellerType.Agency, SellerReference: reference,
+            Description: "<p>Nowe mieszkanie w apartamentowcu, dwa pokoje, balkon, garaż w cenie, blisko metra.</p>");
+        _source.Pages = [[Flat("1", "Unit rented out")]];
+        _source.Details["1"] = Unit("A-1");
+        await RunImport(client);
+        await Sql("UPDATE housing.offer SET removed_at = now() WHERE external_id = '1'");
+
+        // Two units of the same building with the template text come together: either could be the first one again.
+        _source.Pages = [[Flat("2", "Next unit"), Flat("3", "Another next unit")]];
+        _source.Details["2"] = Unit("A-2");
+        _source.Details["3"] = Unit("A-3");
+        var run = await JobRuns.Run(client, Import);
+        var next = await CardOf(client, "Next unit");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(run.Summary!.Counts["duplicateOffers"], Is.Zero);
+            Assert.That(next.Listings, Is.Empty);
+        });
+    }
+
+    [Test]
     public async Task A_nominal_rent_where_there_was_none_is_no_change()
     {
         await using var factory = App(WithFakes);

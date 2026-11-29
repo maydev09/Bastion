@@ -76,7 +76,7 @@ Spend effort only on what solves a real problem the maintainer has today
   `Section = "Jobs:<name>"`). Settings shared by several jobs keep their own section.
   A collecting job leaves complete data when it ends: the housing jobs `ImportNewOffers` and `SyncAllOffers` read the
   listing, then the detail pages that are due, then recalculate everything derived from the offers (group statistics,
-  monthly costs, statistics exclusions) through `DerivedDataService` (a few seconds; one at a time; it writes only rows
+  monthly costs, statistics exclusions, duplicates) through `DerivedDataService` (a few seconds; one at a time; it writes only rows
   that change). A new derived value joins that service, not a job of its own.
   A job that is renamed or replaced keeps its run history: a migration moves its runs to the successor when the work and
   the counts are the same (`UPDATE <schema>.job_run SET job = ...`); a job without one stays in the UI's job list
@@ -236,7 +236,8 @@ Update the matching file in the same change that makes it outdated:
   scraping toolkit (robots.txt check, one request at a time per host, backoff on
   429/503). Never store personal data of private persons (raw pages are stored anonymized
   by the portal's `IOfferSource.Anonymize`); store the link to the
-  portal's offer or contact page instead. Scrapers never log in to a portal.
+  portal's offer or contact page instead. The one exception is the seller's account id on the portal
+  (`offer.seller_id`, an opaque number), kept to recognize one flat listed twice; never a name, phone or photo. Scrapers never log in to a portal.
 - Before writing a scraper for a new portal, research its terms of service, `robots.txt`,
   account requirements, personal data and anti-bot measures, and record the facts in
   `docs/portals/<portal>.md`. No review, no scraper.

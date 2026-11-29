@@ -23,6 +23,14 @@ public sealed record OfferListItem
     // The price before the last recorded price change, so the list can show a cut or a rise; null without one.
     public decimal? PreviousPrice { get; init; }
 
+    // How many other listings the offer's flat has by the same seller, removed ones included (see Listings): the list shows
+    // a flat listed more than once as one offer, its newest listing. 0 for a flat listed once.
+    public int OtherListingCount { get; init; }
+
+    // The portal's first date of the flat's first listing (ours when the portal gives none), when this offer is a later
+    // listing of a flat; null otherwise: the flat has been on the market since then.
+    public DateTimeOffset? FlatListedSince { get; init; }
+
     public decimal? AreaM2 { get; init; }
 
     // In PriceCurrency; null without a price or an area.
@@ -115,4 +123,12 @@ public sealed record OfferListItem
 
     // Only on the offer card; newest first.
     public IReadOnlyList<OfferChange> Changes { get; init; } = [];
+
+    // Who lists the offer (from its detail page); only on the offer card.
+    public OfferSellerType? SellerType { get; init; }
+
+    // Only on the offer card: every listing of the same flat by its seller (this one included), the first seen first: the
+    // flat posted twice under the seller's same number, or listed again after an earlier listing was removed. Empty when the
+    // flat has no other listing. The statistics count the flat once.
+    public IReadOnlyList<FlatListing> Listings { get; init; } = [];
 }

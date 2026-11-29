@@ -68,7 +68,8 @@
         "detailsRemoved": "Zdjęte z portalu (410)",
         "detailsRetried": "Ponowione zapytania",
         "estimatedRents": "Czynsz szacowany",
-        "excludedOffers": "Poza statystykami"
+        "excludedOffers": "Poza statystykami",
+        "duplicateOffers": "Powtórzone ogłoszenia"
       }
     },
     "SyncAllOffers": {
@@ -87,7 +88,8 @@
         "detailsRemoved": "Zdjęte z portalu (410)",
         "detailsRetried": "Ponowione zapytania",
         "estimatedRents": "Czynsz szacowany",
-        "excludedOffers": "Poza statystykami"
+        "excludedOffers": "Poza statystykami",
+        "duplicateOffers": "Powtórzone ogłoszenia"
       }
     },
     "ReparseOffers": {
@@ -122,7 +124,7 @@
     },
     "RecalculateDerivedData": {
       "name": "Przelicz koszty i wykluczenia ze statystyk",
-      "description": "Liczy od nowa z wystawionych ofert typowe stawki czynszu za m² i typowe zakresy cen za m² grup ofert, a z nimi koszt miesięczny (cena + czynsz) każdej wystawionej oferty i to, czy statystyki ją pomijają (pokoje, miejsca parkingowe, błędne ceny i metraże). Zapisywana oferta dostaje jedno i drugie od razu; to zadanie odświeża wszystkie, gdy zmienia się rynek.",
+      "description": "Liczy od nowa z wystawionych ofert typowe stawki czynszu za m² i typowe zakresy cen za m² grup ofert, a z nimi koszt miesięczny (cena + czynsz) każdej wystawionej oferty i to, czy statystyki ją pomijają (pokoje, miejsca parkingowe, błędne ceny i metraże). Zapisywana oferta dostaje jedno i drugie od razu; to zadanie odświeża wszystkie, gdy zmienia się rynek. Łączy też ogłoszenia jednego mieszkania u tego samego sprzedawcy (wystawione dwa razy pod tym samym numerem albo ponownie po zdjęciu, z prawie tym samym opisem), żeby statystyki liczyły mieszkanie raz.",
       "counts": {
         "rentRates": "Stawki czynszu grup",
         "statedRents": "Czynsz podany",
@@ -141,7 +143,11 @@
         "auctions": "Licytacje",
         "perPerson": "Kwatery, cena za osobę",
         "rentForRenovation": "Najem za remont",
-        "unusualPrices": "Nietypowa cena"
+        "unusualPrices": "Nietypowa cena",
+        "flatsWithDuplicates": "Mieszkania z kilkoma ogłoszeniami",
+        "duplicateOffers": "Powtórzone ogłoszenia",
+        "sameReference": "Ten sam numer sprzedawcy",
+        "similarDescription": "Wystawione ponownie"
       }
     },
     "RawCaptureRetention": {
@@ -435,6 +441,12 @@
     "placeRole": "Funkcja",
     "population": "Mieszkańcy",
     "source": "Portal",
+    "seller": "Sprzedawca",
+    "sellerType": {
+      "Agency": "biuro nieruchomości",
+      "Private": "osoba prywatna",
+      "Developer": "deweloper"
+    },
     "addedOnPortal": "Dodano na portalu",
     "updatedOnPortal": "Zmieniono na portalu",
     "firstFetched": "Pierwszy raz pobrano",
@@ -465,6 +477,35 @@
     "count_few": "{{count}} zmiany",
     "count_many": "{{count}} zmian",
     "count_other": "{{count}} zmiany"
+  },
+  "listings": {
+    "title": "Ogłoszenia tego mieszkania",
+    "since": "na rynku od {{date}}",
+    "note": "Ten sam sprzedawca wystawił to mieszkanie więcej niż raz. Lista ofert i statystyki pokazują je raz, jako najnowsze ogłoszenie, a czas na rynku liczą od pierwszego.",
+    "current": "ta oferta",
+    "open": "pobrane {{date}}",
+    "listed": "wystawione",
+    "first": "pierwsze ogłoszenie",
+    "column": {
+      "listing": "Ogłoszenie",
+      "addedOnPortal": "Dodano na portalu",
+      "removed": "Zdjęte",
+      "price": "Cena",
+      "reason": "Dopasowanie"
+    },
+    "reason": {
+      "SameReference": "ten sam numer sprzedawcy",
+      "SimilarDescription": "wystawione ponownie, ten sam opis"
+    },
+    "mark_one": "+{{count}} ogłoszenie tego mieszkania",
+    "mark_few": "+{{count}} ogłoszenia tego mieszkania",
+    "mark_many": "+{{count}} ogłoszeń tego mieszkania",
+    "mark_other": "+{{count}} ogłoszenia tego mieszkania",
+    "markSince_one": "+{{count}} ogłoszenie · na rynku od {{date}}",
+    "markSince_few": "+{{count}} ogłoszenia · na rynku od {{date}}",
+    "markSince_many": "+{{count}} ogłoszeń · na rynku od {{date}}",
+    "markSince_other": "+{{count}} ogłoszenia · na rynku od {{date}}",
+    "markHint": "Ten sam sprzedawca wystawił to mieszkanie więcej niż raz; lista pokazuje najnowsze ogłoszenie, wszystkie są na karcie oferty."
   },
   "field": {
     "title": "Tytuł",
@@ -585,6 +626,10 @@
     "excluded_few": "bez {{count, number}} ofert spoza statystyk",
     "excluded_many": "bez {{count, number}} ofert spoza statystyk",
     "excluded_other": "bez {{count, number}} oferty spoza statystyk",
+    "duplicates_one": "bez {{count, number}} powtórzonego ogłoszenia",
+    "duplicates_few": "bez {{count, number}} powtórzonych ogłoszeń",
+    "duplicates_many": "bez {{count, number}} powtórzonych ogłoszeń",
+    "duplicates_other": "bez {{count, number}} powtórzonego ogłoszenia",
     "allExcluded": "Typowe ceny nie liczą żadnej z tych ofert: wszystkie są poza statystykami.",
     "area": "Typowy metraż",
     "middle": "połowa ofert: {{low}}–{{high}}",

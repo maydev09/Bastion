@@ -38,8 +38,16 @@ export function MarketSummary({ filter }: { filter: OfferFilter }) {
       spread: summary.data.price,
       show: money,
       low: whole,
-      // Every value leaves out the offers that are no flat for a monthly rent or have wrong numbers.
-      note: excluded > 0 ? t("summary.excluded", { count: excluded }) : undefined,
+      // Every value leaves out the offers that are no flat for a monthly rent or have wrong numbers, and the older
+      // listings of a flat listed more than once.
+      note:
+        [
+          excluded > 0 && t("summary.excluded", { count: excluded }),
+          summary.data.duplicates > 0 &&
+            t("summary.duplicates", { count: summary.data.duplicates }),
+        ]
+          .filter(Boolean)
+          .join(" · ") || undefined,
     },
     { title: t("summary.pricePerM2"), spread: summary.data.pricePerM2, show: money, low: whole },
     { title: t("summary.rent"), spread: summary.data.rent, show: money, low: whole },
