@@ -175,6 +175,14 @@ const numberKeys = [
   "floorMin",
   "floorMax",
 ] as const;
+// The API takes these only as whole numbers.
+const wholeNumberKeys: readonly (typeof numberKeys)[number][] = [
+  "roomsMin",
+  "buildYearMin",
+  "buildYearMax",
+  "floorMin",
+  "floorMax",
+];
 
 // Unknown or broken values in a link are ignored, so an old link still opens a list.
 export function readView(params: URLSearchParams): OfferView {
@@ -233,8 +241,9 @@ export function readFilter(params: URLSearchParams): OfferFilter {
           : null,
   };
   for (const key of numberKeys) {
-    const value = params.get(key);
-    filter[key] = value && Number.isFinite(Number(value)) ? Number(value) : null;
+    const value = Number(params.get(key) || Number.NaN);
+    const valid = wholeNumberKeys.includes(key) ? Number.isInteger(value) : Number.isFinite(value);
+    filter[key] = valid ? value : null;
   }
   return filter;
 }

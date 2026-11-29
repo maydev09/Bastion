@@ -422,6 +422,8 @@ export function OfferFilters({ filter, onChange, onHide, previousVisit, searchRe
               onChange={(buildYearMin, buildYearMax) => set({ buildYearMin, buildYearMax })}
               histogram={null}
               show={String}
+              step={1}
+              format={yearFormat}
             />
           </div>
           <div className={styles.group}>
@@ -434,6 +436,8 @@ export function OfferFilters({ filter, onChange, onHide, previousVisit, searchRe
               onChange={(floorMin, floorMax) => set({ floorMin, floorMax })}
               histogram={null}
               show={String}
+              lowest={-1}
+              step={1}
             />
             <p className={styles.hint}>{t("filters.floorHint")}</p>
           </div>
@@ -580,6 +584,9 @@ export function OfferFilters({ filter, onChange, onHide, previousVisit, searchRe
   );
 }
 
+// A year without a thousands separator: 1990, not 1,990.
+const yearFormat: Intl.NumberFormatOptions = { useGrouping: false };
+
 type RangeProps = {
   title: string;
   unit: string;
@@ -589,9 +596,24 @@ type RangeProps = {
   // The spread of the value under the other filters; the chosen range is marked on it.
   histogram: Histogram | null | undefined;
   show: (value: number) => string;
+  // For whole numbers (build year, floor): the lowest value the fields take, step 1 and how the number is shown.
+  lowest?: number;
+  step?: number;
+  format?: Intl.NumberFormatOptions;
 };
 
-function Range({ title, unit, min, max, onChange, histogram, show }: RangeProps) {
+function Range({
+  title,
+  unit,
+  min,
+  max,
+  onChange,
+  histogram,
+  show,
+  lowest,
+  step,
+  format,
+}: RangeProps) {
   const { t } = useTranslation("housing");
   const edge = (index: number) => histogram!.from + index * histogram!.width;
   // A click picks the bar's range. With one bar picked, a click on another bar stretches the range
@@ -641,6 +663,9 @@ function Range({ title, unit, min, max, onChange, histogram, show }: RangeProps)
           placeholder={t("filters.min")}
           unit={unit}
           value={min}
+          min={lowest}
+          step={step}
+          format={format}
           onChange={(next) => onChange(next, max)}
         />
         <span aria-hidden="true">–</span>
@@ -649,6 +674,9 @@ function Range({ title, unit, min, max, onChange, histogram, show }: RangeProps)
           placeholder={t("filters.max")}
           unit={unit}
           value={max}
+          min={lowest}
+          step={step}
+          format={format}
           onChange={(next) => onChange(min, next)}
         />
       </div>

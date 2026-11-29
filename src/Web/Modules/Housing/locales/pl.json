@@ -702,7 +702,7 @@
     },
     "offers": "Oferty",
     "uncertain": "mało ofert",
-    "hint": "Mediana z dokładnością (±), a pod nią środkowa połowa ofert; po najechaniu 80% ofert. Szare grupy mają mniej niż {{min}} ofert. Kliknij wiersz, aby zobaczyć jego oferty.",
+    "hint": "Mediana z dokładnością (±), a pod nią środkowa połowa ofert; po najechaniu 80% ofert. Szare grupy mają mniej niż {{min}} ofert wliczonych do statystyk. Kliknij wiersz, aby zobaczyć jego oferty.",
     "placeGroups": "Lokalizacja",
     "flatGroups": "Mieszkanie",
     "buildYear": {

@@ -130,7 +130,7 @@ public sealed class MarketStatisticsHandler(
                 }).ToList();
 
             case MarketGroupBy.PlaceSize:
-                return rows.GroupBy(SizeOf).Select(g => Group(g, g.Key is { } size ? filter with { PlaceSizes = [size] } : null) with
+                return rows.GroupBy(FindPlaceSize).Select(g => Group(g, g.Key is { } size ? filter with { PlaceSizes = [size] } : null) with
                 {
                     Name = g.Key?.ToString(),
                     PlaceSize = g.Key,
@@ -248,7 +248,7 @@ public sealed class MarketStatisticsHandler(
         _ => $"{range.Min}-{range.Max}",
     };
 
-    private PlaceSize? SizeOf(StatisticsRow row) =>
+    private PlaceSize? FindPlaceSize(StatisticsRow row) =>
         row.Population is { } population ? sizes.Value.Of(row.PlaceKind, population) : null;
 
     // The filter narrowed to one place (or to the offers without a place), keeping the districts picked in it.
@@ -316,13 +316,23 @@ public sealed class MarketStatisticsHandler(
 
     private static List<MarketGroup> SortGroups(List<MarketGroup> groups, MarketGroupBy groupBy, MarketSort sort, SortDirection direction)
     {
-        // Ranges go by their values: "1945-1969" before "2020 or later", the cellar before the ground floor.
-        if (sort == MarketSort.Name && groupBy is MarketGroupBy.BuildYear or MarketGroupBy.Floor)
+        // Groups with an order of their own keep it, since the UI shows them by translated names: ranges by their start
+        // ("1945-1969" before "2020 or later", the cellar before the ground floor), sizes of place from the smallest,
+        // building types and answers in the order of their enums.
+        Func<MarketGroup, int>? orderOf = groupBy switch
         {
-            var ranged = groups.Where(g => g.Name is not null);
-            Func<MarketGroup, int> startOf = g => (groupBy == MarketGroupBy.BuildYear ? g.BuildYearMin : g.FloorMin) ?? int.MinValue;
-            var sortedByRange = direction == SortDirection.Ascending ? ranged.OrderBy(startOf) : ranged.OrderByDescending(startOf);
-            return [.. sortedByRange, .. groups.Where(g => g.Name is null)];
+            MarketGroupBy.BuildYear => g => g.BuildYearMin ?? int.MinValue,
+            MarketGroupBy.Floor => g => g.FloorMin ?? int.MinValue,
+            MarketGroupBy.PlaceSize => g => (int)g.PlaceSize!.Value,
+            MarketGroupBy.BuildingType => g => (int)g.BuildingType!.Value,
+            MarketGroupBy.Furnished => g => (int)g.Furnished!.Value,
+            _ => null,
+        };
+        if (sort == MarketSort.Name && orderOf is not null)
+        {
+            var ordered = groups.Where(g => g.Name is not null);
+            var sortedByOrder = direction == SortDirection.Ascending ? ordered.OrderBy(orderOf) : ordered.OrderByDescending(orderOf);
+            return [.. sortedByOrder, .. groups.Where(g => g.Name is null)];
         }
 
         if (sort == MarketSort.Name)
@@ -361,18 +371,18 @@ public sealed class MarketStatisticsHandler(
             Excluded = rows.Where(r => r.ExclusionReason is not null)
                 .GroupBy(r => r.ExclusionReason!.Value)
                 .ToDictionary(g => g.Key, g => g.Count()),
-            Price = SpreadOf(priced.Select(r => r.Price)),
-            PricePerM2 = SpreadOf(priced.Select(r => r.AreaM2 > 0 ? r.Price / r.AreaM2 : null)),
-            Rent = SpreadOf(costs.Where(r => r.RentSource is RentSource.Stated or RentSource.Description).Select(r => r.Rent)),
-            TotalCost = SpreadOf(costs.Select(r => r.TotalCost)),
+            Price = ComputeSpread(priced.Select(r => r.Price)),
+            PricePerM2 = ComputeSpread(priced.Select(r => r.AreaM2 > 0 ? r.Price / r.AreaM2 : null)),
+            Rent = ComputeSpread(costs.Where(r => r.RentSource is RentSource.Stated or RentSource.Description).Select(r => r.Rent)),
+            TotalCost = ComputeSpread(costs.Select(r => r.TotalCost)),
             RentSources = costs.GroupBy(r => r.RentSource!.Value).ToDictionary(g => g.Key, g => g.Count()),
-            AreaM2 = SpreadOf(counted.Select(r => r.AreaM2)),
-            DaysListed = SpreadOf(counted.Select(r => (decimal?)(decimal)(now - r.ListedSince).TotalDays)),
+            AreaM2 = ComputeSpread(counted.Select(r => r.AreaM2)),
+            DaysListed = ComputeSpread(counted.Select(r => (decimal?)(decimal)(now - r.ListedSince).TotalDays)),
         };
     }
 
     // The quantiles as PostgreSQL's percentile_cont computes them: linear interpolation between the two nearest values.
-    private static Spread? SpreadOf(IEnumerable<decimal?> values)
+    private static Spread? ComputeSpread(IEnumerable<decimal?> values)
     {
         var sorted = values.Where(v => v is not null).Select(v => v!.Value).Order().ToList();
         if (sorted.Count == 0)
@@ -380,7 +390,7 @@ public sealed class MarketStatisticsHandler(
             return null;
         }
 
-        decimal QuantileOf(decimal fraction)
+        decimal ComputeQuantile(decimal fraction)
         {
             var position = fraction * (sorted.Count - 1);
             var below = (int)Math.Floor(position);
@@ -388,17 +398,17 @@ public sealed class MarketStatisticsHandler(
             return Math.Round(sorted[below] + (position - below) * (sorted[above] - sorted[below]), 2);
         }
 
-        var median = QuantileOf(0.5m);
+        var median = ComputeQuantile(0.5m);
         var rank = FindMedianRank(sorted.Count);
         decimal? medianLow = rank > 0 ? Math.Round(sorted[rank - 1], 2) : null;
         decimal? medianHigh = rank > 0 ? Math.Round(sorted[^rank], 2) : null;
         return new Spread
         {
-            P10 = QuantileOf(0.1m),
-            Low = QuantileOf(0.25m),
+            P10 = ComputeQuantile(0.1m),
+            Low = ComputeQuantile(0.25m),
             Median = median,
-            High = QuantileOf(0.75m),
-            P90 = QuantileOf(0.9m),
+            High = ComputeQuantile(0.75m),
+            P90 = ComputeQuantile(0.9m),
             Count = sorted.Count,
             MedianLow = medianLow,
             MedianHigh = medianHigh,

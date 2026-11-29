@@ -672,7 +672,7 @@
     },
     "offers": "Offers",
     "uncertain": "few offers",
-    "hint": "The median with its accuracy (±), and under it the middle half of the offers; on hover, 80% of the offers. Gray groups have fewer than {{min}} offers. Click a row to see its offers.",
+    "hint": "The median with its accuracy (±), and under it the middle half of the offers; on hover, 80% of the offers. Gray groups have fewer than {{min}} offers counted in the statistics. Click a row to see its offers.",
     "placeGroups": "Location",
     "flatGroups": "Flat",
     "buildYear": {
