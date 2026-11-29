@@ -25,6 +25,7 @@ export function MarketSummary({ filter }: { filter: OfferFilter }) {
 
   const { count } = summary.data;
   const excluded = Object.values(summary.data.excluded).reduce((sum, n) => sum + (n ?? 0), 0);
+  const { duplicates } = summary.data;
   // E.g. only the offers left out are shown: the statistics count none of them.
   if (excluded === count) {
     return <p className={styles.allExcluded}>{t("summary.allExcluded")}</p>;
@@ -38,16 +39,15 @@ export function MarketSummary({ filter }: { filter: OfferFilter }) {
       spread: summary.data.price,
       show: money,
       low: whole,
-      // Every value leaves out the offers that are no flat for a monthly rent or have wrong numbers, and the older
-      // listings of a flat listed more than once.
+      // Every value leaves out the offers that are no flat for a monthly rent or have wrong numbers; the older listings
+      // of a flat listed more than once are said on hover, so the note keeps to one short line.
       note:
-        [
-          excluded > 0 && t("summary.excluded", { count: excluded }),
-          summary.data.duplicates > 0 &&
-            t("summary.duplicates", { count: summary.data.duplicates }),
-        ]
-          .filter(Boolean)
-          .join(" · ") || undefined,
+        excluded > 0
+          ? t("summary.excluded", { count: excluded })
+          : duplicates > 0
+            ? t("summary.duplicates", { count: duplicates })
+            : undefined,
+      noteHint: duplicates > 0 ? t("summary.duplicatesHint", { count: duplicates }) : undefined,
     },
     { title: t("summary.pricePerM2"), spread: summary.data.pricePerM2, show: money, low: whole },
     { title: t("summary.rent"), spread: summary.data.rent, show: money, low: whole },
@@ -72,7 +72,7 @@ export function MarketSummary({ filter }: { filter: OfferFilter }) {
 
   return (
     <dl className={styles.summary} data-busy={summary.isPlaceholderData}>
-      {tiles.map(({ title, spread, show, low, note }) => (
+      {tiles.map(({ title, spread, show, low, note, noteHint }) => (
         <div key={title} className={styles.tile} data-uncertain={isUncertain(spread) || undefined}>
           <dt>{title}</dt>
           <dd className={styles.value}>{spread ? show(spread.median) : "—"}</dd>
@@ -91,7 +91,11 @@ export function MarketSummary({ filter }: { filter: OfferFilter }) {
               {t("summary.middle80", { low: low(spread.p10), high: show(spread.p90) })}
             </dd>
           )}
-          {spread && note && <dd className={styles.detail}>{note}</dd>}
+          {spread && note && (
+            <dd className={styles.detail} title={noteHint}>
+              {note}
+            </dd>
+          )}
         </div>
       ))}
     </dl>

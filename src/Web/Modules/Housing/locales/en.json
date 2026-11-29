@@ -608,6 +608,8 @@
     "excluded_other": "without {{count, number}} offers left out of statistics",
     "duplicates_one": "without {{count, number}} repeated listing",
     "duplicates_other": "without {{count, number}} repeated listings",
+    "duplicatesHint_one": "A flat listed more than once counts once: {{count, number}} older listing left out.",
+    "duplicatesHint_other": "Flats listed more than once count once: {{count, number}} older listings left out.",
     "allExcluded": "Typical prices count none of these offers: all of them are left out of statistics.",
     "area": "Typical area",
     "middle": "middle half: {{low}}–{{high}}",
