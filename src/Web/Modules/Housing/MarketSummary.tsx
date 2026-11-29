@@ -1,7 +1,10 @@
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { components } from "@shared/api/schema";
+import { IconButton } from "@shared/ui/IconButton";
 import styles from "./MarketSummary.module.css";
 import { type OfferFilter } from "./offerView";
+import { readSummaryDetails, rememberSummaryDetails } from "./summaryDetails";
 import { useSummary } from "./useSummary";
 import { useFormat } from "./useFormat";
 
@@ -15,10 +18,13 @@ const mostOffers = 0.9;
 
 // What the offers of the current filters typically cost and offer: the median, and the range
 // of the middle half of them. Changing a filter shows at once how the market moves.
+// Folded, it is one line of medians that leaves the room to the list, each with its ranges and notes on hover;
+// unfolded, each value is a tile with them written out.
 export function MarketSummary({ filter }: { filter: OfferFilter }) {
   const { t } = useTranslation("housing");
   const format = useFormat();
   const summary = useSummary(filter);
+  const [details, setDetails] = useState(readSummaryDetails);
   if (!summary.data || summary.data.count === 0) {
     return null;
   }
@@ -36,6 +42,7 @@ export function MarketSummary({ filter }: { filter: OfferFilter }) {
   const tiles = [
     {
       title: t("summary.price"),
+      short: t("summary.short.price"),
       spread: summary.data.price,
       show: money,
       low: whole,
@@ -49,10 +56,23 @@ export function MarketSummary({ filter }: { filter: OfferFilter }) {
             : undefined,
       noteHint: duplicates > 0 ? t("summary.duplicatesHint", { count: duplicates }) : undefined,
     },
-    { title: t("summary.pricePerM2"), spread: summary.data.pricePerM2, show: money, low: whole },
-    { title: t("summary.rent"), spread: summary.data.rent, show: money, low: whole },
+    {
+      title: t("summary.pricePerM2"),
+      short: t("summary.short.pricePerM2"),
+      spread: summary.data.pricePerM2,
+      show: money,
+      low: whole,
+    },
+    {
+      title: t("summary.rent"),
+      short: t("summary.short.rent"),
+      spread: summary.data.rent,
+      show: money,
+      low: whole,
+    },
     {
       title: t("summary.totalCost"),
+      short: t("summary.short.totalCost"),
       spread: summary.data.totalCost,
       show: money,
       low: whole,
@@ -64,41 +84,92 @@ export function MarketSummary({ filter }: { filter: OfferFilter }) {
     },
     {
       title: t("summary.area"),
+      short: t("summary.short.area"),
       spread: summary.data.areaM2,
       show: format.area,
       low: format.number,
     },
   ];
 
+  // The lines under a value: how its offers spread, and what it leaves out.
+  const describe = ({ spread, show, low, note, noteHint }: (typeof tiles)[number]) =>
+    spread
+      ? [
+          spread.count < smallSample
+            ? t("summary.few", { count: spread.count })
+            : t("summary.middle", { low: low(spread.low), high: show(spread.high) }) +
+              (spread.count < count * mostOffers
+                ? ` · ${t("summary.from", { count: spread.count })}`
+                : ""),
+          spread.count >= smallSample &&
+            t("summary.middle80", { low: low(spread.p10), high: show(spread.p90) }),
+          note,
+          noteHint,
+        ].filter((line): line is string => Boolean(line))
+      : [];
+
+  const toggle = (
+    <IconButton
+      icon="chevronDown"
+      label={details ? t("summary.hideDetails") : t("summary.showDetails")}
+      aria-expanded={details}
+      className={styles.toggle}
+      onClick={() => {
+        setDetails(!details);
+        rememberSummaryDetails(!details);
+      }}
+    />
+  );
+
+  if (!details) {
+    return (
+      <div className={styles.line} data-busy={summary.isPlaceholderData}>
+        <span className={styles.lead}>{t("summary.typical")}</span>
+        <dl className={styles.values}>
+          {tiles.map((tile) => (
+            <div
+              key={tile.title}
+              className={styles.item}
+              title={[tile.title, ...describe(tile)].join("\n")}
+              data-uncertain={isUncertain(tile.spread) || undefined}
+            >
+              <dt>{tile.short}</dt>
+              <dd>{tile.spread ? tile.show(tile.spread.median) : "—"}</dd>
+            </div>
+          ))}
+        </dl>
+        {toggle}
+      </div>
+    );
+  }
+
   return (
-    <dl className={styles.summary} data-busy={summary.isPlaceholderData}>
-      {tiles.map(({ title, spread, show, low, note, noteHint }) => (
-        <div key={title} className={styles.tile} data-uncertain={isUncertain(spread) || undefined}>
-          <dt>{title}</dt>
-          <dd className={styles.value}>{spread ? show(spread.median) : "—"}</dd>
-          {spread && (
-            <dd className={styles.detail}>
-              {spread.count < smallSample
-                ? t("summary.few", { count: spread.count })
-                : t("summary.middle", { low: low(spread.low), high: show(spread.high) })}
-              {spread.count >= smallSample &&
-                spread.count < count * mostOffers &&
-                ` · ${t("summary.from", { count: spread.count })}`}
-            </dd>
-          )}
-          {spread && spread.count >= smallSample && (
-            <dd className={styles.detail}>
-              {t("summary.middle80", { low: low(spread.p10), high: show(spread.p90) })}
-            </dd>
-          )}
-          {spread && note && (
-            <dd className={styles.detail} title={noteHint}>
-              {note}
-            </dd>
-          )}
-        </div>
-      ))}
-    </dl>
+    <div className={styles.line} data-busy={summary.isPlaceholderData}>
+      <dl className={styles.summary}>
+        {tiles.map((tile) => (
+          <div
+            key={tile.title}
+            className={styles.tile}
+            data-uncertain={isUncertain(tile.spread) || undefined}
+          >
+            <dt>{tile.title}</dt>
+            <dd className={styles.value}>{tile.spread ? tile.show(tile.spread.median) : "—"}</dd>
+            {describe(tile)
+              .filter((line) => line !== tile.noteHint)
+              .map((line) => (
+                <dd
+                  key={line}
+                  className={styles.detail}
+                  title={line === tile.note ? tile.noteHint : undefined}
+                >
+                  {line}
+                </dd>
+              ))}
+          </div>
+        ))}
+      </dl>
+      {toggle}
+    </div>
   );
 }
 

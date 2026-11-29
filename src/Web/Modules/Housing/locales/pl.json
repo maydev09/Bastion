@@ -645,7 +645,17 @@
     "few_few": "tylko {{count}} oferty",
     "few_many": "tylko {{count}} ofert",
     "few_other": "tylko {{count}} oferty",
-    "middle80": "80% ofert: {{low}}–{{high}}"
+    "middle80": "80% ofert: {{low}}–{{high}}",
+    "typical": "Typowo:",
+    "short": {
+      "price": "najem",
+      "pricePerM2": "za m²",
+      "rent": "czynsz",
+      "totalCost": "razem",
+      "area": "metraż"
+    },
+    "showDetails": "Pokaż zakresy i liczby ofert",
+    "hideDetails": "Zwiń do jednej linii"
   },
   "shortcuts": {
     "title": "Skróty klawiszowe",

@@ -617,7 +617,17 @@
     "from_other": "of {{count, number}} offers",
     "few_one": "only {{count}} offer",
     "few_other": "only {{count}} offers",
-    "middle80": "80% of offers: {{low}}–{{high}}"
+    "middle80": "80% of offers: {{low}}–{{high}}",
+    "typical": "Typical:",
+    "short": {
+      "price": "rent",
+      "pricePerM2": "per m²",
+      "rent": "fees",
+      "totalCost": "total",
+      "area": "area"
+    },
+    "showDetails": "Show ranges and offer counts",
+    "hideDetails": "Fold to one line"
   },
   "shortcuts": {
     "title": "Keyboard shortcuts",
