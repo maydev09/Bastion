@@ -118,7 +118,9 @@ Its scraping traffic goes through a VPN container (ADR 0019); secrets are encryp
 
    It waits until CI has published the image for the newest commit (the server never builds
    one; until then nothing changes), backs up the database, updates the checkout, runs the setup
-   again (installs changed units, restarts Bastion) and waits until Bastion answers. When
+   again (installs changed units, restarts Bastion) and waits until Bastion answers and runs the
+   new image; otherwise it fails and prints how to roll back. It decides by the image the app runs,
+   not by the checkout, so it also finishes an update after a manual `git pull`. When
    Bastion is not running, the backup is skipped: the newest dump is the nightly one.
 4. **Roll back:** `sudo git checkout <older commit>` and `sudo systemctl restart bastion`; the next
    update returns to `master`.
