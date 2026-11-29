@@ -2,6 +2,7 @@
   "title": "Housing",
   "nav": {
     "offers": "Offers",
+    "market": "Market",
     "collection": "Data collection"
   },
   "collection": {
@@ -334,7 +335,9 @@
     "pricePerM2": "Price per m²",
     "populationBelow": "under {{to}}",
     "populationRange": "{{from}}–{{to}}",
-    "populationFrom": "{{from}} and more"
+    "populationFrom": "{{from}} and more",
+    "building": "Building",
+    "floorHint": "-1 is the cellar, 0 the ground floor."
   },
   "detail": {
     "back": "All offers",
@@ -572,7 +575,8 @@
     "from_one": "of {{count, number}} offer",
     "from_other": "of {{count, number}} offers",
     "few_one": "only {{count}} offer",
-    "few_other": "only {{count}} offers"
+    "few_other": "only {{count}} offers",
+    "middle80": "80% of offers: {{low}}–{{high}}"
   },
   "shortcuts": {
     "title": "Keyboard shortcuts",
@@ -621,5 +625,84 @@
     "ranges": "Price, total with fees, price per m² and area are a from–to range; a click on a bar of the chart sets its range, a click on another bar widens it.",
     "history": "In Change history, “Offer changes” and “Price cut” must both hold.",
     "counts": "The number next to a choice says how many offers the list shows once it is ticked, with the other filters as they are."
+  },
+  "viewSwitch": {
+    "label": "View",
+    "offers": "Offers",
+    "market": "Market"
+  },
+  "marketPage": {
+    "title": "Market",
+    "loading": "Loading the comparison…",
+    "groups_one": "{{count, number}} group",
+    "groups_other": "{{count, number}} groups",
+    "groupByLabel": "Compare by",
+    "groupBy": {
+      "Place": "Place",
+      "District": "District",
+      "PlaceSize": "Size of place",
+      "Rooms": "Rooms",
+      "Voivodeship": "Voivodeship",
+      "BuildingType": "Building type",
+      "BuildYear": "Build year",
+      "Floor": "Floor",
+      "Furnished": "Furnished"
+    },
+    "groupByOption": {
+      "Place": "Place",
+      "District": "District",
+      "PlaceSize": "Size",
+      "Rooms": "Rooms",
+      "Voivodeship": "Voivodeship",
+      "BuildingType": "Building",
+      "BuildYear": "Build year",
+      "Floor": "Floor",
+      "Furnished": "Furnished"
+    },
+    "unknown": {
+      "Place": "No place",
+      "District": "Outside districts",
+      "PlaceSize": "Unknown size",
+      "Rooms": "No room count",
+      "Voivodeship": "No voivodeship",
+      "BuildingType": "No building type",
+      "BuildYear": "No build year",
+      "Floor": "No floor",
+      "Furnished": "Details not fetched yet"
+    },
+    "offers": "Offers",
+    "uncertain": "few offers",
+    "hint": "The median with its accuracy (±), and under it the middle half of the offers; on hover, 80% of the offers. Gray groups have fewer than {{min}} offers counted in the statistics. Click a row to see its offers.",
+    "placeGroups": "Location",
+    "flatGroups": "Flat",
+    "buildYear": {
+      "upTo": "up to {{max}}",
+      "from": "{{min}} or later",
+      "range": "{{min}}–{{max}}"
+    },
+    "floor": {
+      "cellar": "Cellar",
+      "ground": "Ground floor",
+      "range": "Floors {{min}}–{{max}}",
+      "from": "Floor {{min}} and higher"
+    },
+    "furnished": {
+      "Yes": "Furnished",
+      "No": "Unfurnished",
+      "NotStated": "Not stated"
+    },
+    "margin": "±{{percent}}%",
+    "spread": "80% of offers: {{p10}}–{{p90}}",
+    "spreadWithMedian": "80% of offers: {{p10}}–{{p90}}. The median with 95% confidence: {{low}}–{{high}}."
+  },
+  "buildingTypeName": {
+    "Block": "Apartment block",
+    "Apartment": "Upscale apartment building",
+    "Tenement": "Tenement",
+    "House": "House",
+    "Terraced": "Terraced house",
+    "Infill": "Infill building",
+    "Loft": "Loft",
+    "Other": "Other building"
   }
 }

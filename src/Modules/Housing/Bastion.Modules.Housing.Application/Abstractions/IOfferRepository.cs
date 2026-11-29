@@ -32,9 +32,9 @@ public interface IOfferRepository
         IReadOnlyList<DateTimeOffset> countAddedSince,
         CancellationToken cancellationToken);
 
-    // now: the moment the days listed are counted to.
-    Task<OfferSummary> SummarizeAsync(
-        OfferFilter filter, IReadOnlyList<PopulationRange> placeSizes, DateTimeOffset now, CancellationToken cancellationToken);
+    // One row per listed offer that matches the filter, for the statistics to summarize.
+    Task<IReadOnlyList<StatisticsRow>> ListStatisticsRowsAsync(
+        OfferFilter filter, IReadOnlyList<PopulationRange> placeSizes, CancellationToken cancellationToken);
 
     // Also a removed offer; null when there is no offer with the id.
     Task<OfferListItem?> GetAsync(int id, CancellationToken cancellationToken);

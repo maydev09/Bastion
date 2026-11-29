@@ -11,6 +11,7 @@ using Bastion.Modules.Housing.Application.FetchDetails;
 using Bastion.Modules.Housing.Application.ImportOffers;
 using Bastion.Modules.Housing.Application.ListOffers;
 using Bastion.Modules.Housing.Application.ListPlaces;
+using Bastion.Modules.Housing.Application.MarketStatistics;
 using Bastion.Modules.Housing.Application.Places;
 using Bastion.Modules.Housing.Application.ReparseOffers;
 using Bastion.Modules.Housing.Domain;
@@ -21,6 +22,8 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using ModelContextProtocol.Client;
+using ModelContextProtocol.Protocol;
 using Npgsql;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
@@ -491,7 +494,7 @@ public class HousingImportTests
         Assert.Multiple(() =>
         {
             Assert.That(summary!.Count, Is.EqualTo(3));
-            Assert.That(summary.Price, Is.EqualTo(new Spread(2600m, 3000m, 3550m, 3)));
+            Assert.That(summary.Price, Is.EqualTo(new Spread { P10 = 2360m, Low = 2600m, Median = 3000m, High = 3550m, P90 = 3880m, Count = 3 }));
             Assert.That(summary.AreaM2!.Median, Is.EqualTo(50m));
             Assert.That(summary.Rent, Is.Null);
             Assert.That(summary.DaysListed!.Count, Is.EqualTo(3));
@@ -502,6 +505,138 @@ public class HousingImportTests
             Assert.That(cheap.AreaM2!.Counts.Sum(), Is.EqualTo(1));
             // An offer compared with the others is not one of them.
             Assert.That((others!.Count, others.Price!.Median), Is.EqualTo((2, 2600m)));
+        });
+    }
+
+    [Test]
+    public async Task Market_compares_groups_and_each_group_leads_to_exactly_its_offers()
+    {
+        await using var factory = App(WithFakes, ("Modules:Housing:MarketStatistics:MinGroupSize", "2"));
+        using var client = factory.CreateClient();
+        await JobRuns.Run(client, ImportPlaces);
+        _source.Pages = [[
+            Small with { LocationKey = WarszawaKey, DistrictName = "Mokotów", NeighborhoodName = "Stegny" },
+            Medium with { LocationKey = WarszawaKey, DistrictName = "Mokotów" },
+            Small with { ExternalId = "4", Title = "Wola apartment", Url = new Uri("https://www.otodom.pl/pl/oferta/wola-ID4"), LocationKey = WarszawaKey, DistrictName = "Wola" },
+            Medium with { ExternalId = "5", Title = "Big apartment", Url = new Uri("https://www.otodom.pl/pl/oferta/big-ID5"), LocationKey = WarszawaKey, Rooms = 5, PriceAmount = 6000m },
+            Large with { LocationKey = GoscicinoKey },
+            Small with { ExternalId = "6", Title = "Apartment somewhere" },
+        ]];
+        _source.Details["1"] = new ParsedOfferDetails(BuildingType: BuildingType.Block, BuildYear: 1975, Floor: 0, Furnished: Answer.Yes);
+        _source.Details["3"] = new ParsedOfferDetails(BuildingType: BuildingType.Block, BuildYear: 2021, Floor: 4, Furnished: Answer.No);
+        _source.Details["4"] = new ParsedOfferDetails(BuildingType: BuildingType.Tenement, BuildYear: 1930, Floor: 2, Furnished: Answer.Yes);
+        _source.Details["5"] = new ParsedOfferDetails(BuildingType: BuildingType.Apartment, BuildYear: 2022, Floor: 8, Furnished: Answer.Yes);
+        await RunImport(client);
+        var warszawa = (await client.GetFromJsonAsync<PlaceListItem[]>("/api/housing/places?search=warszawa", Json))!.Single();
+
+        var byPlace = await Market(client, "groupBy=Place");
+        var byDistrict = await Market(client, "groupBy=District");
+        var byRooms = await Market(client, "groupBy=Rooms&sort=Name&direction=Ascending");
+        var bySize = await Market(client, "groupBy=PlaceSize");
+        // Places and voivodeships join with OR: the Mazowieckie group of this filter is Warszawa only.
+        var byVoivodeship = await Market(client, $"groupBy=Voivodeship&place={warszawa.Id}&voivodeship=Pomorskie");
+        var byPrice = await Market(client, "groupBy=Place&sort=Price&direction=Descending");
+        var byBuildingType = await Market(client, "groupBy=BuildingType");
+        // The filter's own bound narrows the group's: the 2020-or-later group of this filter is 2022 only.
+        var byBuildYear = await Market(client, "groupBy=BuildYear&buildYearMax=2022&sort=Name&direction=Ascending");
+        var byFloor = await Market(client, "groupBy=Floor&sort=Name&direction=Ascending");
+        var byFurnished = await Market(client, "groupBy=Furnished");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(byPlace.Groups.Items.Select(g => (g.Name, g.Statistics.Count, g.Uncertain)), Is.EqualTo(new (string?, int, bool)[]
+            {
+                ("Warszawa", 4, false), ("Gościcino", 1, true), (null, 1, true),
+            }));
+            Assert.That(byPlace.Overall.Count, Is.EqualTo(6));
+            Assert.That(byPlace.Groups.Items[0].Statistics.Price!.Median, Is.EqualTo(2600m));
+            Assert.That(byDistrict.Groups.Items.Select(g => (g.PlaceName, g.Name, g.Statistics.Count)), Is.EquivalentTo(new (string?, string?, int)[]
+            {
+                ("Warszawa", "Mokotów", 2), ("Warszawa", "Wola", 1), ("Warszawa", null, 1), ("Gościcino", null, 1), (null, null, 1),
+            }));
+            // No filter lists the Warszawa offer outside any district; Gościcino has no districts, so its place filter does.
+            Assert.That(byDistrict.Groups.Items.Single(g => g is { PlaceName: "Warszawa", Name: null }).OffersQuery, Is.Null);
+            Assert.That(byDistrict.Groups.Items.Single(g => g.PlaceName == "Gościcino").OffersQuery, Is.Not.Null);
+            Assert.That(byRooms.Groups.Items.Select(g => (g.Name, g.Statistics.Count)), Is.EqualTo(new (string?, int)[]
+            {
+                ("1", 3), ("2", 1), ("3", 1), ("4+", 1),
+            }));
+            Assert.That(bySize.Groups.Items.Select(g => (g.PlaceSize, g.Statistics.Count)), Is.EquivalentTo(new (PlaceSize?, int)[]
+            {
+                (PlaceSize.Metropolis, 4), (PlaceSize.VeryLargeVillage, 1), (null, 1),
+            }));
+            Assert.That(byVoivodeship.Groups.Items.Select(g => (g.Voivodeship, g.Statistics.Count)), Is.EquivalentTo(new (Voivodeship?, int)[]
+            {
+                (Voivodeship.Mazowieckie, 4), (Voivodeship.Pomorskie, 1),
+            }));
+            Assert.That(byPrice.Groups.Items.Select(g => g.Name), Is.EqualTo(new string?[] { "Gościcino", "Warszawa", null }));
+            Assert.That(byBuildingType.Groups.Items.Select(g => (g.BuildingType, g.Statistics.Count)), Is.EquivalentTo(new (BuildingType?, int)[]
+            {
+                (BuildingType.Block, 2), (BuildingType.Tenement, 1), (BuildingType.Apartment, 1), (null, 2),
+            }));
+            Assert.That(byBuildYear.Groups.Items.Select(g => (g.Name, g.Statistics.Count)), Is.EqualTo(new (string?, int)[]
+            {
+                ("1944 or earlier", 1), ("1970-1989", 1), ("2020 or later", 2),
+            }));
+            Assert.That(byFloor.Groups.Items.Select(g => (g.FloorMin, g.FloorMax, g.Statistics.Count)), Is.EqualTo(new (int?, int?, int)[]
+            {
+                (0, 0, 1), (1, 3, 1), (4, 6, 1), (7, null, 1), (null, null, 2),
+            }));
+            Assert.That(byFurnished.Groups.Items.Select(g => (g.Furnished, g.Statistics.Count)), Is.EquivalentTo(new (Answer?, int)[]
+            {
+                (Answer.Yes, 3), (Answer.No, 1), (null, 2),
+            }));
+            // Six prices: the quantiles interpolate, and the 95% interval of their median runs from the lowest to the highest.
+            Assert.That(byPlace.Overall.Price, Is.EqualTo(new Spread
+            {
+                P10 = 2200m, Low = 2200m, Median = 2600m, High = 3825m, P90 = 5050m, Count = 6,
+                MedianLow = 2200m, MedianHigh = 6000m, MedianMarginPercent = 130.8m,
+            }));
+        });
+
+        // Every group that has a query lists exactly its own offers.
+        foreach (var group in new[] { byPlace, byDistrict, byRooms, bySize, byVoivodeship, byBuildingType, byBuildYear, byFloor, byFurnished }
+            .SelectMany(c => c.Groups.Items))
+        {
+            if (group.OffersQuery is { } query)
+            {
+                var offers = await client.GetFromJsonAsync<PagedResult<OfferListItem>>($"/api/housing/offers?{query}", Json);
+                Assert.That(offers!.TotalCount, Is.EqualTo(group.Statistics.Count), query);
+            }
+        }
+    }
+
+    [Test]
+    public async Task Mcp_tools_only_read_and_give_the_numbers_of_the_http_api()
+    {
+        await using var factory = App(WithFakes);
+        using var http = factory.CreateClient();
+        await JobRuns.Run(http, ImportPlaces);
+        _source.Pages = [[Small with { LocationKey = WarszawaKey }, Medium with { LocationKey = WarszawaKey }, Large with { LocationKey = GoscicinoKey }]];
+        await RunImport(http);
+        var transport = new HttpClientTransport(new HttpClientTransportOptions { Endpoint = new Uri(http.BaseAddress!, "/mcp") }, http);
+        await using var mcp = await McpClient.CreateAsync(transport);
+        var arguments = JsonSerializer.Deserialize<Dictionary<string, object?>>("""
+            { "groupBy": "Rooms", "filter": { "voivodeship": ["Mazowieckie"], "priceMax": 3000 } }
+            """);
+
+        var tools = await mcp.ListToolsAsync();
+        var called = await mcp.CallToolAsync("housing_compare_market", arguments);
+        var viaMcp = JsonSerializer.Deserialize<MarketComparison>(((TextContentBlock)called.Content.Single()).Text, Json);
+        var viaHttp = await Market(http, "groupBy=Rooms&voivodeship=Mazowieckie&priceMax=3000");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(tools.Select(t => t.Name), Is.SupersetOf(new[]
+            {
+                "housing_compare_market", "housing_summarize_offers", "housing_list_offers", "housing_get_offer",
+                "housing_search_places", "housing_list_districts",
+            }));
+            Assert.That(tools.Select(t => t.ProtocolTool.Annotations?.ReadOnlyHint), Is.All.True);
+            Assert.That(called.IsError, Is.Not.True);
+            Assert.That(viaMcp!.Groups.Items.Select(g => (g.Name, g.Statistics.Count)), Is.EqualTo(new (string?, int)[] { ("1", 1), ("2", 1) }));
+            Assert.That(viaMcp.Groups.Items.Select(g => g.Statistics), Is.EqualTo(viaHttp.Groups.Items.Select(g => g.Statistics)).Using<OfferSummary>(
+                (a, b) => JsonSerializer.Serialize(a, Json) == JsonSerializer.Serialize(b, Json)));
         });
     }
 
@@ -1795,6 +1930,9 @@ public class HousingImportTests
         var list = await client.GetFromJsonAsync<PagedResult<OfferListItem>>("/api/housing/offers?pageSize=100", Json);
         return (await client.GetFromJsonAsync<OfferListItem>($"/api/housing/offers/{list!.Items.Single(o => o.Title == title).Id}", Json))!;
     }
+
+    private static async Task<MarketComparison> Market(HttpClient client, string query) =>
+        (await client.GetFromJsonAsync<MarketComparison>($"/api/housing/market/groups?{query}", Json))!;
 
     private static async Task<OfferFacets> Facets(HttpClient client, string query) =>
         (await client.GetFromJsonAsync<OfferFacets>($"/api/housing/offers/facets{query}", Json))!;

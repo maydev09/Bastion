@@ -114,7 +114,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Returns the typical price, price per m², rent, total monthly cost and area of the offers that match the filters: the median, the middle half and how many offers have the value. Money is in PLN. The rent counts only known rents (the rent field when plausible, or the amount the description states). The total cost is the price plus the admin rent; rentSources counts its offers by where their rent comes from (Stated, Description, Included, Nominal, Estimated). Every value leaves out the excluded offers (rooms, parking spaces, typos, sale or token prices, auctions, workers' quarters, prices per m² far outside their group: Tukey's fences, by default 3 × IQR of ln(price per m²), in the offer's group by rooms and place); count includes them and excluded counts them by reason. */
+        /** Returns the typical price, price per m², rent, total monthly cost and area of the offers that match the filters: the median, the middle half and how many offers have the value. Money is in PLN. The rent counts only known rents (the rent field when plausible, or the amount the description states). The total cost is the price plus the admin rent; rentSources counts its offers by where their rent comes from (Stated, Description, Included, Nominal, Estimated). Every value leaves out the excluded offers (rooms, parking spaces, typos, sale or token prices, auctions, workers' quarters, prices per m² far outside their group: Tukey's fences, by default 3 × IQR of ln(price per m²), in the offer's group by rooms and place); count includes them, excluded counts them by reason and counted is what is left. */
         get: operations["SummarizeHousingOffers"];
         put?: never;
         post?: never;
@@ -218,6 +218,23 @@ export interface paths {
         };
         /** Returns one stored offer with its place and the nearest big cities, also a removed one. */
         get: operations["GetHousingOffer"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/housing/market/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Compares the listed offers that match the filters across groups: places, districts, sizes of place, rooms (1, 2, 3, 4+), voivodeships, building types, build-year ranges, floor ranges or furnished. Each group has its number of offers and, for the price, price per m², admin rent, total monthly cost (price plus admin rent) and area (PLN, m²), the median with its 95% interval, the middle half (quartiles) and the middle 80% (p10-p90); overall is all the offers together. A group with fewer counted offers than minGroupSize is uncertain. offersQuery is the /offers query that lists exactly the offers of a group. method says how the values are computed and what they leave out. The filter keys are the same as for /offers. */
+        get: operations["CompareHousingMarketGroups"];
         put?: never;
         post?: never;
         delete?: never;
@@ -517,6 +534,44 @@ export interface components {
             /** Format: date-time */
             serverTime: string;
         };
+        MarketComparison: {
+            groupBy: components["schemas"]["MarketGroupBy"];
+            /** Format: int32 */
+            minGroupSize: number;
+            method: string;
+            overall: components["schemas"]["OfferSummary"];
+            groups: components["schemas"]["PagedResultOfMarketGroup"];
+        };
+        MarketGroup: {
+            name?: null | string;
+            /** Format: int32 */
+            placeId?: null | number;
+            placeName?: null | string;
+            voivodeship?: null | components["schemas"]["Voivodeship"];
+            /** Format: int32 */
+            districtId?: null | number;
+            /** Format: int32 */
+            rooms?: null | number;
+            moreRooms?: null | boolean;
+            placeSize?: null | components["schemas"]["PlaceSize"];
+            buildingType?: null | components["schemas"]["BuildingType"];
+            /** Format: int32 */
+            buildYearMin?: null | number;
+            /** Format: int32 */
+            buildYearMax?: null | number;
+            /** Format: int32 */
+            floorMin?: null | number;
+            /** Format: int32 */
+            floorMax?: null | number;
+            furnished?: null | components["schemas"]["Answer"];
+            uncertain: boolean;
+            statistics: components["schemas"]["OfferSummary"];
+            offersQuery?: null | string;
+        };
+        /** @enum {unknown} */
+        MarketGroupBy: "Place" | "District" | "PlaceSize" | "Rooms" | "Voivodeship" | "BuildingType" | "BuildYear" | "Floor" | "Furnished";
+        /** @enum {unknown} */
+        MarketSort: "Offers" | "Name" | "Price" | "PricePerM2" | "Rent" | "TotalCost" | "AreaM2";
         ModuleInfo: {
             name: string;
             routePrefix: string;
@@ -564,6 +619,9 @@ export interface components {
                 [key: string]: number;
             };
             furnished: {
+                [key: string]: number;
+            };
+            buildingTypes: {
                 [key: string]: number;
             };
             features: {
@@ -670,6 +728,8 @@ export interface components {
         OfferSummary: {
             /** Format: int32 */
             count: number;
+            /** Format: int32 */
+            counted: number;
             excluded: {
                 [key: string]: number;
             };
@@ -685,6 +745,15 @@ export interface components {
         };
         PagedResultOfJobRun: {
             items: components["schemas"]["JobRun"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+            /** Format: int32 */
+            totalCount: number;
+        };
+        PagedResultOfMarketGroup: {
+            items: components["schemas"]["MarketGroup"][];
             /** Format: int32 */
             page: number;
             /** Format: int32 */
@@ -769,13 +838,23 @@ export interface components {
         Source: "OtoDom";
         Spread: {
             /** Format: double */
+            p10: number;
+            /** Format: double */
             low: number;
             /** Format: double */
             median: number;
             /** Format: double */
             high: number;
+            /** Format: double */
+            p90: number;
             /** Format: int32 */
             count: number;
+            /** Format: double */
+            medianLow?: null | number;
+            /** Format: double */
+            medianHigh?: null | number;
+            /** Format: double */
+            medianMarginPercent?: null | number;
         };
         StatisticsExclusionItem: {
             reason: components["schemas"]["StatisticsExclusionReason"];
@@ -857,31 +936,67 @@ export interface operations {
     ListHousingOffers: {
         parameters: {
             query?: {
+                /** @description Voivodeships by name, e.g. Mazowieckie. Places, districts and voivodeships together match offers in any of them. */
                 voivodeship?: components["schemas"]["Voivodeship"][];
+                /** @description Place ids (find them by name with the place search). */
                 place?: number[];
+                /** @description District ids of a place (from the place's districts); a picked district narrows its place to the picked districts. */
                 district?: number[];
+                /** @description Neighborhood ids (districts with a parentId); a picked neighborhood narrows its district. */
                 neighborhood?: number[];
+                /** @description true: also offers whose location matched no place. */
                 withoutPlace?: boolean;
+                /** @description Sizes of place by population, e.g. Metropolis, MediumTown, LargeVillage. */
                 size?: components["schemas"]["PlaceSize"][];
+                /** @description Places whose highest seat is any of these: VoivodeshipCapital, CountySeat, MunicipalitySeat. */
                 role?: components["schemas"]["PlaceRole"][];
+                /** @description Amenities, e.g. Balcony, Lift; all of them unless featureMatch is Any. */
                 feature?: components["schemas"]["Feature"][];
+                /** @description All (default) or Any of the amenities. */
                 featureMatch?: components["schemas"]["FeatureMatch"];
+                /** @description Lowest monthly asking price in PLN, inclusive. */
                 priceMin?: number;
+                /** @description Highest monthly asking price in PLN, inclusive. */
                 priceMax?: number;
+                /** @description Lowest price per m² in PLN, inclusive. */
                 pricePerM2Min?: number;
+                /** @description Highest price per m² in PLN, inclusive. */
                 pricePerM2Max?: number;
+                /** @description Lowest total monthly cost (price plus admin rent, stated or estimated) in PLN, inclusive. */
                 totalCostMin?: number;
+                /** @description Highest total monthly cost in PLN, inclusive. */
                 totalCostMax?: number;
+                /** @description Smallest area in m², inclusive. */
                 areaMin?: number;
+                /** @description Largest area in m², inclusive. */
                 areaMax?: number;
+                /** @description Room counts; with roomsMin, offers with any of them or at least roomsMin. */
                 rooms?: number[];
+                /** @description At least this many rooms. */
                 roomsMin?: number;
+                /** @description Yes, No or NotStated, as the offer page says. */
                 furnished?: components["schemas"]["Answer"];
+                /** @description Building types, e.g. Block, Tenement, Apartment. */
+                buildingType?: components["schemas"]["BuildingType"][];
+                /** @description Earliest build year, inclusive. */
+                buildYearMin?: number;
+                /** @description Latest build year, inclusive. */
+                buildYearMax?: number;
+                /** @description Lowest floor, inclusive; -1 is the cellar, 0 the ground floor. */
+                floorMin?: number;
+                /** @description Highest floor, inclusive; the portal gives no exact floor above 10. */
+                floorMax?: number;
+                /** @description Offers Bastion first saw at or after this moment (ISO 8601). */
                 addedSince?: string;
+                /** @description true: offers with a recorded change (price, description, ...); false: without one. */
                 changed?: boolean;
+                /** @description true: offers whose recorded history has a price cut. */
                 priceCut?: boolean;
+                /** @description true: offers whose detail page was fetched; false: not yet. */
                 detailsFetched?: boolean;
+                /** @description true: only offers the statistics leave out; false: only those they count. */
                 excludedFromStatistics?: boolean;
+                /** @description Leaves this offer id out, e.g. to compare an offer with the others. */
                 excludeOffer?: number;
                 page?: number;
                 pageSize?: number;
@@ -908,31 +1023,67 @@ export interface operations {
     CountHousingOfferFacets: {
         parameters: {
             query?: {
+                /** @description Voivodeships by name, e.g. Mazowieckie. Places, districts and voivodeships together match offers in any of them. */
                 voivodeship?: components["schemas"]["Voivodeship"][];
+                /** @description Place ids (find them by name with the place search). */
                 place?: number[];
+                /** @description District ids of a place (from the place's districts); a picked district narrows its place to the picked districts. */
                 district?: number[];
+                /** @description Neighborhood ids (districts with a parentId); a picked neighborhood narrows its district. */
                 neighborhood?: number[];
+                /** @description true: also offers whose location matched no place. */
                 withoutPlace?: boolean;
+                /** @description Sizes of place by population, e.g. Metropolis, MediumTown, LargeVillage. */
                 size?: components["schemas"]["PlaceSize"][];
+                /** @description Places whose highest seat is any of these: VoivodeshipCapital, CountySeat, MunicipalitySeat. */
                 role?: components["schemas"]["PlaceRole"][];
+                /** @description Amenities, e.g. Balcony, Lift; all of them unless featureMatch is Any. */
                 feature?: components["schemas"]["Feature"][];
+                /** @description All (default) or Any of the amenities. */
                 featureMatch?: components["schemas"]["FeatureMatch"];
+                /** @description Lowest monthly asking price in PLN, inclusive. */
                 priceMin?: number;
+                /** @description Highest monthly asking price in PLN, inclusive. */
                 priceMax?: number;
+                /** @description Lowest price per m² in PLN, inclusive. */
                 pricePerM2Min?: number;
+                /** @description Highest price per m² in PLN, inclusive. */
                 pricePerM2Max?: number;
+                /** @description Lowest total monthly cost (price plus admin rent, stated or estimated) in PLN, inclusive. */
                 totalCostMin?: number;
+                /** @description Highest total monthly cost in PLN, inclusive. */
                 totalCostMax?: number;
+                /** @description Smallest area in m², inclusive. */
                 areaMin?: number;
+                /** @description Largest area in m², inclusive. */
                 areaMax?: number;
+                /** @description Room counts; with roomsMin, offers with any of them or at least roomsMin. */
                 rooms?: number[];
+                /** @description At least this many rooms. */
                 roomsMin?: number;
+                /** @description Yes, No or NotStated, as the offer page says. */
                 furnished?: components["schemas"]["Answer"];
+                /** @description Building types, e.g. Block, Tenement, Apartment. */
+                buildingType?: components["schemas"]["BuildingType"][];
+                /** @description Earliest build year, inclusive. */
+                buildYearMin?: number;
+                /** @description Latest build year, inclusive. */
+                buildYearMax?: number;
+                /** @description Lowest floor, inclusive; -1 is the cellar, 0 the ground floor. */
+                floorMin?: number;
+                /** @description Highest floor, inclusive; the portal gives no exact floor above 10. */
+                floorMax?: number;
+                /** @description Offers Bastion first saw at or after this moment (ISO 8601). */
                 addedSince?: string;
+                /** @description true: offers with a recorded change (price, description, ...); false: without one. */
                 changed?: boolean;
+                /** @description true: offers whose recorded history has a price cut. */
                 priceCut?: boolean;
+                /** @description true: offers whose detail page was fetched; false: not yet. */
                 detailsFetched?: boolean;
+                /** @description true: only offers the statistics leave out; false: only those they count. */
                 excludedFromStatistics?: boolean;
+                /** @description Leaves this offer id out, e.g. to compare an offer with the others. */
                 excludeOffer?: number;
                 countAddedSince?: string[];
             };
@@ -956,31 +1107,67 @@ export interface operations {
     SummarizeHousingOffers: {
         parameters: {
             query?: {
+                /** @description Voivodeships by name, e.g. Mazowieckie. Places, districts and voivodeships together match offers in any of them. */
                 voivodeship?: components["schemas"]["Voivodeship"][];
+                /** @description Place ids (find them by name with the place search). */
                 place?: number[];
+                /** @description District ids of a place (from the place's districts); a picked district narrows its place to the picked districts. */
                 district?: number[];
+                /** @description Neighborhood ids (districts with a parentId); a picked neighborhood narrows its district. */
                 neighborhood?: number[];
+                /** @description true: also offers whose location matched no place. */
                 withoutPlace?: boolean;
+                /** @description Sizes of place by population, e.g. Metropolis, MediumTown, LargeVillage. */
                 size?: components["schemas"]["PlaceSize"][];
+                /** @description Places whose highest seat is any of these: VoivodeshipCapital, CountySeat, MunicipalitySeat. */
                 role?: components["schemas"]["PlaceRole"][];
+                /** @description Amenities, e.g. Balcony, Lift; all of them unless featureMatch is Any. */
                 feature?: components["schemas"]["Feature"][];
+                /** @description All (default) or Any of the amenities. */
                 featureMatch?: components["schemas"]["FeatureMatch"];
+                /** @description Lowest monthly asking price in PLN, inclusive. */
                 priceMin?: number;
+                /** @description Highest monthly asking price in PLN, inclusive. */
                 priceMax?: number;
+                /** @description Lowest price per m² in PLN, inclusive. */
                 pricePerM2Min?: number;
+                /** @description Highest price per m² in PLN, inclusive. */
                 pricePerM2Max?: number;
+                /** @description Lowest total monthly cost (price plus admin rent, stated or estimated) in PLN, inclusive. */
                 totalCostMin?: number;
+                /** @description Highest total monthly cost in PLN, inclusive. */
                 totalCostMax?: number;
+                /** @description Smallest area in m², inclusive. */
                 areaMin?: number;
+                /** @description Largest area in m², inclusive. */
                 areaMax?: number;
+                /** @description Room counts; with roomsMin, offers with any of them or at least roomsMin. */
                 rooms?: number[];
+                /** @description At least this many rooms. */
                 roomsMin?: number;
+                /** @description Yes, No or NotStated, as the offer page says. */
                 furnished?: components["schemas"]["Answer"];
+                /** @description Building types, e.g. Block, Tenement, Apartment. */
+                buildingType?: components["schemas"]["BuildingType"][];
+                /** @description Earliest build year, inclusive. */
+                buildYearMin?: number;
+                /** @description Latest build year, inclusive. */
+                buildYearMax?: number;
+                /** @description Lowest floor, inclusive; -1 is the cellar, 0 the ground floor. */
+                floorMin?: number;
+                /** @description Highest floor, inclusive; the portal gives no exact floor above 10. */
+                floorMax?: number;
+                /** @description Offers Bastion first saw at or after this moment (ISO 8601). */
                 addedSince?: string;
+                /** @description true: offers with a recorded change (price, description, ...); false: without one. */
                 changed?: boolean;
+                /** @description true: offers whose recorded history has a price cut. */
                 priceCut?: boolean;
+                /** @description true: offers whose detail page was fetched; false: not yet. */
                 detailsFetched?: boolean;
+                /** @description true: only offers the statistics leave out; false: only those they count. */
                 excludedFromStatistics?: boolean;
+                /** @description Leaves this offer id out, e.g. to compare an offer with the others. */
                 excludeOffer?: number;
             };
             header?: never;
@@ -1139,6 +1326,96 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    CompareHousingMarketGroups: {
+        parameters: {
+            query?: {
+                /** @description Voivodeships by name, e.g. Mazowieckie. Places, districts and voivodeships together match offers in any of them. */
+                voivodeship?: components["schemas"]["Voivodeship"][];
+                /** @description Place ids (find them by name with the place search). */
+                place?: number[];
+                /** @description District ids of a place (from the place's districts); a picked district narrows its place to the picked districts. */
+                district?: number[];
+                /** @description Neighborhood ids (districts with a parentId); a picked neighborhood narrows its district. */
+                neighborhood?: number[];
+                /** @description true: also offers whose location matched no place. */
+                withoutPlace?: boolean;
+                /** @description Sizes of place by population, e.g. Metropolis, MediumTown, LargeVillage. */
+                size?: components["schemas"]["PlaceSize"][];
+                /** @description Places whose highest seat is any of these: VoivodeshipCapital, CountySeat, MunicipalitySeat. */
+                role?: components["schemas"]["PlaceRole"][];
+                /** @description Amenities, e.g. Balcony, Lift; all of them unless featureMatch is Any. */
+                feature?: components["schemas"]["Feature"][];
+                /** @description All (default) or Any of the amenities. */
+                featureMatch?: components["schemas"]["FeatureMatch"];
+                /** @description Lowest monthly asking price in PLN, inclusive. */
+                priceMin?: number;
+                /** @description Highest monthly asking price in PLN, inclusive. */
+                priceMax?: number;
+                /** @description Lowest price per m² in PLN, inclusive. */
+                pricePerM2Min?: number;
+                /** @description Highest price per m² in PLN, inclusive. */
+                pricePerM2Max?: number;
+                /** @description Lowest total monthly cost (price plus admin rent, stated or estimated) in PLN, inclusive. */
+                totalCostMin?: number;
+                /** @description Highest total monthly cost in PLN, inclusive. */
+                totalCostMax?: number;
+                /** @description Smallest area in m², inclusive. */
+                areaMin?: number;
+                /** @description Largest area in m², inclusive. */
+                areaMax?: number;
+                /** @description Room counts; with roomsMin, offers with any of them or at least roomsMin. */
+                rooms?: number[];
+                /** @description At least this many rooms. */
+                roomsMin?: number;
+                /** @description Yes, No or NotStated, as the offer page says. */
+                furnished?: components["schemas"]["Answer"];
+                /** @description Building types, e.g. Block, Tenement, Apartment. */
+                buildingType?: components["schemas"]["BuildingType"][];
+                /** @description Earliest build year, inclusive. */
+                buildYearMin?: number;
+                /** @description Latest build year, inclusive. */
+                buildYearMax?: number;
+                /** @description Lowest floor, inclusive; -1 is the cellar, 0 the ground floor. */
+                floorMin?: number;
+                /** @description Highest floor, inclusive; the portal gives no exact floor above 10. */
+                floorMax?: number;
+                /** @description Offers Bastion first saw at or after this moment (ISO 8601). */
+                addedSince?: string;
+                /** @description true: offers with a recorded change (price, description, ...); false: without one. */
+                changed?: boolean;
+                /** @description true: offers whose recorded history has a price cut. */
+                priceCut?: boolean;
+                /** @description true: offers whose detail page was fetched; false: not yet. */
+                detailsFetched?: boolean;
+                /** @description true: only offers the statistics leave out; false: only those they count. */
+                excludedFromStatistics?: boolean;
+                /** @description Leaves this offer id out, e.g. to compare an offer with the others. */
+                excludeOffer?: number;
+                /** @description What the offers are grouped by. */
+                groupBy?: components["schemas"]["MarketGroupBy"];
+                page?: number;
+                pageSize?: number;
+                /** @description Offers: the number of offers; Name: the group's name; the others: the group's median. */
+                sort?: components["schemas"]["MarketSort"];
+                direction?: components["schemas"]["SortDirection"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketComparison"];
+                };
             };
         };
     };

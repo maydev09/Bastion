@@ -133,6 +133,27 @@ export function FilterChips({ filter, onChange }: Props) {
     });
   }
   chips.push(
+    ...filter.buildingType.map((type) => ({
+      key: `buildingType-${type}`,
+      label: t(`buildingTypeName.${type}`),
+      remove: { buildingType: filter.buildingType.filter((b) => b !== type) },
+    })),
+  );
+  if (filter.buildYearMin != null || filter.buildYearMax != null) {
+    chips.push({
+      key: "buildYear",
+      label: range(t("field.buildYear"), filter.buildYearMin, filter.buildYearMax, String),
+      remove: { buildYearMin: null, buildYearMax: null },
+    });
+  }
+  if (filter.floorMin != null || filter.floorMax != null) {
+    chips.push({
+      key: "floor",
+      label: range(t("field.floor"), filter.floorMin, filter.floorMax, String),
+      remove: { floorMin: null, floorMax: null },
+    });
+  }
+  chips.push(
     ...filter.feature.map((feature) => ({
       key: `feature-${feature}`,
       label: t(`detail.feature.${feature}`),

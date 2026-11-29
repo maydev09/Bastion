@@ -8,7 +8,7 @@ namespace Bastion.Modules.Housing.Application.ListOffers;
 
 // The size of a place is computed here, so changed thresholds apply at once; the size filter uses the same thresholds.
 // The price per m² is computed here too; the list query sorts by the same expression.
-public sealed class ListOffersHandler(IOfferRepository repository, IOptions<PlaceSizeOptions> sizes, TimeProvider time)
+public sealed class ListOffersHandler(IOfferRepository repository, IOptions<PlaceSizeOptions> sizes)
 {
     public async Task<PagedResult<OfferListItem>> Handle(
         OfferFilter filter, PageRequest page, OfferSort sort, SortDirection direction, CancellationToken cancellationToken)
@@ -24,12 +24,6 @@ public sealed class ListOffersHandler(IOfferRepository repository, IOptions<Plac
         var placeSizes = filter.PlaceSizes.Distinct().Select(sizes.Value.RangeOf).ToList();
         var allSizes = Enum.GetValues<PlaceSize>().ToDictionary(size => size, sizes.Value.RangeOf);
         return repository.CountFacetsAsync(filter, placeSizes, allSizes, countAddedSince, cancellationToken);
-    }
-
-    public Task<OfferSummary> Summarize(OfferFilter filter, CancellationToken cancellationToken)
-    {
-        var placeSizes = filter.PlaceSizes.Distinct().Select(sizes.Value.RangeOf).ToList();
-        return repository.SummarizeAsync(filter, placeSizes, time.GetUtcNow(), cancellationToken);
     }
 
     public async Task<OfferListItem?> Get(int id, CancellationToken cancellationToken) =>

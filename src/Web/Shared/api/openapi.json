@@ -90,6 +90,7 @@
           {
             "name": "voivodeship",
             "in": "query",
+            "description": "Voivodeships by name, e.g. Mazowieckie. Places, districts and voivodeships together match offers in any of them.",
             "schema": {
               "type": "array",
               "items": {
@@ -100,6 +101,7 @@
           {
             "name": "place",
             "in": "query",
+            "description": "Place ids (find them by name with the place search).",
             "schema": {
               "type": "array",
               "items": {
@@ -111,6 +113,7 @@
           {
             "name": "district",
             "in": "query",
+            "description": "District ids of a place (from the place's districts); a picked district narrows its place to the picked districts.",
             "schema": {
               "type": "array",
               "items": {
@@ -122,6 +125,7 @@
           {
             "name": "neighborhood",
             "in": "query",
+            "description": "Neighborhood ids (districts with a parentId); a picked neighborhood narrows its district.",
             "schema": {
               "type": "array",
               "items": {
@@ -133,6 +137,7 @@
           {
             "name": "withoutPlace",
             "in": "query",
+            "description": "true: also offers whose location matched no place.",
             "schema": {
               "type": "boolean"
             }
@@ -140,6 +145,7 @@
           {
             "name": "size",
             "in": "query",
+            "description": "Sizes of place by population, e.g. Metropolis, MediumTown, LargeVillage.",
             "schema": {
               "type": "array",
               "items": {
@@ -150,6 +156,7 @@
           {
             "name": "role",
             "in": "query",
+            "description": "Places whose highest seat is any of these: VoivodeshipCapital, CountySeat, MunicipalitySeat.",
             "schema": {
               "type": "array",
               "items": {
@@ -160,6 +167,7 @@
           {
             "name": "feature",
             "in": "query",
+            "description": "Amenities, e.g. Balcony, Lift; all of them unless featureMatch is Any.",
             "schema": {
               "type": "array",
               "items": {
@@ -170,6 +178,7 @@
           {
             "name": "featureMatch",
             "in": "query",
+            "description": "All (default) or Any of the amenities.",
             "schema": {
               "$ref": "#/components/schemas/FeatureMatch"
             }
@@ -177,6 +186,7 @@
           {
             "name": "priceMin",
             "in": "query",
+            "description": "Lowest monthly asking price in PLN, inclusive.",
             "schema": {
               "type": "number",
               "format": "double"
@@ -185,6 +195,7 @@
           {
             "name": "priceMax",
             "in": "query",
+            "description": "Highest monthly asking price in PLN, inclusive.",
             "schema": {
               "type": "number",
               "format": "double"
@@ -193,6 +204,7 @@
           {
             "name": "pricePerM2Min",
             "in": "query",
+            "description": "Lowest price per m² in PLN, inclusive.",
             "schema": {
               "type": "number",
               "format": "double"
@@ -201,6 +213,7 @@
           {
             "name": "pricePerM2Max",
             "in": "query",
+            "description": "Highest price per m² in PLN, inclusive.",
             "schema": {
               "type": "number",
               "format": "double"
@@ -209,6 +222,7 @@
           {
             "name": "totalCostMin",
             "in": "query",
+            "description": "Lowest total monthly cost (price plus admin rent, stated or estimated) in PLN, inclusive.",
             "schema": {
               "type": "number",
               "format": "double"
@@ -217,6 +231,7 @@
           {
             "name": "totalCostMax",
             "in": "query",
+            "description": "Highest total monthly cost in PLN, inclusive.",
             "schema": {
               "type": "number",
               "format": "double"
@@ -225,6 +240,7 @@
           {
             "name": "areaMin",
             "in": "query",
+            "description": "Smallest area in m², inclusive.",
             "schema": {
               "type": "number",
               "format": "double"
@@ -233,6 +249,7 @@
           {
             "name": "areaMax",
             "in": "query",
+            "description": "Largest area in m², inclusive.",
             "schema": {
               "type": "number",
               "format": "double"
@@ -241,6 +258,7 @@
           {
             "name": "rooms",
             "in": "query",
+            "description": "Room counts; with roomsMin, offers with any of them or at least roomsMin.",
             "schema": {
               "type": "array",
               "items": {
@@ -252,6 +270,7 @@
           {
             "name": "roomsMin",
             "in": "query",
+            "description": "At least this many rooms.",
             "schema": {
               "type": "integer",
               "format": "int32"
@@ -260,13 +279,62 @@
           {
             "name": "furnished",
             "in": "query",
+            "description": "Yes, No or NotStated, as the offer page says.",
             "schema": {
               "$ref": "#/components/schemas/Answer"
             }
           },
           {
+            "name": "buildingType",
+            "in": "query",
+            "description": "Building types, e.g. Block, Tenement, Apartment.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/BuildingType"
+              }
+            }
+          },
+          {
+            "name": "buildYearMin",
+            "in": "query",
+            "description": "Earliest build year, inclusive.",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "buildYearMax",
+            "in": "query",
+            "description": "Latest build year, inclusive.",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "floorMin",
+            "in": "query",
+            "description": "Lowest floor, inclusive; -1 is the cellar, 0 the ground floor.",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "floorMax",
+            "in": "query",
+            "description": "Highest floor, inclusive; the portal gives no exact floor above 10.",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
             "name": "addedSince",
             "in": "query",
+            "description": "Offers Bastion first saw at or after this moment (ISO 8601).",
             "schema": {
               "type": "string",
               "format": "date-time"
@@ -275,6 +343,7 @@
           {
             "name": "changed",
             "in": "query",
+            "description": "true: offers with a recorded change (price, description, ...); false: without one.",
             "schema": {
               "type": "boolean"
             }
@@ -282,6 +351,7 @@
           {
             "name": "priceCut",
             "in": "query",
+            "description": "true: offers whose recorded history has a price cut.",
             "schema": {
               "type": "boolean"
             }
@@ -289,6 +359,7 @@
           {
             "name": "detailsFetched",
             "in": "query",
+            "description": "true: offers whose detail page was fetched; false: not yet.",
             "schema": {
               "type": "boolean"
             }
@@ -296,6 +367,7 @@
           {
             "name": "excludedFromStatistics",
             "in": "query",
+            "description": "true: only offers the statistics leave out; false: only those they count.",
             "schema": {
               "type": "boolean"
             }
@@ -303,6 +375,7 @@
           {
             "name": "excludeOffer",
             "in": "query",
+            "description": "Leaves this offer id out, e.g. to compare an offer with the others.",
             "schema": {
               "type": "integer",
               "format": "int32"
@@ -372,6 +445,7 @@
           {
             "name": "voivodeship",
             "in": "query",
+            "description": "Voivodeships by name, e.g. Mazowieckie. Places, districts and voivodeships together match offers in any of them.",
             "schema": {
               "type": "array",
               "items": {
@@ -382,6 +456,7 @@
           {
             "name": "place",
             "in": "query",
+            "description": "Place ids (find them by name with the place search).",
             "schema": {
               "type": "array",
               "items": {
@@ -393,6 +468,7 @@
           {
             "name": "district",
             "in": "query",
+            "description": "District ids of a place (from the place's districts); a picked district narrows its place to the picked districts.",
             "schema": {
               "type": "array",
               "items": {
@@ -404,6 +480,7 @@
           {
             "name": "neighborhood",
             "in": "query",
+            "description": "Neighborhood ids (districts with a parentId); a picked neighborhood narrows its district.",
             "schema": {
               "type": "array",
               "items": {
@@ -415,6 +492,7 @@
           {
             "name": "withoutPlace",
             "in": "query",
+            "description": "true: also offers whose location matched no place.",
             "schema": {
               "type": "boolean"
             }
@@ -422,6 +500,7 @@
           {
             "name": "size",
             "in": "query",
+            "description": "Sizes of place by population, e.g. Metropolis, MediumTown, LargeVillage.",
             "schema": {
               "type": "array",
               "items": {
@@ -432,6 +511,7 @@
           {
             "name": "role",
             "in": "query",
+            "description": "Places whose highest seat is any of these: VoivodeshipCapital, CountySeat, MunicipalitySeat.",
             "schema": {
               "type": "array",
               "items": {
@@ -442,6 +522,7 @@
           {
             "name": "feature",
             "in": "query",
+            "description": "Amenities, e.g. Balcony, Lift; all of them unless featureMatch is Any.",
             "schema": {
               "type": "array",
               "items": {
@@ -452,6 +533,7 @@
           {
             "name": "featureMatch",
             "in": "query",
+            "description": "All (default) or Any of the amenities.",
             "schema": {
               "$ref": "#/components/schemas/FeatureMatch"
             }
@@ -459,6 +541,7 @@
           {
             "name": "priceMin",
             "in": "query",
+            "description": "Lowest monthly asking price in PLN, inclusive.",
             "schema": {
               "type": "number",
               "format": "double"
@@ -467,6 +550,7 @@
           {
             "name": "priceMax",
             "in": "query",
+            "description": "Highest monthly asking price in PLN, inclusive.",
             "schema": {
               "type": "number",
               "format": "double"
@@ -475,6 +559,7 @@
           {
             "name": "pricePerM2Min",
             "in": "query",
+            "description": "Lowest price per m² in PLN, inclusive.",
             "schema": {
               "type": "number",
               "format": "double"
@@ -483,6 +568,7 @@
           {
             "name": "pricePerM2Max",
             "in": "query",
+            "description": "Highest price per m² in PLN, inclusive.",
             "schema": {
               "type": "number",
               "format": "double"
@@ -491,6 +577,7 @@
           {
             "name": "totalCostMin",
             "in": "query",
+            "description": "Lowest total monthly cost (price plus admin rent, stated or estimated) in PLN, inclusive.",
             "schema": {
               "type": "number",
               "format": "double"
@@ -499,6 +586,7 @@
           {
             "name": "totalCostMax",
             "in": "query",
+            "description": "Highest total monthly cost in PLN, inclusive.",
             "schema": {
               "type": "number",
               "format": "double"
@@ -507,6 +595,7 @@
           {
             "name": "areaMin",
             "in": "query",
+            "description": "Smallest area in m², inclusive.",
             "schema": {
               "type": "number",
               "format": "double"
@@ -515,6 +604,7 @@
           {
             "name": "areaMax",
             "in": "query",
+            "description": "Largest area in m², inclusive.",
             "schema": {
               "type": "number",
               "format": "double"
@@ -523,6 +613,7 @@
           {
             "name": "rooms",
             "in": "query",
+            "description": "Room counts; with roomsMin, offers with any of them or at least roomsMin.",
             "schema": {
               "type": "array",
               "items": {
@@ -534,6 +625,7 @@
           {
             "name": "roomsMin",
             "in": "query",
+            "description": "At least this many rooms.",
             "schema": {
               "type": "integer",
               "format": "int32"
@@ -542,13 +634,62 @@
           {
             "name": "furnished",
             "in": "query",
+            "description": "Yes, No or NotStated, as the offer page says.",
             "schema": {
               "$ref": "#/components/schemas/Answer"
             }
           },
           {
+            "name": "buildingType",
+            "in": "query",
+            "description": "Building types, e.g. Block, Tenement, Apartment.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/BuildingType"
+              }
+            }
+          },
+          {
+            "name": "buildYearMin",
+            "in": "query",
+            "description": "Earliest build year, inclusive.",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "buildYearMax",
+            "in": "query",
+            "description": "Latest build year, inclusive.",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "floorMin",
+            "in": "query",
+            "description": "Lowest floor, inclusive; -1 is the cellar, 0 the ground floor.",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "floorMax",
+            "in": "query",
+            "description": "Highest floor, inclusive; the portal gives no exact floor above 10.",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
             "name": "addedSince",
             "in": "query",
+            "description": "Offers Bastion first saw at or after this moment (ISO 8601).",
             "schema": {
               "type": "string",
               "format": "date-time"
@@ -557,6 +698,7 @@
           {
             "name": "changed",
             "in": "query",
+            "description": "true: offers with a recorded change (price, description, ...); false: without one.",
             "schema": {
               "type": "boolean"
             }
@@ -564,6 +706,7 @@
           {
             "name": "priceCut",
             "in": "query",
+            "description": "true: offers whose recorded history has a price cut.",
             "schema": {
               "type": "boolean"
             }
@@ -571,6 +714,7 @@
           {
             "name": "detailsFetched",
             "in": "query",
+            "description": "true: offers whose detail page was fetched; false: not yet.",
             "schema": {
               "type": "boolean"
             }
@@ -578,6 +722,7 @@
           {
             "name": "excludedFromStatistics",
             "in": "query",
+            "description": "true: only offers the statistics leave out; false: only those they count.",
             "schema": {
               "type": "boolean"
             }
@@ -585,6 +730,7 @@
           {
             "name": "excludeOffer",
             "in": "query",
+            "description": "Leaves this offer id out, e.g. to compare an offer with the others.",
             "schema": {
               "type": "integer",
               "format": "int32"
@@ -621,12 +767,13 @@
         "tags": [
           "Housing"
         ],
-        "summary": "Returns the typical price, price per m², rent, total monthly cost and area of the offers that match the filters: the median, the middle half and how many offers have the value. Money is in PLN. The rent counts only known rents (the rent field when plausible, or the amount the description states). The total cost is the price plus the admin rent; rentSources counts its offers by where their rent comes from (Stated, Description, Included, Nominal, Estimated). Every value leaves out the excluded offers (rooms, parking spaces, typos, sale or token prices, auctions, workers' quarters, prices per m² far outside their group: Tukey's fences, by default 3 × IQR of ln(price per m²), in the offer's group by rooms and place); count includes them and excluded counts them by reason.",
+        "summary": "Returns the typical price, price per m², rent, total monthly cost and area of the offers that match the filters: the median, the middle half and how many offers have the value. Money is in PLN. The rent counts only known rents (the rent field when plausible, or the amount the description states). The total cost is the price plus the admin rent; rentSources counts its offers by where their rent comes from (Stated, Description, Included, Nominal, Estimated). Every value leaves out the excluded offers (rooms, parking spaces, typos, sale or token prices, auctions, workers' quarters, prices per m² far outside their group: Tukey's fences, by default 3 × IQR of ln(price per m²), in the offer's group by rooms and place); count includes them, excluded counts them by reason and counted is what is left.",
         "operationId": "SummarizeHousingOffers",
         "parameters": [
           {
             "name": "voivodeship",
             "in": "query",
+            "description": "Voivodeships by name, e.g. Mazowieckie. Places, districts and voivodeships together match offers in any of them.",
             "schema": {
               "type": "array",
               "items": {
@@ -637,6 +784,7 @@
           {
             "name": "place",
             "in": "query",
+            "description": "Place ids (find them by name with the place search).",
             "schema": {
               "type": "array",
               "items": {
@@ -648,6 +796,7 @@
           {
             "name": "district",
             "in": "query",
+            "description": "District ids of a place (from the place's districts); a picked district narrows its place to the picked districts.",
             "schema": {
               "type": "array",
               "items": {
@@ -659,6 +808,7 @@
           {
             "name": "neighborhood",
             "in": "query",
+            "description": "Neighborhood ids (districts with a parentId); a picked neighborhood narrows its district.",
             "schema": {
               "type": "array",
               "items": {
@@ -670,6 +820,7 @@
           {
             "name": "withoutPlace",
             "in": "query",
+            "description": "true: also offers whose location matched no place.",
             "schema": {
               "type": "boolean"
             }
@@ -677,6 +828,7 @@
           {
             "name": "size",
             "in": "query",
+            "description": "Sizes of place by population, e.g. Metropolis, MediumTown, LargeVillage.",
             "schema": {
               "type": "array",
               "items": {
@@ -687,6 +839,7 @@
           {
             "name": "role",
             "in": "query",
+            "description": "Places whose highest seat is any of these: VoivodeshipCapital, CountySeat, MunicipalitySeat.",
             "schema": {
               "type": "array",
               "items": {
@@ -697,6 +850,7 @@
           {
             "name": "feature",
             "in": "query",
+            "description": "Amenities, e.g. Balcony, Lift; all of them unless featureMatch is Any.",
             "schema": {
               "type": "array",
               "items": {
@@ -707,6 +861,7 @@
           {
             "name": "featureMatch",
             "in": "query",
+            "description": "All (default) or Any of the amenities.",
             "schema": {
               "$ref": "#/components/schemas/FeatureMatch"
             }
@@ -714,6 +869,7 @@
           {
             "name": "priceMin",
             "in": "query",
+            "description": "Lowest monthly asking price in PLN, inclusive.",
             "schema": {
               "type": "number",
               "format": "double"
@@ -722,6 +878,7 @@
           {
             "name": "priceMax",
             "in": "query",
+            "description": "Highest monthly asking price in PLN, inclusive.",
             "schema": {
               "type": "number",
               "format": "double"
@@ -730,6 +887,7 @@
           {
             "name": "pricePerM2Min",
             "in": "query",
+            "description": "Lowest price per m² in PLN, inclusive.",
             "schema": {
               "type": "number",
               "format": "double"
@@ -738,6 +896,7 @@
           {
             "name": "pricePerM2Max",
             "in": "query",
+            "description": "Highest price per m² in PLN, inclusive.",
             "schema": {
               "type": "number",
               "format": "double"
@@ -746,6 +905,7 @@
           {
             "name": "totalCostMin",
             "in": "query",
+            "description": "Lowest total monthly cost (price plus admin rent, stated or estimated) in PLN, inclusive.",
             "schema": {
               "type": "number",
               "format": "double"
@@ -754,6 +914,7 @@
           {
             "name": "totalCostMax",
             "in": "query",
+            "description": "Highest total monthly cost in PLN, inclusive.",
             "schema": {
               "type": "number",
               "format": "double"
@@ -762,6 +923,7 @@
           {
             "name": "areaMin",
             "in": "query",
+            "description": "Smallest area in m², inclusive.",
             "schema": {
               "type": "number",
               "format": "double"
@@ -770,6 +932,7 @@
           {
             "name": "areaMax",
             "in": "query",
+            "description": "Largest area in m², inclusive.",
             "schema": {
               "type": "number",
               "format": "double"
@@ -778,6 +941,7 @@
           {
             "name": "rooms",
             "in": "query",
+            "description": "Room counts; with roomsMin, offers with any of them or at least roomsMin.",
             "schema": {
               "type": "array",
               "items": {
@@ -789,6 +953,7 @@
           {
             "name": "roomsMin",
             "in": "query",
+            "description": "At least this many rooms.",
             "schema": {
               "type": "integer",
               "format": "int32"
@@ -797,13 +962,62 @@
           {
             "name": "furnished",
             "in": "query",
+            "description": "Yes, No or NotStated, as the offer page says.",
             "schema": {
               "$ref": "#/components/schemas/Answer"
             }
           },
           {
+            "name": "buildingType",
+            "in": "query",
+            "description": "Building types, e.g. Block, Tenement, Apartment.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/BuildingType"
+              }
+            }
+          },
+          {
+            "name": "buildYearMin",
+            "in": "query",
+            "description": "Earliest build year, inclusive.",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "buildYearMax",
+            "in": "query",
+            "description": "Latest build year, inclusive.",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "floorMin",
+            "in": "query",
+            "description": "Lowest floor, inclusive; -1 is the cellar, 0 the ground floor.",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "floorMax",
+            "in": "query",
+            "description": "Highest floor, inclusive; the portal gives no exact floor above 10.",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
             "name": "addedSince",
             "in": "query",
+            "description": "Offers Bastion first saw at or after this moment (ISO 8601).",
             "schema": {
               "type": "string",
               "format": "date-time"
@@ -812,6 +1026,7 @@
           {
             "name": "changed",
             "in": "query",
+            "description": "true: offers with a recorded change (price, description, ...); false: without one.",
             "schema": {
               "type": "boolean"
             }
@@ -819,6 +1034,7 @@
           {
             "name": "priceCut",
             "in": "query",
+            "description": "true: offers whose recorded history has a price cut.",
             "schema": {
               "type": "boolean"
             }
@@ -826,6 +1042,7 @@
           {
             "name": "detailsFetched",
             "in": "query",
+            "description": "true: offers whose detail page was fetched; false: not yet.",
             "schema": {
               "type": "boolean"
             }
@@ -833,6 +1050,7 @@
           {
             "name": "excludedFromStatistics",
             "in": "query",
+            "description": "true: only offers the statistics leave out; false: only those they count.",
             "schema": {
               "type": "boolean"
             }
@@ -840,6 +1058,7 @@
           {
             "name": "excludeOffer",
             "in": "query",
+            "description": "Leaves this offer id out, e.g. to compare an offer with the others.",
             "schema": {
               "type": "integer",
               "format": "int32"
@@ -1043,6 +1262,371 @@
           },
           "404": {
             "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/housing/market/groups": {
+      "get": {
+        "tags": [
+          "Housing"
+        ],
+        "summary": "Compares the listed offers that match the filters across groups: places, districts, sizes of place, rooms (1, 2, 3, 4+), voivodeships, building types, build-year ranges, floor ranges or furnished. Each group has its number of offers and, for the price, price per m², admin rent, total monthly cost (price plus admin rent) and area (PLN, m²), the median with its 95% interval, the middle half (quartiles) and the middle 80% (p10-p90); overall is all the offers together. A group with fewer counted offers than minGroupSize is uncertain. offersQuery is the /offers query that lists exactly the offers of a group. method says how the values are computed and what they leave out. The filter keys are the same as for /offers.",
+        "operationId": "CompareHousingMarketGroups",
+        "parameters": [
+          {
+            "name": "voivodeship",
+            "in": "query",
+            "description": "Voivodeships by name, e.g. Mazowieckie. Places, districts and voivodeships together match offers in any of them.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Voivodeship"
+              }
+            }
+          },
+          {
+            "name": "place",
+            "in": "query",
+            "description": "Place ids (find them by name with the place search).",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "format": "int32"
+              }
+            }
+          },
+          {
+            "name": "district",
+            "in": "query",
+            "description": "District ids of a place (from the place's districts); a picked district narrows its place to the picked districts.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "format": "int32"
+              }
+            }
+          },
+          {
+            "name": "neighborhood",
+            "in": "query",
+            "description": "Neighborhood ids (districts with a parentId); a picked neighborhood narrows its district.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "format": "int32"
+              }
+            }
+          },
+          {
+            "name": "withoutPlace",
+            "in": "query",
+            "description": "true: also offers whose location matched no place.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "description": "Sizes of place by population, e.g. Metropolis, MediumTown, LargeVillage.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/PlaceSize"
+              }
+            }
+          },
+          {
+            "name": "role",
+            "in": "query",
+            "description": "Places whose highest seat is any of these: VoivodeshipCapital, CountySeat, MunicipalitySeat.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/PlaceRole"
+              }
+            }
+          },
+          {
+            "name": "feature",
+            "in": "query",
+            "description": "Amenities, e.g. Balcony, Lift; all of them unless featureMatch is Any.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Feature"
+              }
+            }
+          },
+          {
+            "name": "featureMatch",
+            "in": "query",
+            "description": "All (default) or Any of the amenities.",
+            "schema": {
+              "$ref": "#/components/schemas/FeatureMatch"
+            }
+          },
+          {
+            "name": "priceMin",
+            "in": "query",
+            "description": "Lowest monthly asking price in PLN, inclusive.",
+            "schema": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          {
+            "name": "priceMax",
+            "in": "query",
+            "description": "Highest monthly asking price in PLN, inclusive.",
+            "schema": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          {
+            "name": "pricePerM2Min",
+            "in": "query",
+            "description": "Lowest price per m² in PLN, inclusive.",
+            "schema": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          {
+            "name": "pricePerM2Max",
+            "in": "query",
+            "description": "Highest price per m² in PLN, inclusive.",
+            "schema": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          {
+            "name": "totalCostMin",
+            "in": "query",
+            "description": "Lowest total monthly cost (price plus admin rent, stated or estimated) in PLN, inclusive.",
+            "schema": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          {
+            "name": "totalCostMax",
+            "in": "query",
+            "description": "Highest total monthly cost in PLN, inclusive.",
+            "schema": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          {
+            "name": "areaMin",
+            "in": "query",
+            "description": "Smallest area in m², inclusive.",
+            "schema": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          {
+            "name": "areaMax",
+            "in": "query",
+            "description": "Largest area in m², inclusive.",
+            "schema": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          {
+            "name": "rooms",
+            "in": "query",
+            "description": "Room counts; with roomsMin, offers with any of them or at least roomsMin.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "format": "int32"
+              }
+            }
+          },
+          {
+            "name": "roomsMin",
+            "in": "query",
+            "description": "At least this many rooms.",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "furnished",
+            "in": "query",
+            "description": "Yes, No or NotStated, as the offer page says.",
+            "schema": {
+              "$ref": "#/components/schemas/Answer"
+            }
+          },
+          {
+            "name": "buildingType",
+            "in": "query",
+            "description": "Building types, e.g. Block, Tenement, Apartment.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/BuildingType"
+              }
+            }
+          },
+          {
+            "name": "buildYearMin",
+            "in": "query",
+            "description": "Earliest build year, inclusive.",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "buildYearMax",
+            "in": "query",
+            "description": "Latest build year, inclusive.",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "floorMin",
+            "in": "query",
+            "description": "Lowest floor, inclusive; -1 is the cellar, 0 the ground floor.",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "floorMax",
+            "in": "query",
+            "description": "Highest floor, inclusive; the portal gives no exact floor above 10.",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "addedSince",
+            "in": "query",
+            "description": "Offers Bastion first saw at or after this moment (ISO 8601).",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "changed",
+            "in": "query",
+            "description": "true: offers with a recorded change (price, description, ...); false: without one.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "priceCut",
+            "in": "query",
+            "description": "true: offers whose recorded history has a price cut.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "detailsFetched",
+            "in": "query",
+            "description": "true: offers whose detail page was fetched; false: not yet.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "excludedFromStatistics",
+            "in": "query",
+            "description": "true: only offers the statistics leave out; false: only those they count.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "excludeOffer",
+            "in": "query",
+            "description": "Leaves this offer id out, e.g. to compare an offer with the others.",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "groupBy",
+            "in": "query",
+            "description": "What the offers are grouped by.",
+            "schema": {
+              "default": "Place",
+              "$ref": "#/components/schemas/MarketGroupBy"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32",
+              "default": 50
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "description": "Offers: the number of offers; Name: the group's name; the others: the group's median.",
+            "schema": {
+              "default": "Offers",
+              "$ref": "#/components/schemas/MarketSort"
+            }
+          },
+          {
+            "name": "direction",
+            "in": "query",
+            "schema": {
+              "default": "Descending",
+              "$ref": "#/components/schemas/SortDirection"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketComparison"
+                }
+              }
+            }
           }
         }
       }
@@ -1685,6 +2269,186 @@
           }
         }
       },
+      "MarketComparison": {
+        "required": [
+          "groupBy",
+          "minGroupSize",
+          "method",
+          "overall",
+          "groups"
+        ],
+        "type": "object",
+        "properties": {
+          "groupBy": {
+            "$ref": "#/components/schemas/MarketGroupBy"
+          },
+          "minGroupSize": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "method": {
+            "type": "string"
+          },
+          "overall": {
+            "$ref": "#/components/schemas/OfferSummary"
+          },
+          "groups": {
+            "$ref": "#/components/schemas/PagedResultOfMarketGroup"
+          }
+        }
+      },
+      "MarketGroup": {
+        "required": [
+          "uncertain",
+          "statistics"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "placeId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "placeName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "voivodeship": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Voivodeship"
+              }
+            ]
+          },
+          "districtId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "rooms": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "moreRooms": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "placeSize": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PlaceSize"
+              }
+            ]
+          },
+          "buildingType": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BuildingType"
+              }
+            ]
+          },
+          "buildYearMin": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "buildYearMax": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "floorMin": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "floorMax": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "furnished": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Answer"
+              }
+            ]
+          },
+          "uncertain": {
+            "type": "boolean"
+          },
+          "statistics": {
+            "$ref": "#/components/schemas/OfferSummary"
+          },
+          "offersQuery": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "MarketGroupBy": {
+        "enum": [
+          "Place",
+          "District",
+          "PlaceSize",
+          "Rooms",
+          "Voivodeship",
+          "BuildingType",
+          "BuildYear",
+          "Floor",
+          "Furnished"
+        ]
+      },
+      "MarketSort": {
+        "enum": [
+          "Offers",
+          "Name",
+          "Price",
+          "PricePerM2",
+          "Rent",
+          "TotalCost",
+          "AreaM2"
+        ]
+      },
       "ModuleInfo": {
         "required": [
           "name",
@@ -1807,6 +2571,7 @@
           "placeSizes",
           "placeRoles",
           "furnished",
+          "buildingTypes",
           "features",
           "changed",
           "unchanged",
@@ -1852,6 +2617,13 @@
             }
           },
           "furnished": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "buildingTypes": {
             "type": "object",
             "additionalProperties": {
               "type": "integer",
@@ -2332,12 +3104,17 @@
       "OfferSummary": {
         "required": [
           "count",
+          "counted",
           "excluded",
           "rentSources"
         ],
         "type": "object",
         "properties": {
           "count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "counted": {
             "type": "integer",
             "format": "int32"
           },
@@ -2430,6 +3207,35 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/JobRun"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalCount": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "PagedResultOfMarketGroup": {
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "totalCount"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MarketGroup"
             }
           },
           "page": {
@@ -2749,13 +3555,19 @@
       },
       "Spread": {
         "required": [
+          "p10",
           "low",
           "median",
           "high",
+          "p90",
           "count"
         ],
         "type": "object",
         "properties": {
+          "p10": {
+            "type": "number",
+            "format": "double"
+          },
           "low": {
             "type": "number",
             "format": "double"
@@ -2768,9 +3580,34 @@
             "type": "number",
             "format": "double"
           },
+          "p90": {
+            "type": "number",
+            "format": "double"
+          },
           "count": {
             "type": "integer",
             "format": "int32"
+          },
+          "medianLow": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "medianHigh": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "medianMarginPercent": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
           }
         }
       },

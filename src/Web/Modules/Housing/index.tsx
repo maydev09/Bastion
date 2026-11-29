@@ -1,6 +1,7 @@
 import { Navigate } from "react-router";
 import { defineModule } from "@shared/moduleDefinition";
 import { CollectionPage } from "./CollectionPage";
+import { MarketPage } from "./MarketPage";
 import { OfferDetail } from "./OfferDetail";
 import { OfferList } from "./OfferList";
 import en from "./locales/en.json";
@@ -16,10 +17,12 @@ export const housingModule = defineModule({
     { path: "", element: <Navigate to="offers" replace /> },
     { path: "offers", element: <OfferList /> },
     { path: "offers/:id", element: <OfferDetail /> },
+    { path: "market", element: <MarketPage /> },
     { path: "collection", element: <CollectionPage /> },
   ],
   pages: [
     { path: "offers", title: "nav.offers", icon: "list" },
+    { path: "market", title: "nav.market", icon: "chart" },
     { path: "collection", title: "nav.collection", icon: "download" },
   ],
 });

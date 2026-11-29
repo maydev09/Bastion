@@ -10,8 +10,10 @@ type Props = {
   label: string;
   placeholder?: string;
   min?: number;
-  // The smallest step the field accepts: 1 for whole numbers.
+  // The smallest step the field accepts: 1 for whole numbers (a typed fraction is rounded).
   step?: number | "any";
+  // How the number is shown, e.g. { useGrouping: false } for a year.
+  format?: Intl.NumberFormatOptions;
   // Shown inside the field after the number, e.g. "zł" or "m²".
   unit?: string;
 };
@@ -26,6 +28,7 @@ export function NumberInput({
   placeholder,
   min = 0,
   step = "any",
+  format,
   unit,
 }: Props) {
   const { i18n } = useTranslation();
@@ -41,8 +44,9 @@ export function NumberInput({
 
   useEffect(() => () => clearTimeout(timer.current), []);
 
-  const commit = (next: number | null) => {
+  const commit = (typed: number | null) => {
     clearTimeout(timer.current);
+    const next = typed != null && step === 1 ? Math.round(typed) : typed;
     if (next !== value) {
       onChange(next);
     }
@@ -54,6 +58,7 @@ export function NumberInput({
       value={draft}
       min={min}
       step={step}
+      format={format}
       locale={i18n.resolvedLanguage}
       onValueChange={(next) => {
         setDraft(next);

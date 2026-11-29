@@ -1,3 +1,4 @@
+using System.Globalization;
 using Bastion.Modules.Housing.Domain;
 
 namespace Bastion.Modules.Housing.Application.ListOffers;
@@ -55,6 +56,18 @@ public sealed record OfferFilter
     // Offers whose page says so; an offer not known yet or not stated is left out.
     public Answer? Furnished { get; init; }
 
+    public IReadOnlyList<BuildingType> BuildingTypes { get; init; } = [];
+
+    // Bounds are inclusive; an offer without the value is left out.
+    public int? BuildYearMin { get; init; }
+
+    public int? BuildYearMax { get; init; }
+
+    // -1 is the cellar, 0 the ground floor.
+    public int? FloorMin { get; init; }
+
+    public int? FloorMax { get; init; }
+
     // Offers with all of them, or with any of them (FeatureMatch).
     public IReadOnlyList<Feature> Features { get; init; } = [];
 
@@ -78,4 +91,67 @@ public sealed record OfferFilter
 
     // Offers the statistics leave out (true) or count (false); see OfferListItem.StatisticsExclusion.
     public bool? ExcludedFromStatistics { get; init; }
+
+    // The filter as the /offers query, with the keys of OfferFilterQuery (e.g. "place=12&rooms=2"); a filter that is off is
+    // left out. A test sends the query back to /offers, so a key that differs from the API shows up there.
+    public string ToQuery()
+    {
+        var query = new List<string>();
+        void Add(string key, object? value)
+        {
+            var text = value switch
+            {
+                null => null,
+                bool b => b ? "true" : "false",
+                decimal d => d.ToString(CultureInfo.InvariantCulture),
+                DateTimeOffset t => t.ToString("O", CultureInfo.InvariantCulture),
+                _ => Convert.ToString(value, CultureInfo.InvariantCulture),
+            };
+            if (text is not null)
+            {
+                query.Add($"{key}={Uri.EscapeDataString(text)}");
+            }
+        }
+
+        void AddEach<T>(string key, IEnumerable<T> values)
+        {
+            foreach (var value in values)
+            {
+                Add(key, value);
+            }
+        }
+
+        AddEach("voivodeship", Voivodeships);
+        AddEach("place", PlaceIds);
+        AddEach("district", DistrictIds);
+        AddEach("neighborhood", NeighborhoodIds);
+        Add("withoutPlace", WithoutPlace ? true : null);
+        AddEach("size", PlaceSizes);
+        AddEach("role", PlaceRoles);
+        AddEach("feature", Features);
+        Add("featureMatch", FeatureMatch == FeatureMatch.All ? null : FeatureMatch);
+        Add("priceMin", PriceMin);
+        Add("priceMax", PriceMax);
+        Add("pricePerM2Min", PricePerM2Min);
+        Add("pricePerM2Max", PricePerM2Max);
+        Add("totalCostMin", TotalCostMin);
+        Add("totalCostMax", TotalCostMax);
+        Add("areaMin", AreaMin);
+        Add("areaMax", AreaMax);
+        AddEach("rooms", Rooms);
+        Add("roomsMin", RoomsMin);
+        Add("furnished", Furnished);
+        AddEach("buildingType", BuildingTypes);
+        Add("buildYearMin", BuildYearMin);
+        Add("buildYearMax", BuildYearMax);
+        Add("floorMin", FloorMin);
+        Add("floorMax", FloorMax);
+        Add("addedSince", AddedSince);
+        Add("changed", Changed);
+        Add("priceCut", PriceCut ? true : null);
+        Add("detailsFetched", DetailsFetched);
+        Add("excludedFromStatistics", ExcludedFromStatistics);
+        Add("excludeOffer", ExcludeOffer);
+        return string.Join('&', query);
+    }
 }

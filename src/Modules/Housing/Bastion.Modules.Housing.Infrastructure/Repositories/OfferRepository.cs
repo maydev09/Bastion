@@ -548,6 +548,7 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
         var withoutSize = BuildWhere(filter, []);
         var withoutRole = BuildWhere(filter with { PlaceRoles = [] }, placeSizes);
         var withoutFurnished = BuildWhere(filter with { Furnished = null }, placeSizes);
+        var withoutBuildingType = BuildWhere(filter with { BuildingTypes = [] }, placeSizes);
         var forFeatures = BuildWhere(filter.FeatureMatch == FeatureMatch.Any ? filter with { Features = [] } : filter, placeSizes);
         var withoutChanged = BuildWhere(filter with { Changed = null }, placeSizes);
         var withPriceCut = BuildWhere(filter with { PriceCut = true }, placeSizes);
@@ -593,6 +594,11 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
             FROM housing.offer o
             WHERE {{withoutFurnished}} AND o.furnished IS NOT NULL
             GROUP BY o.furnished;
+
+            SELECT o.building_type, count(*)::int
+            FROM housing.offer o
+            WHERE {{withoutBuildingType}} AND o.building_type IS NOT NULL
+            GROUP BY o.building_type;
 
             SELECT listed.feature, count(*)::int
             FROM housing.offer o
@@ -649,6 +655,7 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
         var sizes = (await results.ReadAsync<(int Value, int Count)>()).ToDictionary(r => (PlaceSize)r.Value, r => r.Count);
         var roles = (await results.ReadAsync<(int Value, int Count)>()).ToDictionary(r => (PlaceRole)r.Value, r => r.Count);
         var furnished = (await results.ReadAsync<(int Value, int Count)>()).ToDictionary(r => (Answer)r.Value, r => r.Count);
+        var buildingTypes = (await results.ReadAsync<(int Value, int Count)>()).ToDictionary(r => (BuildingType)r.Value, r => r.Count);
         var features = (await results.ReadAsync<(int Value, int Count)>()).ToDictionary(r => (Feature)r.Value, r => r.Count);
         var changed = (await results.ReadAsync<(bool Changed, int Count)>()).ToDictionary(r => r.Changed, r => r.Count);
         var priceCut = await results.ReadSingleAsync<int>();
@@ -662,6 +669,7 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
             PlaceSizes = sizes,
             PlaceRoles = roles,
             Furnished = furnished,
+            BuildingTypes = buildingTypes,
             Features = features,
             Changed = changed.GetValueOrDefault(true),
             Unchanged = changed.GetValueOrDefault(false),
@@ -752,96 +760,30 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
 
     private sealed record HistogramRow(decimal Start, decimal Width, decimal Stop, int Bucket, int Count);
 
-    public async Task<OfferSummary> SummarizeAsync(
-        OfferFilter filter, IReadOnlyList<PopulationRange> placeSizes, DateTimeOffset now, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<StatisticsRow>> ListStatisticsRowsAsync(
+        OfferFilter filter, IReadOnlyList<PopulationRange> placeSizes, CancellationToken cancellationToken)
     {
-        // Every value leaves the excluded offers out (ex.offer_id IS NULL); the count and the exclusions by reason include them.
-        var sql = $$"""
-            SELECT count(*)::int AS count,
-                {{BuildSpreadSql("o.price", "ex.offer_id IS NULL AND o.price_currency = @PriceCurrency", "price")}},
-                {{BuildSpreadSql(PricePerM2, "ex.offer_id IS NULL AND o.price_currency = @PriceCurrency", "price_per_m2")}},
-                {{BuildSpreadSql("mc.rent", "ex.offer_id IS NULL AND mc.currency = @PriceCurrency AND mc.rent_source = ANY(@KnownRentSources)", "rent")}},
-                {{BuildSpreadSql("mc.total", "ex.offer_id IS NULL AND mc.currency = @PriceCurrency", "total_cost")}},
-                {{BuildSpreadSql("o.area_m2", "ex.offer_id IS NULL", "area")}},
-                {{BuildSpreadSql("extract(epoch FROM @Now - coalesce(o.external_created_at, o.created_at)) / 86400", "ex.offer_id IS NULL", "days_listed")}}
+        var sql = $"""
+            SELECT o.price, o.price_currency, o.area_m2, o.rooms,
+                p.id AS place_id, p.name AS place_name, p.kind AS place_kind, p.population, p.voivodeship,
+                coalesce(d.parent_id, d.id) AS district_id, coalesce(parent.name, d.name) AS district_name,
+                CASE WHEN d.parent_id IS NOT NULL THEN d.id END AS neighborhood_id,
+                o.building_type, o.build_year, o.floor, o.furnished,
+                mc.rent, mc.rent_source, mc.total AS total_cost, mc.currency AS cost_currency,
+                coalesce(o.external_created_at, o.created_at) AS listed_since,
+                ex.reason AS exclusion_reason
             FROM housing.offer o
+            LEFT JOIN housing.place p ON p.id = o.place_id
+            LEFT JOIN housing.district d ON d.id = o.district_id
+            LEFT JOIN housing.district parent ON parent.id = d.parent_id
             LEFT JOIN housing.monthly_cost mc ON mc.offer_id = o.id
             LEFT JOIN housing.statistics_exclusion ex ON ex.offer_id = o.id
-            WHERE {{BuildWhere(filter, placeSizes)}};
-
-            SELECT mc.rent_source, count(*)::int
-            FROM housing.offer o
-            JOIN housing.monthly_cost mc ON mc.offer_id = o.id
-            WHERE {{BuildWhere(filter, placeSizes)}} AND mc.currency = @PriceCurrency AND NOT {{ExcludedCondition}}
-            GROUP BY mc.rent_source;
-
-            SELECT ex.reason, count(*)::int
-            FROM housing.offer o
-            JOIN housing.statistics_exclusion ex ON ex.offer_id = o.id
-            WHERE {{BuildWhere(filter, placeSizes)}}
-            GROUP BY ex.reason;
+            WHERE {BuildWhere(filter, placeSizes)}
             """;
         await using var connection = await db.OpenConnectionAsync(cancellationToken);
-        var parameters = BuildParameters(filter, placeSizes);
-        parameters.Add("Now", now);
-        parameters.Add("KnownRentSources", new[] { (int)RentSource.Stated, (int)RentSource.Description });
-        await using var results = await connection.QueryMultipleAsync(new CommandDefinition(sql, parameters, cancellationToken: cancellationToken));
-        var row = await results.ReadSingleAsync<SummaryRow>();
-        var rentSources = (await results.ReadAsync<(int Value, int Count)>()).ToDictionary(r => (RentSource)r.Value, r => r.Count);
-        var exclusions = (await results.ReadAsync<(int Value, int Count)>()).ToDictionary(r => (StatisticsExclusionReason)r.Value, r => r.Count);
-        return new OfferSummary
-        {
-            Count = row.Count,
-            Excluded = exclusions,
-            Price = ReadSpread(row.Price, row.PriceCount),
-            PricePerM2 = ReadSpread(row.PricePerM2, row.PricePerM2Count),
-            Rent = ReadSpread(row.Rent, row.RentCount),
-            TotalCost = ReadSpread(row.TotalCost, row.TotalCostCount),
-            RentSources = rentSources,
-            AreaM2 = ReadSpread(row.Area, row.AreaCount),
-            DaysListed = ReadSpread(row.DaysListed, row.DaysListedCount),
-        };
-    }
-
-    // The quartiles and the number of offers with the value; condition picks the offers it is counted for (e.g. its currency).
-    private static string BuildSpreadSql(string value, string condition, string name) => $"""
-        percentile_cont(ARRAY[0.25, 0.5, 0.75]) WITHIN GROUP (ORDER BY {value}) FILTER (WHERE {condition}) AS {name},
-        count({value}) FILTER (WHERE {condition})::int AS {name}_count
-        """;
-
-    private static Spread? ReadSpread(double[]? quartiles, int count) =>
-        quartiles is [var low, var median, var high] && count > 0
-            ? new Spread(Math.Round((decimal)low, 2), Math.Round((decimal)median, 2), Math.Round((decimal)high, 2), count)
-            : null;
-
-    // Properties, not a constructor: Dapper matches snake_case columns (price_per_m2_count) to property names.
-    private sealed class SummaryRow
-    {
-        public int Count { get; init; }
-
-        public double[]? Price { get; init; }
-
-        public int PriceCount { get; init; }
-
-        public double[]? PricePerM2 { get; init; }
-
-        public int PricePerM2Count { get; init; }
-
-        public double[]? Rent { get; init; }
-
-        public int RentCount { get; init; }
-
-        public double[]? TotalCost { get; init; }
-
-        public int TotalCostCount { get; init; }
-
-        public double[]? Area { get; init; }
-
-        public int AreaCount { get; init; }
-
-        public double[]? DaysListed { get; init; }
-
-        public int DaysListedCount { get; init; }
+        var rows = await connection.QueryAsync<StatisticsRow>(
+            new CommandDefinition(sql, BuildParameters(filter, placeSizes), cancellationToken: cancellationToken));
+        return rows.AsList();
     }
 
     // The values of every condition BuildWhere may add.
@@ -872,6 +814,11 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
             Features = features,
             FeatureCount = features.Length,
             Furnished = (int?)filter.Furnished,
+            BuildingTypes = filter.BuildingTypes.Select(b => (int)b).ToArray(),
+            filter.BuildYearMin,
+            filter.BuildYearMax,
+            filter.FloorMin,
+            filter.FloorMax,
             filter.AddedSince,
             filter.ExcludeOffer,
         });
@@ -966,6 +913,31 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
         if (filter.Furnished is not null)
         {
             conditions.Add("o.furnished = @Furnished");
+        }
+
+        if (filter.BuildingTypes.Count > 0)
+        {
+            conditions.Add("o.building_type = ANY(@BuildingTypes)");
+        }
+
+        if (filter.BuildYearMin is not null)
+        {
+            conditions.Add("o.build_year >= @BuildYearMin");
+        }
+
+        if (filter.BuildYearMax is not null)
+        {
+            conditions.Add("o.build_year <= @BuildYearMax");
+        }
+
+        if (filter.FloorMin is not null)
+        {
+            conditions.Add("o.floor >= @FloorMin");
+        }
+
+        if (filter.FloorMax is not null)
+        {
+            conditions.Add("o.floor <= @FloorMax");
         }
 
         if (filter.Features.Count > 0)

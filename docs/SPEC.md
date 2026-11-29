@@ -69,6 +69,8 @@ pointless, repetitive work than do it by hand.
   technical logs go to the console and rolling files.
 - Configuration, logging and health checks, shared by all modules.
 - Database access and schema migrations, with a separate schema per module.
+- LLM access: read-only MCP tools at `/mcp` that give the same data and statistics as the UI, each module
+  registering its own (ADR 0021).
 
 ## Module: Housing (first module)
 
@@ -129,7 +131,13 @@ Replaces the legacy flat offers scraper.
   rent, total monthly cost, area and days listed against their median and middle half.
   Offers that are no flat for a monthly rent or whose numbers cannot be right are excluded from the statistics with a
   reason: left out of every statistic (each summary says how many and why), while they stay on the list with a mark, the
-  card explains the reason, and a filter shows only them or hides them. Rules from the stored offers (deterministic, no paid AI service):
+  card explains the reason, and a filter shows only them or hides them. The market view ("Rynek") is a second view of
+  the same filter as the offer list (the same URL query, one switch between them): a table compares the offers across
+  where they are (places, districts, sizes of place, voivodeships) or what the flats are like (rooms, building type,
+  build-year ranges, floor ranges, furnished): number of offers and, for the price, price per m², rent, total cost and
+  area, the median with how far it can be trusted (a 95% interval, shown as ±%), the middle half and the middle 80%. It
+  marks groups with fewer offers than a configured minimum (30) as uncertain, and a row opens exactly the offers of its
+  group. The offer list filters by building type, build year and floor too. The same comparison is an MCP tool. Rules from the stored offers (deterministic, no paid AI service):
   a room in a shared flat (by the title), a parking space (by the title, small area or price), an area or a price that
   cannot be right (a few m², the area equal to the price, a token price, a sale price), and a price per m² far outside
   the usual ones of its group (Tukey's fences on ln(price per m²) by rooms in the place, else among places of the same
@@ -212,8 +220,3 @@ and is extracted into the library when the job offers module needs it.
   checksum of key fields, or a similarity score over address, price, area, rooms,
   title), and is a group stored or derived from the data? Decide before the
   second portal of a module is added.
-- AI support: the maintainer asks Claude (an existing subscription, no API cost) about the market instead of
-  writing SQL or clicking. Direction (2026-11-25): a read-only MCP server over the app's own statistics
-  handlers, the same ones the HTTP API calls, not over the database; wanted soon (Phase 10, with the market
-  view). Open: transport (HTTP on the Host or stdio), how a module registers its tools without the platform
-  knowing module code, and access on the home network without a login. Decide in an ADR before it is built.

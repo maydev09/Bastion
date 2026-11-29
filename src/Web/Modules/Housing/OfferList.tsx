@@ -31,7 +31,9 @@ import { readOpenedOffer, rememberOpenedOffer } from "./openedOffer";
 import { PlaceCell } from "./PlaceCell";
 import { readPreviousVisit, rememberVisit } from "./previousVisit";
 import { ShortcutsHelp } from "./ShortcutsHelp";
+import { readShowFilters, rememberShowFilters } from "./showFilters";
 import { useFormat } from "./useFormat";
+import { ViewSwitch } from "./ViewSwitch";
 
 type Offer = components["schemas"]["OfferListItem"];
 
@@ -293,11 +295,14 @@ export function OfferList() {
       <PageTitle
         aside={offers.data && t("list.count", { count: offers.data.totalCount })}
         actions={
-          <IconButton
-            icon="keyboard"
-            label={t("shortcuts.show")}
-            onClick={() => setHelpOpen(true)}
-          />
+          <>
+            <ViewSwitch current="offers" filter={view.filter} />
+            <IconButton
+              icon="keyboard"
+              label={t("shortcuts.show")}
+              onClick={() => setHelpOpen(true)}
+            />
+          </>
         }
       >
         {t("list.title")}
@@ -403,23 +408,4 @@ function PriceCell({ offer }: { offer: Offer }) {
       )}
     </>
   );
-}
-
-// Whether the filter panel is shown stays for the browser.
-const showFiltersKey = "housing.showFilters";
-
-function readShowFilters(): boolean {
-  try {
-    return localStorage.getItem(showFiltersKey) !== "false";
-  } catch {
-    return true;
-  }
-}
-
-function rememberShowFilters(show: boolean) {
-  try {
-    localStorage.setItem(showFiltersKey, String(show));
-  } catch {
-    // Without storage the panel is shown again next time.
-  }
 }

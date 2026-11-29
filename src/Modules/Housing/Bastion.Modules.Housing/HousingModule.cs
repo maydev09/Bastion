@@ -1,4 +1,6 @@
 using System.Net;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using Bastion.BuildingBlocks.Jobs;
 using Bastion.BuildingBlocks.Scraping;
 using Bastion.Modules.Housing.Api;
@@ -11,6 +13,7 @@ using Bastion.Modules.Housing.Application.ImportPlaces;
 using Bastion.Modules.Housing.Application.LinkPlaces;
 using Bastion.Modules.Housing.Application.ListOffers;
 using Bastion.Modules.Housing.Application.ListPlaces;
+using Bastion.Modules.Housing.Application.MarketStatistics;
 using Bastion.Modules.Housing.Application.MonthlyCosts;
 using Bastion.Modules.Housing.Application.StatisticsExclusions;
 using Bastion.Modules.Housing.Application.Places;
@@ -26,6 +29,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using ModelContextProtocol;
 
 namespace Bastion.Modules.Housing;
 
@@ -84,6 +88,10 @@ public sealed class HousingModule : IModule
             .Bind(moduleSection.GetSection(StatisticsExclusionOptions.Section))
             .ValidateDataAnnotations()
             .ValidateOnStart();
+        services.AddOptions<MarketStatisticsOptions>()
+            .Bind(moduleSection.GetSection(MarketStatisticsOptions.Section))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
 
         services.AddSingleton<IOfferSource, OtoDomSource>();
         services.AddSingleton<OfferSources>();
@@ -114,7 +122,12 @@ public sealed class HousingModule : IModule
         services.AddTransient<ImportPlacesHandler>();
         services.AddTransient<LinkPlacesHandler>();
         services.AddTransient<ListOffersHandler>();
+        services.AddTransient<MarketStatisticsHandler>();
         services.AddTransient<ListPlacesHandler>();
+
+        // Enum values as names, as in the HTTP API.
+        var toolJson = new JsonSerializerOptions(McpJsonUtilities.DefaultOptions) { Converters = { new JsonStringEnumConverter() } };
+        services.AddMcpServer().WithTools<HousingTools>(toolJson);
 
         services.AddJobs(Schema, moduleSection)
             .Add<ImportNewOffersJob>(ImportNewOffersJob.Name)
@@ -129,6 +142,7 @@ public sealed class HousingModule : IModule
     public void MapEndpoints(IEndpointRouteBuilder moduleGroup)
     {
         OfferEndpoints.Map(moduleGroup);
+        MarketEndpoints.Map(moduleGroup);
         moduleGroup.MapJobs(Schema);
     }
 }

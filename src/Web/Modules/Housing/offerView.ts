@@ -7,6 +7,7 @@ type Feature = components["schemas"]["Feature"];
 type OfferSort = components["schemas"]["OfferSort"];
 type Answer = NonNullable<components["schemas"]["Answer"]>;
 type FeatureMatch = NonNullable<components["schemas"]["FeatureMatch"]>;
+type BuildingType = NonNullable<components["schemas"]["BuildingType"]>;
 
 export const voivodeships: Voivodeship[] = [
   "Dolnoslaskie",
@@ -44,6 +45,17 @@ export const villageSizes: PlaceSize[] = [
 // The highest seat first, as on the offer card.
 export const placeRoles: PlaceRole[] = ["VoivodeshipCapital", "CountySeat", "MunicipalitySeat"];
 export const answers: Answer[] = ["Yes", "No", "NotStated"];
+// The most common first, as offers have them.
+export const buildingTypes: BuildingType[] = [
+  "Block",
+  "Apartment",
+  "Tenement",
+  "House",
+  "Terraced",
+  "Infill",
+  "Loft",
+  "Other",
+];
 export const sorts: OfferSort[] = [
   "FirstSeen",
   "Price",
@@ -87,6 +99,12 @@ export type OfferFilter = {
   rooms: number[];
   roomsMin: number | null;
   furnished: Answer | null;
+  buildingType: BuildingType[];
+  // Bounds are inclusive; -1 is the cellar, 0 the ground floor.
+  buildYearMin: number | null;
+  buildYearMax: number | null;
+  floorMin: number | null;
+  floorMax: number | null;
   // Offers Bastion first saw at or after this moment (ISO), e.g. since the last visit.
   addedSince: string | null;
   // With (true) or without (false) a recorded change.
@@ -129,6 +147,11 @@ export const noFilter: OfferFilter = {
   rooms: [],
   roomsMin: null,
   furnished: null,
+  buildingType: [],
+  buildYearMin: null,
+  buildYearMax: null,
+  floorMin: null,
+  floorMax: null,
   addedSince: null,
   changed: null,
   priceCut: false,
@@ -147,12 +170,35 @@ const numberKeys = [
   "areaMin",
   "areaMax",
   "roomsMin",
+  "buildYearMin",
+  "buildYearMax",
+  "floorMin",
+  "floorMax",
 ] as const;
+// The API takes these only as whole numbers.
+const wholeNumberKeys: readonly (typeof numberKeys)[number][] = [
+  "roomsMin",
+  "buildYearMin",
+  "buildYearMax",
+  "floorMin",
+  "floorMax",
+];
 
 // Unknown or broken values in a link are ignored, so an old link still opens a list.
 export function readView(params: URLSearchParams): OfferView {
   const page = Number.parseInt(params.get("page") ?? "", 10);
   const pageSize = Number.parseInt(params.get("pageSize") ?? "", 10);
+  return {
+    page: page >= 1 ? page : 1,
+    pageSize: pageSizes.includes(pageSize) ? pageSize : defaultPageSize,
+    sort: sorts.find((s) => s === params.get("sort")) ?? "FirstSeen",
+    direction: params.get("direction") === "Ascending" ? "Ascending" : "Descending",
+    filter: readFilter(params),
+  };
+}
+
+// The filter keys of a link; the offer list and the market view share them.
+export function readFilter(params: URLSearchParams): OfferFilter {
   const filter: OfferFilter = {
     ...noFilter,
     voivodeship: voivodeships.filter((v) => params.getAll("voivodeship").includes(v)),
@@ -176,6 +222,7 @@ export function readView(params: URLSearchParams): OfferView {
     feature: params.getAll("feature").filter((f): f is Feature => /^[A-Za-z]+$/.test(f)),
     featureMatch: params.get("featureMatch") === "Any" ? "Any" : "All",
     furnished: answers.find((a) => a === params.get("furnished")) ?? null,
+    buildingType: buildingTypes.filter((b) => params.getAll("buildingType").includes(b)),
     addedSince: readMoment(params.get("addedSince")),
     changed:
       params.get("changed") === "true" ? true : params.get("changed") === "false" ? false : null,
@@ -194,22 +241,34 @@ export function readView(params: URLSearchParams): OfferView {
           : null,
   };
   for (const key of numberKeys) {
-    const value = params.get(key);
-    filter[key] = value && Number.isFinite(Number(value)) ? Number(value) : null;
+    const value = Number(params.get(key) || Number.NaN);
+    const valid = wholeNumberKeys.includes(key) ? Number.isInteger(value) : Number.isFinite(value);
+    filter[key] = valid ? value : null;
   }
-  return {
-    page: page >= 1 ? page : 1,
-    pageSize: pageSizes.includes(pageSize) ? pageSize : defaultPageSize,
-    sort: sorts.find((s) => s === params.get("sort")) ?? "FirstSeen",
-    direction: params.get("direction") === "Ascending" ? "Ascending" : "Descending",
-    filter,
-  };
+  return filter;
 }
 
 // Default values stay out of the URL, so the plain list has a plain link.
 export function writeView(view: OfferView): URLSearchParams {
+  const params = writeFilter(view.filter);
+  if (view.page > 1) {
+    params.set("page", String(view.page));
+  }
+  if (view.pageSize !== defaultPageSize) {
+    params.set("pageSize", String(view.pageSize));
+  }
+  if (view.sort !== "FirstSeen") {
+    params.set("sort", view.sort);
+  }
+  if (view.direction !== "Descending") {
+    params.set("direction", view.direction);
+  }
+  return params;
+}
+
+// The filter keys of a link, without the filters not in use.
+export function writeFilter(filter: OfferFilter): URLSearchParams {
   const params = new URLSearchParams();
-  const { filter } = view;
   filter.voivodeship.forEach((v) => params.append("voivodeship", v));
   filter.place.forEach((id) => params.append("place", String(id)));
   filter.district.forEach((id) => params.append("district", String(id)));
@@ -221,6 +280,7 @@ export function writeView(view: OfferView): URLSearchParams {
   filter.role.forEach((r) => params.append("role", r));
   filter.rooms.forEach((r) => params.append("rooms", String(r)));
   filter.feature.forEach((f) => params.append("feature", f));
+  filter.buildingType.forEach((b) => params.append("buildingType", b));
   if (filter.featureMatch !== "All") {
     params.set("featureMatch", filter.featureMatch);
   }
@@ -247,18 +307,6 @@ export function writeView(view: OfferView): URLSearchParams {
   }
   if (filter.excludedFromStatistics != null) {
     params.set("excludedFromStatistics", String(filter.excludedFromStatistics));
-  }
-  if (view.page > 1) {
-    params.set("page", String(view.page));
-  }
-  if (view.pageSize !== defaultPageSize) {
-    params.set("pageSize", String(view.pageSize));
-  }
-  if (view.sort !== "FirstSeen") {
-    params.set("sort", view.sort);
-  }
-  if (view.direction !== "Descending") {
-    params.set("direction", view.direction);
   }
   return params;
 }
@@ -298,6 +346,11 @@ export function toFilterQuery(filter: OfferFilter) {
     rooms: list(filter.rooms),
     roomsMin: filter.roomsMin ?? undefined,
     furnished: filter.furnished ?? undefined,
+    buildingType: list(filter.buildingType),
+    buildYearMin: filter.buildYearMin ?? undefined,
+    buildYearMax: filter.buildYearMax ?? undefined,
+    floorMin: filter.floorMin ?? undefined,
+    floorMax: filter.floorMax ?? undefined,
     addedSince: filter.addedSince ?? undefined,
     changed: filter.changed ?? undefined,
     priceCut: filter.priceCut || undefined,
@@ -319,6 +372,7 @@ export function countFilters(filter: OfferFilter): number {
     filter.role.length +
     filter.rooms.length +
     filter.feature.length +
+    filter.buildingType.length +
     numberKeys.filter((key) => filter[key] != null).length +
     (filter.furnished ? 1 : 0) +
     (filter.addedSince ? 1 : 0) +

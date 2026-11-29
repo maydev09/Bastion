@@ -100,6 +100,9 @@ Spend effort only on what solves a real problem the maintainer has today
   keys are plain English with the unit in the name (`medianPricePerM2Pln`); a statistic states its method, sample
   size, what it left out and why, and which values are estimated. A statistic is an Application handler, never
   computed only in SQL behind one endpoint or in the UI.
+- MCP (docs/adr/0021-read-only-mcp-server.md): the Host serves `/mcp`; a module's tools are one class in its Api layer,
+  registered in the module root with `services.AddMcpServer().WithTools<T>(...)`. Tools only read, call the same
+  handlers as the endpoints, take the same filter records, and their names start with the module (`housing_`).
 - UI texts only from i18next dictionaries by key; no hardcoded texts. Every new or
   changed text goes to both `pl` (default) and `en` in the same change
  .
@@ -286,6 +289,8 @@ Update the matching file in the same change that makes it outdated:
   connection string comes from the .NET user secrets. Without it the backend stops at startup.
 - Frontend (repository root): `npm install`, `npm run dev` (http://localhost:3000, proxies `/api`
   to the backend), `npm run build` (into the Host's `wwwroot`), `npm run lint`, `npm test`.
+- MCP tools in Claude Code: `claude mcp add --transport http bastion http://localhost:5000/mcp` (on the server, the
+  address of the UI with `/mcp`).
 - API types: `dotnet build` writes `src/Web/Shared/api/openapi.json`; then `npm run api`
   regenerates `src/Web/Shared/api/schema.ts`. Commit both.
 - npm packages: `.npmrc` blocks install scripts, saves exact versions and installs only
