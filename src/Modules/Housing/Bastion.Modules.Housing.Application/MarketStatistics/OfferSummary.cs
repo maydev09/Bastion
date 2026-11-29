@@ -4,7 +4,8 @@ namespace Bastion.Modules.Housing.Application.MarketStatistics;
 
 // What the offers of a filter typically cost and offer; a value no offer has is null.
 // Money is in PLN: offers priced in another currency are left out of it. Excluded offers (rooms, parking spaces, typos, see
-// StatisticsExclusionReason) are left out of every value; Count includes them.
+// StatisticsExclusionReason) are left out of every value; Count includes them. A flat listed more than once (see
+// OfferDuplicateReason) is one offer, its newest listing, as in the offer list; Duplicates counts its older listings.
 public sealed record OfferSummary
 {
     public required int Count { get; init; }
@@ -14,6 +15,9 @@ public sealed record OfferSummary
 
     // The offers of Count the values leave out, by reason; a reason no offer has is missing.
     public required IReadOnlyDictionary<StatisticsExclusionReason, int> Excluded { get; init; }
+
+    // Older listings of the flats of Count that are still listed: not in Count, a newer listing of the flat stands for them.
+    public required int Duplicates { get; init; }
 
     public Spread? Price { get; init; }
 
@@ -26,11 +30,15 @@ public sealed record OfferSummary
     // The price plus the admin rent of the offers with a monthly cost (see OfferListItem.TotalCost).
     public Spread? TotalCost { get; init; }
 
+    // TotalCost per m² of area, of the same offers that have an area.
+    public Spread? TotalCostPerM2 { get; init; }
+
     // The offers in TotalCost by where their rent comes from (see OfferListItem.RentSource); a source no offer has is missing.
     public required IReadOnlyDictionary<RentSource, int> RentSources { get; init; }
 
     public Spread? AreaM2 { get; init; }
 
-    // How many days the offers have been listed so far, from the portal's date (or ours when the portal gives none).
+    // How many days the flats have been listed so far, from the portal's date of the flat's first offer (or ours when the
+    // portal gives none): a flat listed again keeps the days of its earlier listings.
     public Spread? DaysListed { get; init; }
 }

@@ -29,6 +29,8 @@ public static class OfferEndpoints
             TypedResults.Ok(await handler.Handle(filter.ToFilter(), new PageRequest(page, pageSize), sort, direction, cancellationToken)))
         .WithName("ListHousingOffers")
         .WithSummary("Returns stored offers that match all given filters, by default newest first; offers without the sorted value come last. "
+            + "A flat one seller listed more than once is one offer, its newest listing: otherListingCount says how many other "
+            + "listings it has (the offer card lists them) and flatListedSince since when the flat has been on the market. "
             + "Prices are in PLN; priceMin/priceMax bound the price, totalCostMin/totalCostMax the monthly cost (price plus admin "
             + "rent, offers without one left out), both in PLN and inclusive. monthlyCost.total is the price plus the admin rent a month (rentSource: Stated in the rent field; Description "
             + "or Included as the description says, with rentQuote; Nominal for a field of 0 or 1 zł with nothing in the description, taken as 0; "
@@ -63,10 +65,11 @@ public static class OfferEndpoints
         .WithSummary("Returns the typical price, price per m², rent, total monthly cost and area of the offers that match the filters: "
             + "the median, the middle half and how many offers have the value. Money is in PLN. The rent counts only known rents "
             + "(the rent field when plausible, or the amount the description states). The total cost is the price plus "
-            + "the admin rent; rentSources counts its offers by where their rent comes from (Stated, Description, Included, Nominal, Estimated). "
+            + "the admin rent, and totalCostPerM2 that total per m²; rentSources counts its offers by where their rent comes from (Stated, Description, Included, Nominal, Estimated). "
             + "Every value leaves out the excluded offers (rooms, parking spaces, typos, sale or token prices, auctions, workers' quarters, "
             + "prices per m² far outside their group: Tukey's fences, by default 3 × IQR of ln(price per m²), in the offer's group by rooms and place); count includes them, excluded "
-            + "counts them by reason and counted is what is left.");
+            + "counts them by reason; a flat one seller lists more than once counts once, with its newest listing (duplicates "
+            + "counts the listings left out); counted is what is left.");
 
         app.MapGet("/features", () =>
             TypedResults.Ok(FeatureCategories.All.Select(f => new FeatureListItem(f, FeatureCategories.Of(f))).ToList()))
@@ -102,6 +105,9 @@ public static class OfferEndpoints
             int id, ListOffersHandler handler, CancellationToken cancellationToken) =>
             await handler.Get(id, cancellationToken) is { } offer ? TypedResults.Ok(offer) : TypedResults.NotFound())
         .WithName("GetHousingOffer")
-        .WithSummary("Returns one stored offer with its place and the nearest big cities, also a removed one.");
+        .WithSummary("Returns one stored offer with its place and the nearest big cities, also a removed one. sellerType says "
+            + "who lists it (Agency, Private, Developer); listings are every listing of the same flat by its seller, the first "
+            + "seen first (reason: SameReference when posted twice under the seller's same number, SimilarDescription when listed "
+            + "again after an earlier listing was removed), empty when the flat has no other listing.");
     }
 }

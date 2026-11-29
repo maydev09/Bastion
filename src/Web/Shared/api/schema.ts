@@ -80,7 +80,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Returns stored offers that match all given filters, by default newest first; offers without the sorted value come last. Prices are in PLN; priceMin/priceMax bound the price, totalCostMin/totalCostMax the monthly cost (price plus admin rent, offers without one left out), both in PLN and inclusive. monthlyCost.total is the price plus the admin rent a month (rentSource: Stated in the rent field; Description or Included as the description says, with rentQuote; Nominal for a field of 0 or 1 zł with nothing in the description, taken as 0; Estimated from the nearest offers of the same building type and the most local group of offers, with both shown); place and voivodeship together match offers in any of them, and so do rooms and roomsMin; district and neighborhood take ids from /places/{id}/districts (a neighborhood has a parentId): a picked district narrows its place to the picked districts and takes in its neighborhoods, a picked neighborhood narrows its district the same way, and other picked places and districts stay whole; amenities match all of them unless featureMatch is Any; statisticsExclusion says why the statistics leave an offer out (reason: Room, Parking, ImplausibleArea, ImplausiblePrice, Auction, PerPerson, RentForRenovation, UnusualPrice) with the usual price per m² of its group (fenceLowPerM2, fenceHighPerM2, PLN; basis and sampleSize name the group), and excludedFromStatistics=true lists only such offers, excludedFromStatistics=false only the others; detailsFetchedAt is when the offer's detail page was last fetched (null: not yet), and detailsFetched=true or false lists offers with or without it. */
+        /** Returns stored offers that match all given filters, by default newest first; offers without the sorted value come last. A flat one seller listed more than once is one offer, its newest listing: otherListingCount says how many other listings it has (the offer card lists them) and flatListedSince since when the flat has been on the market. Prices are in PLN; priceMin/priceMax bound the price, totalCostMin/totalCostMax the monthly cost (price plus admin rent, offers without one left out), both in PLN and inclusive. monthlyCost.total is the price plus the admin rent a month (rentSource: Stated in the rent field; Description or Included as the description says, with rentQuote; Nominal for a field of 0 or 1 zł with nothing in the description, taken as 0; Estimated from the nearest offers of the same building type and the most local group of offers, with both shown); place and voivodeship together match offers in any of them, and so do rooms and roomsMin; district and neighborhood take ids from /places/{id}/districts (a neighborhood has a parentId): a picked district narrows its place to the picked districts and takes in its neighborhoods, a picked neighborhood narrows its district the same way, and other picked places and districts stay whole; amenities match all of them unless featureMatch is Any; statisticsExclusion says why the statistics leave an offer out (reason: Room, Parking, ImplausibleArea, ImplausiblePrice, Auction, PerPerson, RentForRenovation, UnusualPrice) with the usual price per m² of its group (fenceLowPerM2, fenceHighPerM2, PLN; basis and sampleSize name the group), and excludedFromStatistics=true lists only such offers, excludedFromStatistics=false only the others; detailsFetchedAt is when the offer's detail page was last fetched (null: not yet), and detailsFetched=true or false lists offers with or without it. */
         get: operations["ListHousingOffers"];
         put?: never;
         post?: never;
@@ -114,7 +114,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Returns the typical price, price per m², rent, total monthly cost and area of the offers that match the filters: the median, the middle half and how many offers have the value. Money is in PLN. The rent counts only known rents (the rent field when plausible, or the amount the description states). The total cost is the price plus the admin rent; rentSources counts its offers by where their rent comes from (Stated, Description, Included, Nominal, Estimated). Every value leaves out the excluded offers (rooms, parking spaces, typos, sale or token prices, auctions, workers' quarters, prices per m² far outside their group: Tukey's fences, by default 3 × IQR of ln(price per m²), in the offer's group by rooms and place); count includes them, excluded counts them by reason and counted is what is left. */
+        /** Returns the typical price, price per m², rent, total monthly cost and area of the offers that match the filters: the median, the middle half and how many offers have the value. Money is in PLN. The rent counts only known rents (the rent field when plausible, or the amount the description states). The total cost is the price plus the admin rent, and totalCostPerM2 that total per m²; rentSources counts its offers by where their rent comes from (Stated, Description, Included, Nominal, Estimated). Every value leaves out the excluded offers (rooms, parking spaces, typos, sale or token prices, auctions, workers' quarters, prices per m² far outside their group: Tukey's fences, by default 3 × IQR of ln(price per m²), in the offer's group by rooms and place); count includes them, excluded counts them by reason; a flat one seller lists more than once counts once, with its newest listing (duplicates counts the listings left out); counted is what is left. */
         get: operations["SummarizeHousingOffers"];
         put?: never;
         post?: never;
@@ -216,7 +216,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Returns one stored offer with its place and the nearest big cities, also a removed one. */
+        /** Returns one stored offer with its place and the nearest big cities, also a removed one. sellerType says who lists it (Agency, Private, Developer); listings are every listing of the same flat by its seller, the first seen first (reason: SameReference when posted twice under the seller's same number, SimilarDescription when listed again after an earlier listing was removed), empty when the flat has no other listing. */
         get: operations["GetHousingOffer"];
         put?: never;
         post?: never;
@@ -477,6 +477,21 @@ export interface components {
             before: unknown;
             after: unknown;
         };
+        FlatListing: {
+            /** Format: int32 */
+            id: number;
+            url: string;
+            /** Format: double */
+            price?: null | number;
+            priceCurrency?: null | components["schemas"]["Currency"];
+            /** Format: date-time */
+            externalCreatedAt?: null | string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            removedAt?: null | string;
+            reason?: null | components["schemas"]["OfferDuplicateReason"];
+        };
         /** @enum {unknown} */
         Heating: "District" | "Gas" | "Electric" | "BoilerRoom" | "TiledStove" | "Other" | null;
         Histogram: {
@@ -603,6 +618,8 @@ export interface components {
             changedAt: string;
             changes: components["schemas"]["FieldChange"][];
         };
+        /** @enum {unknown} */
+        OfferDuplicateReason: "SameReference" | "SimilarDescription" | null;
         OfferFacets: {
             voivodeships: {
                 [key: string]: number;
@@ -660,6 +677,10 @@ export interface components {
             priceCurrency?: null | components["schemas"]["Currency"];
             /** Format: double */
             previousPrice?: null | number;
+            /** Format: int32 */
+            otherListingCount?: number;
+            /** Format: date-time */
+            flatListedSince?: null | string;
             /** Format: double */
             areaM2?: null | number;
             /** Format: double */
@@ -722,7 +743,11 @@ export interface components {
             populationSource?: null | components["schemas"]["PlaceSource"];
             nearby?: components["schemas"]["NearbyPlace"][];
             changes?: components["schemas"]["OfferChange"][];
+            sellerType?: null | components["schemas"]["OfferSellerType"];
+            listings?: components["schemas"]["FlatListing"][];
         };
+        /** @enum {unknown} */
+        OfferSellerType: "Agency" | "Private" | "Developer" | null;
         /** @enum {unknown} */
         OfferSort: "FirstSeen" | "Price" | "PricePerM2" | "AreaM2" | "Rooms" | "Rent" | "TotalCost";
         OfferSummary: {
@@ -733,10 +758,13 @@ export interface components {
             excluded: {
                 [key: string]: number;
             };
+            /** Format: int32 */
+            duplicates: number;
             price?: null | components["schemas"]["Spread"];
             pricePerM2?: null | components["schemas"]["Spread"];
             rent?: null | components["schemas"]["Spread"];
             totalCost?: null | components["schemas"]["Spread"];
+            totalCostPerM2?: null | components["schemas"]["Spread"];
             rentSources: {
                 [key: string]: number;
             };

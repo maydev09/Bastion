@@ -19,6 +19,7 @@ import { OfferDescription } from "./OfferDescription";
 import { OfferDetails } from "./OfferDetails";
 import { OfferFeatures } from "./OfferFeatures";
 import { ExclusionNote } from "./StatisticsExclusion";
+import { FlatListings } from "./FlatListings";
 import { OfferPlace } from "./OfferPlace";
 import { offersQuery } from "./offersQuery";
 import { readView, writeView } from "./offerView";
@@ -249,6 +250,7 @@ export function OfferDetail() {
       <div className={styles.layout}>
         <div className={styles.main}>
           <OfferChanges offer={o} />
+          <FlatListings offer={o} />
           <OfferDescription offer={o} />
         </div>
         <aside className={styles.facts}>
@@ -260,6 +262,10 @@ export function OfferDetail() {
             <PropertyList
               items={[
                 { label: t("detail.source"), value: o.source },
+                {
+                  label: t("detail.seller"),
+                  value: o.sellerType ? t(`detail.sellerType.${o.sellerType}`) : undefined,
+                },
                 { label: t("detail.addedOnPortal"), value: date(o.externalCreatedAt) },
                 { label: t("detail.updatedOnPortal"), value: date(o.externalUpdatedAt) },
                 { label: t("detail.firstFetched"), value: date(o.createdAt) },

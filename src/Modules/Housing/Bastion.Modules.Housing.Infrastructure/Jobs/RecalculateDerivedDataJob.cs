@@ -5,7 +5,7 @@ using Bastion.Modules.Housing.Domain;
 namespace Bastion.Modules.Housing.Infrastructure.Jobs;
 
 // The last step of every collecting run (ImportNewOffers, SyncAllOffers) on its own, started by hand: e.g. after the rules
-// of the monthly cost or of the statistics exclusions changed in the configuration.
+// of the monthly cost, of the statistics exclusions or of the duplicates changed in the configuration.
 public sealed class RecalculateDerivedDataJob(DerivedDataService derivedData) : IJob
 {
     public const string Name = "RecalculateDerivedData";
@@ -13,7 +13,7 @@ public sealed class RecalculateDerivedDataJob(DerivedDataService derivedData) : 
     public async Task<JobSummary> Run(JobContext context, CancellationToken cancellationToken)
     {
         var result = await derivedData.RecalculateAllAsync(cancellationToken);
-        var (costs, exclusions) = (result.Costs, result.Exclusions);
+        var (costs, exclusions, duplicates) = (result.Costs, result.Exclusions, result.Duplicates);
         return new JobSummary(new Dictionary<string, long>
         {
             ["rentRates"] = costs.RateCount,
@@ -34,6 +34,10 @@ public sealed class RecalculateDerivedDataJob(DerivedDataService derivedData) : 
             ["perPerson"] = exclusions.Excluded.GetValueOrDefault(StatisticsExclusionReason.PerPerson),
             ["rentForRenovation"] = exclusions.Excluded.GetValueOrDefault(StatisticsExclusionReason.RentForRenovation),
             ["unusualPrices"] = exclusions.Excluded.GetValueOrDefault(StatisticsExclusionReason.UnusualPrice),
+            ["flatsWithDuplicates"] = duplicates.FlatCount,
+            ["duplicateOffers"] = duplicates.Duplicates.Values.Sum(),
+            ["sameReference"] = duplicates.Duplicates.GetValueOrDefault(OfferDuplicateReason.SameReference),
+            ["similarDescription"] = duplicates.Duplicates.GetValueOrDefault(OfferDuplicateReason.SimilarDescription),
         });
     }
 }

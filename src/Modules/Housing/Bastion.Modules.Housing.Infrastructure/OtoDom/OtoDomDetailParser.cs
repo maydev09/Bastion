@@ -83,6 +83,14 @@ public static class OtoDomDetailParser
 
         var rent = MoneyOf("rent");
         var deposit = MoneyOf("deposit");
+
+        // ad.owner is the seller's account: a numeric id and a type, also of a private person (OtoDomAnonymizer masks only
+        // the name, photo and address). referenceId is the seller's own number of the offer, "" when not given.
+        OtoDomListingParser.TryGetPath(ad, out var owner, "owner");
+        var sellerId = owner.ValueKind == JsonValueKind.Object && owner.TryGetProperty("id", out var ownerId) && ownerId.ValueKind == JsonValueKind.Number
+            ? ownerId.GetRawText()
+            : null;
+        var reference = Text(ad, "referenceId")?.Trim();
         var details = new ParsedOfferDetails(
             rent?.Amount,
             rent?.Currency,
@@ -101,7 +109,10 @@ public static class OtoDomDetailParser
             Text(ad, "description"),
             Features(ad),
             Furnished(ad),
-            rejected.Count > 0 ? rejected : null);
+            rejected.Count > 0 ? rejected : null,
+            sellerId,
+            SellerTypeOf(Text(owner, "type")),
+            string.IsNullOrEmpty(reference) ? null : reference);
         return (id.GetRawText(), details);
     }
 
@@ -124,6 +135,14 @@ public static class OtoDomDetailParser
         "ribbon" => BuildingType.Terraced,
         "infill" => BuildingType.Infill,
         "other" => BuildingType.Other,
+        _ => null,
+    };
+
+    private static OfferSellerType? SellerTypeOf(string? value) => value switch
+    {
+        "agency" => OfferSellerType.Agency,
+        "private" => OfferSellerType.Private,
+        "developer" => OfferSellerType.Developer,
         _ => null,
     };
 

@@ -108,6 +108,14 @@ LargeAreaM2 = 300
 ParkingMaxAreaM2 = 20    # a title about a parking space is one only when the area or the price is this small;
 ParkingMaxPrice = 700    # most such titles are flats with a parking space
 
+# Offers of one seller that list one flat: posted twice under the seller's same number, or listed again after the
+# earlier offer was last seen, with a nearly unchanged description (values chosen on the stored offers 2026-11-29, see
+# OfferDuplicateService). Candidates: same seller, place, rooms and floor.
+[Modules.Housing.OfferDuplicates]
+MaxDistanceM = 50              # the points at most this far apart
+MaxAreaDifferenceM2 = 1        # the areas at most this much apart
+MinDescriptionSimilarity = 0.8 # share of word triples in common (a flat listed again keeps its text)
+
 # The market view and the statistics tools (MarketStatisticsHandler).
 [Modules.Housing.MarketStatistics]
 MinGroupSize = 30        # a group with fewer offers counted in the statistics is marked uncertain

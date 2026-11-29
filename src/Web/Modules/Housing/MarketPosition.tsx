@@ -66,7 +66,9 @@ export function MarketPosition({ offer: o }: { offer: Offer }) {
   const estimate = (value: number) =>
     o.monthlyCost?.rentSource === "Estimated" ? `≈ ${money(value)}` : money(value);
   const days = (value: number) => t("market.days", { count: Math.round(value) });
-  const listedSince = o.externalCreatedAt ?? o.createdAt;
+  // A flat listed again keeps the days of its earlier listings, as the statistics count them.
+  const first = o.listings?.[0] ?? o;
+  const listedSince = first.externalCreatedAt ?? first.createdAt;
   const rows = [
     {
       label: t("market.pricePerM2"),
