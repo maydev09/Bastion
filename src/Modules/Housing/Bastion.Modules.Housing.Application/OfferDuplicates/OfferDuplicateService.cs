@@ -35,9 +35,12 @@ public sealed partial class OfferDuplicateService(IOfferDuplicateRepository repo
             .ToList();
         foreach (var (earlier, later) in similar)
         {
-            // Other offers that seem to list the same earlier offer again, or that this one seems to list again.
-            var otherLaters = similar.Where(c => c.Earlier.OfferId == earlier.OfferId && c.Later.OfferId != later.OfferId).Select(c => c.Later);
-            var otherEarliers = similar.Where(c => c.Later.OfferId == later.OfferId && c.Earlier.OfferId != earlier.OfferId).Select(c => c.Earlier);
+            // Other offers that seem to list the same earlier offer again, or that this one seems to list again; one under the
+            // same reference is the same flat posted twice, no rival.
+            var otherLaters = similar.Where(c => c.Earlier.OfferId == earlier.OfferId && c.Later.OfferId != later.OfferId)
+                .Select(c => c.Later).Where(o => !HaveSameReference(o, later));
+            var otherEarliers = similar.Where(c => c.Later.OfferId == later.OfferId && c.Earlier.OfferId != earlier.OfferId)
+                .Select(c => c.Earlier).Where(o => !HaveSameReference(o, earlier));
             if (!otherLaters.Any(o => AreListedTogether(o, later)) && !otherEarliers.Any(o => AreListedTogether(o, earlier)))
             {
                 links.Add((earlier, later, OfferDuplicateReason.SimilarDescription));
@@ -50,24 +53,23 @@ public sealed partial class OfferDuplicateService(IOfferDuplicateRepository repo
             offers.Count, duplicates.Select(d => d.FirstOfferId).Distinct().Count(), duplicates.CountBy(d => d.Reason).ToDictionary());
     }
 
-    // Pairs of offers of one seller that may be one flat, the one first seen first.
+    // Pairs of offers of one seller that may be one flat, the one first seen first. A group is sorted by area, so each offer
+    // is compared only with the next ones up to MaxAreaDifferenceM2 larger: a big agency's history stays cheap.
     private List<(DuplicateInput Earlier, DuplicateInput Later)> FindCandidates(IReadOnlyList<DuplicateInput> offers)
     {
         var limits = options.Value;
         var pairs = new List<(DuplicateInput, DuplicateInput)>();
         foreach (var group in offers.GroupBy(o => (o.SellerId, o.PlaceId, o.Rooms)))
         {
-            var members = group.OrderBy(o => o.CreatedAt).ThenBy(o => o.OfferId).ToList();
-            for (var i = 0; i < members.Count; i++)
+            var byArea = group.OrderBy(o => o.AreaM2).ToList();
+            for (var i = 0; i < byArea.Count; i++)
             {
-                for (var j = i + 1; j < members.Count; j++)
+                for (var j = i + 1; j < byArea.Count && byArea[j].AreaM2 - byArea[i].AreaM2 <= limits.MaxAreaDifferenceM2; j++)
                 {
-                    var (earlier, later) = (members[i], members[j]);
-                    if (Math.Abs(earlier.AreaM2 - later.AreaM2) <= limits.MaxAreaDifferenceM2
-                        && (earlier.Floor is null || later.Floor is null || earlier.Floor == later.Floor)
-                        && MeasureDistanceM(earlier, later) <= limits.MaxDistanceM)
+                    var (a, b) = (byArea[i], byArea[j]);
+                    if ((a.Floor is null || b.Floor is null || a.Floor == b.Floor) && MeasureDistanceM(a, b) <= limits.MaxDistanceM)
                     {
-                        pairs.Add((earlier, later));
+                        pairs.Add(IsSeenBefore(a, b) ? (a, b) : (b, a));
                     }
                 }
             }
@@ -75,6 +77,9 @@ public sealed partial class OfferDuplicateService(IOfferDuplicateRepository repo
 
         return pairs;
     }
+
+    private static bool IsSeenBefore(DuplicateInput a, DuplicateInput b) =>
+        a.CreatedAt < b.CreatedAt || (a.CreatedAt == b.CreatedAt && a.OfferId < b.OfferId);
 
     private static bool HaveSameReference(DuplicateInput earlier, DuplicateInput later) =>
         earlier.SellerReference is { } reference
@@ -89,19 +94,21 @@ public sealed partial class OfferDuplicateService(IOfferDuplicateRepository repo
         a.CreatedAt < (b.RemovedAt ?? DateTimeOffset.MaxValue) && b.CreatedAt < (a.RemovedAt ?? DateTimeOffset.MaxValue);
 
     // The offers linked to each other, directly or through others, are one flat. Its first offer (first seen) gets no row;
-    // every other one gets the strongest reason of its links (SameReference before SimilarDescription).
+    // every other one gets the strongest reason (SameReference before SimilarDescription) of the links that join it to an
+    // earlier offer, or of its other links when it has none.
     private static List<OfferDuplicate> BuildDuplicates(
         List<(DuplicateInput Earlier, DuplicateInput Later, OfferDuplicateReason Reason)> links, DateTimeOffset calculatedAt)
     {
         var linked = new Dictionary<int, List<DuplicateInput>>();
-        var reasons = new Dictionary<int, OfferDuplicateReason>();
+        var joinReasons = new Dictionary<int, OfferDuplicateReason>();
+        var otherReasons = new Dictionary<int, OfferDuplicateReason>();
         foreach (var (earlier, later, reason) in links)
         {
-            AddLink(earlier, later, reason);
-            AddLink(later, earlier, reason);
+            AddLink(earlier, later, reason, otherReasons);
+            AddLink(later, earlier, reason, joinReasons);
         }
 
-        void AddLink(DuplicateInput offer, DuplicateInput other, OfferDuplicateReason reason)
+        void AddLink(DuplicateInput offer, DuplicateInput other, OfferDuplicateReason reason, Dictionary<int, OfferDuplicateReason> reasons)
         {
             linked.TryAdd(offer.OfferId, []);
             linked[offer.OfferId].Add(other);
@@ -118,15 +125,21 @@ public sealed partial class OfferDuplicateService(IOfferDuplicateRepository repo
                 continue;
             }
 
-            var flat = new List<DuplicateInput> { start };
-            for (var i = 0; i < flat.Count; i++)
+            var flat = new List<DuplicateInput>();
+            var toVisit = new Queue<DuplicateInput>([start]);
+            while (toVisit.TryDequeue(out var offer))
             {
-                flat.AddRange(linked[flat[i].OfferId].Where(o => visited.Add(o.OfferId)));
+                flat.Add(offer);
+                foreach (var other in linked[offer.OfferId].Where(o => visited.Add(o.OfferId)))
+                {
+                    toVisit.Enqueue(other);
+                }
             }
 
             var first = flat.OrderBy(o => o.CreatedAt).ThenBy(o => o.OfferId).First();
             duplicates.AddRange(flat.Where(o => o.OfferId != first.OfferId)
-                .Select(o => new OfferDuplicate(o.OfferId, first.OfferId, reasons[o.OfferId], calculatedAt)));
+                .Select(o => new OfferDuplicate(
+                    o.OfferId, first.OfferId, joinReasons.TryGetValue(o.OfferId, out var reason) ? reason : otherReasons[o.OfferId], calculatedAt)));
         }
 
         return duplicates;

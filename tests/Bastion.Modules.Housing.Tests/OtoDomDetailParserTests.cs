@@ -62,15 +62,15 @@ public class OtoDomDetailParserTests
             """;
         static string Page(string owner, string reference) => page.Replace("REFERENCE", reference).Replace("OWNER", owner);
 
-        var (_, agency) = OtoDomDetailParser.Parse(Page("""{"id":9854121,"type":"agency","name":"RentPlanet"}""", " 1877-5 "));
-        var (_, person) = OtoDomDetailParser.Parse(Page("""{"id":12153572,"type":"private","name":"***"}""", ""));
+        var (_, agency) = OtoDomDetailParser.Parse(Page("""{"id":1001,"type":"agency","name":"Agency"}""", " 1877-5 "));
+        var (_, person) = OtoDomDetailParser.Parse(Page("""{"id":2002,"type":"private","name":"***"}""", ""));
 
         Assert.Multiple(() =>
         {
             Assert.That((agency.SellerId, agency.SellerType, agency.SellerReference),
-                Is.EqualTo(("9854121", (OfferSellerType?)OfferSellerType.Agency, "1877-5")));
+                Is.EqualTo(("1001", (OfferSellerType?)OfferSellerType.Agency, "1877-5")));
             Assert.That((person.SellerId, person.SellerType, person.SellerReference),
-                Is.EqualTo(("12153572", (OfferSellerType?)OfferSellerType.Private, (string?)null)));
+                Is.EqualTo(("2002", (OfferSellerType?)OfferSellerType.Private, (string?)null)));
         });
     }
 

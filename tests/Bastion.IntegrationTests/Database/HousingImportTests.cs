@@ -973,6 +973,8 @@ public class HousingImportTests
         var other = await CardOf(client, "Another unit of the building");
         var list = (await client.GetFromJsonAsync<PagedResult<OfferListItem>>("/api/housing/offers", Json))!;
         var summary = await client.GetFromJsonAsync<OfferSummary>("/api/housing/offers/summary", Json);
+        // A filter the newest listing does not match still finds the flat by its older listing.
+        var dearer = (await client.GetFromJsonAsync<PagedResult<OfferListItem>>("/api/housing/offers?priceMin=2950", Json))!;
 
         Assert.Multiple(() =>
         {
@@ -993,6 +995,10 @@ public class HousingImportTests
             }));
             Assert.That(list.Items.Single(o => o.Title == "Listed again").FlatListedSince, Is.EqualTo(At(10)));
             Assert.That((summary!.Count, summary.Duplicates, summary.Counted, summary.Price!.Count), Is.EqualTo((3, 1, 3, 3)));
+            Assert.That(dearer.Items.Select(o => o.Title), Is.EquivalentTo(new[]
+            {
+                "Same number, posted twice", "Another unit of the building", "Another agency",
+            }));
         });
     }
 
@@ -1025,6 +1031,36 @@ public class HousingImportTests
             Assert.That(run.Summary!.Counts["duplicateOffers"], Is.Zero);
             Assert.That(next.Listings, Is.Empty);
         });
+    }
+
+    [Test]
+    public async Task A_flat_listed_again_twice_at_once_under_one_reference_joins_its_earlier_listing()
+    {
+        await using var factory = App(WithFakes);
+        using var client = factory.CreateClient();
+        await JobRuns.Run(client, ImportPlaces);
+        ParsedOffer Flat(string id, string title) =>
+            new(id, title, new Uri($"https://www.otodom.pl/pl/oferta/offer-ID{id}"), PropertyType.Apartment, Transaction.Rent, At(10),
+                3000m, Currency.Pln, 45m, 2, LocationKey: WarszawaKey, Floor: 3);
+        ParsedOfferDetails Listing(string reference) => new(
+            Latitude: 52.2297m, Longitude: 21.0122m, SellerId: "100", SellerType: OfferSellerType.Agency, SellerReference: reference,
+            Description: "<p>Nowe mieszkanie w apartamentowcu, dwa pokoje, balkon, garaż w cenie, blisko metra.</p>");
+        _source.Pages = [[Flat("1", "First listing")]];
+        _source.Details["1"] = Listing("A-1");
+        await RunImport(client);
+        await Sql("UPDATE housing.offer SET removed_at = now() WHERE external_id = '1'");
+
+        // Listed again, and posted twice at once under the new number: one flat, not two rivals.
+        _source.Pages = [[Flat("2", "Listed again"), Flat("3", "Listed again, posted twice")]];
+        _source.Details["2"] = Listing("A-2");
+        _source.Details["3"] = Listing("A-2");
+        await JobRuns.Run(client, Import);
+        var card = await CardOf(client, "Listed again, posted twice");
+
+        Assert.That(card.Listings.Select(l => l.Reason), Is.EqualTo(new OfferDuplicateReason?[]
+        {
+            null, OfferDuplicateReason.SimilarDescription, OfferDuplicateReason.SameReference,
+        }));
     }
 
     [Test]

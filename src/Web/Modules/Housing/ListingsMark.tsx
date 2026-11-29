@@ -11,7 +11,7 @@ type Offer = components["schemas"]["OfferListItem"];
 export function ListingsMark({ offer }: { offer: Offer }) {
   const { t } = useTranslation("housing");
   const format = useFormat();
-  if (offer.otherListingCount === 0) {
+  if (!offer.otherListingCount) {
     return null;
   }
   return (

@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 import type { components } from "@shared/api/schema";
 import { Collapsible } from "@shared/ui/Collapsible";
 import styles from "./OfferDetail.module.css";
@@ -12,6 +12,7 @@ type Offer = components["schemas"]["OfferListItem"];
 export function FlatListings({ offer }: { offer: Offer }) {
   const { t } = useTranslation("housing");
   const format = useFormat();
+  const location = useLocation();
   const listings = offer.listings ?? [];
   if (listings.length === 0) {
     return null;
@@ -44,7 +45,8 @@ export function FlatListings({ offer }: { offer: Offer }) {
                   {listing.id === offer.id ? (
                     t("listings.current")
                   ) : (
-                    <Link to={`../${listing.id}`} relative="path">
+                    // The other listing's card goes back to the same list view as this one.
+                    <Link to={`../${listing.id}`} relative="path" state={location.state as unknown}>
                       {t("listings.open", { date: format.shortDate(listing.createdAt) })}
                     </Link>
                   )}

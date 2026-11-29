@@ -197,10 +197,11 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
     private const string DetailsFetchedCondition =
         "EXISTS (SELECT 1 FROM housing.offer_detail_fetch f WHERE f.offer_id = o.id AND f.fetched_at IS NOT NULL)";
 
-    // A flat one seller listed more than once (housing.offer_duplicate) is one offer: its newest listed listing. The listed
-    // listings with a newer listed one in their flat (its first offer and the offers matched with it) are the older ones.
-    // Found once per query, not per offer.
-    private const string OlderListings = """
+    // A flat one seller listed more than once (housing.offer_duplicate) is one offer: its newest listed listing that matches
+    // the filter. The listed listings with a newer one in their flat (its first offer and the offers matched with it) that
+    // matches it too are the older ones: so a filter that rules out the newest listing still finds an older one. Inside, o
+    // is the newer listing, so the filter's conditions apply to it. Found once per query, not per offer.
+    private static string BuildOlderListings(string where) => $"""
         SELECT listing.id
         FROM (SELECT first_offer_id AS flat, offer_id AS id FROM housing.offer_duplicate
               UNION SELECT first_offer_id, first_offer_id FROM housing.offer_duplicate) listing
@@ -209,12 +210,11 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
           AND EXISTS (
               SELECT 1
               FROM housing.offer_duplicate later
-              JOIN housing.offer newer ON newer.id = later.offer_id
-              WHERE later.first_offer_id = listing.flat AND newer.removed_at IS NULL
-                AND (newer.created_at, newer.id) > (older.created_at, older.id))
+              JOIN housing.offer o ON o.id = later.offer_id
+              WHERE later.first_offer_id = listing.flat
+                AND (o.created_at, o.id) > (older.created_at, older.id)
+                AND {where})
         """;
-
-    private const string NewestListingCondition = $"o.id NOT IN ({OlderListings})";
 
     private const string ExcludedCondition = "EXISTS (SELECT 1 FROM housing.statistics_exclusion exclusion WHERE exclusion.offer_id = o.id)";
 
@@ -804,8 +804,10 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
     public async Task<IReadOnlyList<StatisticsRow>> ListStatisticsRowsAsync(
         OfferFilter filter, IReadOnlyList<PopulationRange> placeSizes, CancellationToken cancellationToken)
     {
+        // Also the older listings of a flat listed more than once: the statistics count them as left out.
+        var matching = BuildFilterWhere(filter, placeSizes);
         var sql = $"""
-            SELECT o.id IN ({OlderListings}) AS is_older_listing,
+            SELECT o.id IN ({BuildOlderListings(matching)}) AS is_older_listing,
                 o.price, o.price_currency, o.area_m2, o.rooms,
                 p.id AS place_id, p.name AS place_name, p.kind AS place_kind, p.population, p.voivodeship,
                 coalesce(d.parent_id, d.id) AS district_id, coalesce(parent.name, d.name) AS district_name,
@@ -822,7 +824,7 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
             LEFT JOIN housing.statistics_exclusion ex ON ex.offer_id = o.id
             LEFT JOIN housing.offer_duplicate dup ON dup.offer_id = o.id
             LEFT JOIN housing.offer fo ON fo.id = dup.first_offer_id
-            WHERE {BuildWhere(filter, placeSizes, olderListings: true)}
+            WHERE {matching}
             """;
         await using var connection = await db.OpenConnectionAsync(cancellationToken);
         var rows = await connection.QueryAsync<StatisticsRow>(
@@ -868,15 +870,17 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
         });
     }
 
+    // The listed offers that match the filter, a flat listed more than once as one offer (see BuildOlderListings).
+    private static string BuildWhere(OfferFilter filter, IReadOnlyList<PopulationRange> placeSizes)
+    {
+        var matching = BuildFilterWhere(filter, placeSizes);
+        return $"{matching} AND o.id NOT IN ({BuildOlderListings(matching).Trim()})";
+    }
+
     // Only the filters in use become conditions, so the plain list stays a plain query.
-    // olderListings: also the older listings of a flat listed more than once (the statistics count them as left out).
-    private static string BuildWhere(OfferFilter filter, IReadOnlyList<PopulationRange> placeSizes, bool olderListings = false)
+    private static string BuildFilterWhere(OfferFilter filter, IReadOnlyList<PopulationRange> placeSizes)
     {
         var conditions = new List<string> { "o.removed_at IS NULL" };
-        if (!olderListings)
-        {
-            conditions.Add(NewestListingCondition);
-        }
 
         var byPlace = filter.Voivodeships.Count > 0 || filter.PlaceIds.Count > 0 || filter.DistrictIds.Count > 0 || filter.NeighborhoodIds.Count > 0;
         if (byPlace && filter.WithoutPlace)
