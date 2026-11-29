@@ -27,6 +27,27 @@ describe("Shell", () => {
     expect(targets).toEqual(["/", "/housing/offers", "/housing/market", "/housing/collection"]);
   });
 
+  it("waits for a backend that is still starting and then shows the modules", async () => {
+    const responses: Record<string, { status: number; body: unknown }> = {
+      "/api/platform/modules": { status: 500, body: null },
+    };
+    stubApi(responses);
+    renderWithProviders(<Shell />);
+    expect(await screen.findByText(i18n.t("status.waitingForBackend"))).toBeInTheDocument();
+
+    responses["/api/platform/modules"] = {
+      status: 200,
+      body: [{ name: "Housing", routePrefix: "housing" }],
+    };
+
+    const nav = screen.getByRole("navigation");
+    expect(
+      await within(nav).findByText(i18n.t("title", { ns: "housing" }), undefined, {
+        timeout: 3000,
+      }),
+    ).toBeInTheDocument();
+  });
+
   it("does not open the page of a disabled module", async () => {
     renderWithProviders(<Shell />, "/job-offers");
 

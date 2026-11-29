@@ -32,6 +32,10 @@ export function Shell() {
       const names = new Set(data.map((m) => m.name));
       return allModules.filter((m) => names.has(m.name));
     },
+    // The backend may still be starting (in development the dev server is up long before the backend is built): the
+    // list is asked for again every second, for up to two minutes, and the pages appear as soon as it answers.
+    retry: 120,
+    retryDelay: 1000,
   });
 
   // The menu starts as the user left it with its button (open the first time); going to another page
@@ -127,7 +131,11 @@ export function Shell() {
         </header>
         <PageTitleSlot value={titleSlot}>
           <main className={styles.main}>
-            {enabled.isPending && <p>{t("status.loading")}</p>}
+            {enabled.isPending && (
+              <p>
+                {enabled.failureCount > 0 ? t("status.waitingForBackend") : t("status.loading")}
+              </p>
+            )}
             {enabled.isError && <p role="alert">{t("status.modulesFailed")}</p>}
             {enabled.data && (
               <Routes>
