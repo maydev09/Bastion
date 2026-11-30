@@ -82,11 +82,8 @@ public class OtoDomDetailParserTests
             Assert.That((details.WindowFrame, details.BuildingMaterial, details.EnergyCertificate),
                 Is.EqualTo((OfferWindowFrame.Aluminum, OfferBuildingMaterial.LargePanel, OfferEnergyCertificate.BMinus)));
             Assert.That(details.RentToStudents, Is.EqualTo(Answer.Yes));
-            Assert.That(details.Features, Is.EquivalentTo(new[]
-            {
-                Feature.Television, Feature.Phone, Feature.Alarm, Feature.RollerShutters, Feature.FloorPlan, Feature.Video,
-                Feature.RemoteService,
-            }));
+            Assert.That(details.Features, Is.EquivalentTo(new[] { Feature.Television, Feature.Phone, Feature.Alarm, Feature.RollerShutters }));
+            Assert.That(details.ListingFeatures, Is.EquivalentTo(new[] { Feature.FloorPlan, Feature.Video, Feature.RemoteService }));
         });
     }
 
@@ -162,7 +159,8 @@ public class OtoDomDetailParserTests
             <script id="__NEXT_DATA__" type="application/json">
             {"props":{"pageProps":{"ad":{"id":1,
               "characteristics":[{"key":"floor_no","value":"mezzanine"},{"key":"windows_type","value":"composite"},
-                {"key":"rent","value":"300","currency":"USD"},{"key":"deposit","value":"1000","currency":"EUR"}],
+                {"key":"rent","value":"300","currency":"USD"},{"key":"deposit","value":"1000","currency":"EUR"},
+                {"key":"price","value":"900","currency":"GBP"}],
               "attributes":{"rent_to_students":"y"},
               "additionalInformation":[
                 {"label":"equipment_types","values":["equipment_types::furniture","equipment_types::sauna","equipment_types::fridge"]}],
@@ -182,6 +180,7 @@ public class OtoDomDetailParserTests
             Assert.That(details.RejectedValues, Is.EquivalentTo(new Dictionary<string, string>
             {
                 ["rent_currency"] = "USD",
+                ["price_currency"] = "GBP",
                 ["floor"] = "mezzanine",
                 ["window_frame"] = "composite",
                 ["rent_to_students"] = "y",
@@ -265,7 +264,8 @@ public class OtoDomDetailParserTests
     {
         const string without = """
             <script id="__NEXT_DATA__" type="application/json">
-            {"props":{"pageProps":{"ad":{"id":1,"additionalInformation":[{"label":"windows_type","values":["windows_type::plastic"]}]}}}}
+            {"props":{"pageProps":{"ad":{"id":1,"additionalInformation":[{"label":"windows_type","values":["windows_type::plastic"]}],
+              "floorPlans":["https://example.com/plan.jpg"]}}}}
             </script>
             """;
         const string empty = """
@@ -277,6 +277,7 @@ public class OtoDomDetailParserTests
         Assert.Multiple(() =>
         {
             Assert.That(OtoDomDetailParser.Parse(without).Details.Features, Is.Null);
+            Assert.That(OtoDomDetailParser.Parse(without).Details.ListingFeatures, Is.EqualTo(new[] { Feature.FloorPlan }));
             Assert.That(OtoDomDetailParser.Parse(empty).Details.Features, Is.Empty);
         });
     }

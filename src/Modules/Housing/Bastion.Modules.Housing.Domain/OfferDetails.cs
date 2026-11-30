@@ -2,7 +2,8 @@ namespace Bastion.Modules.Housing.Domain;
 
 // The columns of housing.offer (and its housing.offer_feature rows) that a detail page fills.
 // A separate record, because Offer holds the listing fields and its ListingHash covers only them.
-// Null means unknown and never clears a stored value; Features replace the stored set.
+// Null means unknown and never clears a stored value. Features (the amenities) and ListingFeatures (what the listing
+// itself offers, FeatureCategory.Listing) each replace their part of the stored set.
 // RejectedValues: implausible or unknown portal values by column name (build_year -> "195014", heating -> "coal"); they replace the stored ones, null means none.
 // SellerId: the seller's account on the portal; SellerReference: the seller's own number of the offer.
 // FloorPosition: where the flat lies when the page gives no floor number; a page gives one of Floor and FloorPosition.
@@ -30,4 +31,5 @@ public sealed record OfferDetails(
     OfferWindowFrame? WindowFrame = null,
     OfferBuildingMaterial? BuildingMaterial = null,
     OfferEnergyCertificate? EnergyCertificate = null,
-    Answer? RentToStudents = null);
+    Answer? RentToStudents = null,
+    IReadOnlyList<Feature>? ListingFeatures = null);

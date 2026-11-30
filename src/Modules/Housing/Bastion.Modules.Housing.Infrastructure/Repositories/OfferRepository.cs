@@ -299,8 +299,8 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
 
     // A null never clears a stored value: another page may not show a field this one showed.
     // A rejected value (an implausible number, or a value from a list the parser does not know) does: the page shows the
-    // field, and the stored value is no longer what it says. Rejected features clear nothing: the page's set replaces the
-    // stored one anyway. A floor number and a floor position replace each other: the page gives one of them.
+    // field, and the stored value is no longer what it says. Rejected features clear nothing (the page's set replaces the
+    // stored one anyway), nor does a rejected price_currency (the listing owns the price and leaves it empty). A floor number and a floor position replace each other: the page gives one of them.
     private const string SaveDetailsSql = """
         UPDATE housing.offer
         SET rent = CASE WHEN @RejectedValues::jsonb ? 'rent_currency' THEN NULL ELSE COALESCE(@Rent, rent) END,
@@ -333,10 +333,12 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
         RETURNING id
         """;
 
+    // Replaces the part of the stored set the page knows (Replaced): the amenities, what the listing offers, or both.
     private const string ReplaceFeaturesSql = """
-        DELETE FROM housing.offer_feature WHERE offer_id = @OfferId;
+        DELETE FROM housing.offer_feature WHERE offer_id = @OfferId AND feature = ANY(@Replaced);
         INSERT INTO housing.offer_feature (offer_id, feature)
-        SELECT @OfferId, unnest(@Features);
+        SELECT @OfferId, unnest(@Features)
+        ON CONFLICT DO NOTHING;
         """;
 
     // An offer deleted during the run gets no row (and breaks no foreign key).
@@ -1183,12 +1185,16 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
             return false;
         }
 
-        if (details.Features is { } features)
+        if (details.Features is not null || details.ListingFeatures is not null)
         {
+            var replaced = FeatureCategories.All.Where(f => FeatureCategories.Of(f) == FeatureCategory.Listing
+                ? details.ListingFeatures is not null
+                : details.Features is not null);
             await connection.ExecuteAsync(new CommandDefinition(ReplaceFeaturesSql, new
             {
                 OfferId = offerId,
-                Features = features.Distinct().Select(f => (int)f).ToArray(),
+                Replaced = replaced.Select(f => (int)f).ToArray(),
+                Features = (details.Features ?? []).Concat(details.ListingFeatures ?? []).Distinct().Select(f => (int)f).ToArray(),
             }, transaction, cancellationToken: cancellationToken));
         }
 

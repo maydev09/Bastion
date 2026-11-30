@@ -22,7 +22,7 @@ public sealed class MarketStatisticsHandler(
     public const string Method =
         "Values are the median and the middle half of the offers (the lower and upper quartile, interpolated linearly), "
         + "with the number of offers that have the value. Only listed offers count. Money is in PLN; the few offers priced in "
-        + "euro count at a fixed rate (about 4.34 PLN for 1 EUR, the average of the last half year). Offers excluded from the statistics (rooms, parking spaces, typos, sale or "
+        + "euro count at a fixed rate set in the configuration (the average NBP rate of the half year before it was set). Offers excluded from the statistics (rooms, parking spaces, typos, sale or "
         + "token prices, auctions, workers' quarters, prices per m² far outside their group by Tukey's fences) are in count but "
         + "left out of every value; excluded counts them by reason and counted is what is left. rent counts only known admin "
         + "rents (the plausible rent field, or the amount the description states). totalCost is the price plus the admin rent, "

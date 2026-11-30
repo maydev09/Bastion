@@ -31,7 +31,7 @@ public static class OfferEndpoints
         .WithSummary("Returns stored offers that match all given filters, by default newest first; offers without the sorted value come last. "
             + "A flat one seller listed more than once is one offer, its newest listing: otherListingCount says how many other "
             + "listings it has (the offer card lists them) and flatListedSince since when the flat has been on the market. "
-            + "Prices are in PLN (an offer priced in euro is compared and sorted at a fixed rate of about 4.34 PLN for 1 EUR; "
+            + "Prices are in PLN (an offer priced in euro is compared and sorted at a fixed rate set in the configuration; "
             + "it shows its own price and priceCurrency); priceMin/priceMax bound the price, totalCostMin/totalCostMax the monthly cost (price plus admin "
             + "rent, offers without one left out), both in PLN and inclusive. monthlyCost.total is the price plus the admin rent a month (rentSource: Stated in the rent field; Description "
             + "or Included as the description says, with rentQuote; Nominal for a field of 0 or 1 zł with nothing in the description, taken as 0; "

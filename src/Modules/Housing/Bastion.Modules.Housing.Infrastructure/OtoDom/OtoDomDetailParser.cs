@@ -112,6 +112,13 @@ public static class OtoDomDetailParser
         var rent = MoneyOf("rent");
         var deposit = MoneyOf("deposit");
 
+        // The price is read from the listing, whose parser cannot report an unknown currency; the detail page shows the
+        // same price, so its unknown currency is recorded here (the listing leaves the price empty).
+        if (characteristics.TryGetValue("price", out var price))
+        {
+            Known("price_currency", Text(price, "currency"), CurrencyOf);
+        }
+
         // ad.owner is the seller's account: a numeric id and a type, also of a private person (OtoDomAnonymizer masks only
         // the name, photo and address). referenceId is the seller's own number of the offer, "" when not given.
         OtoDomListingParser.TryGetPath(ad, out var owner, "owner");
@@ -138,7 +145,7 @@ public static class OtoDomDetailParser
         var energyCertificate = Known("energy_certificate", Value("energy_certificate"), EnergyCertificateOf);
         OtoDomListingParser.TryGetPath(ad, out var students, "attributes", "rent_to_students");
         var rentToStudents = Known("rent_to_students", students.ValueKind == JsonValueKind.String ? students.GetString() : null, RentToStudentsOf);
-        var features = Features(ad, Value("remote_services"), rejected);
+        var features = Features(ad, rejected);
 
         var details = new ParsedOfferDetails(
             rent?.Amount,
@@ -166,7 +173,8 @@ public static class OtoDomDetailParser
             windowFrame,
             buildingMaterial,
             energyCertificate,
-            rentToStudents);
+            rentToStudents,
+            ListingFeatures(ad, Value("remote_services")));
         return (id.GetRawText(), details);
     }
 
@@ -278,11 +286,9 @@ public static class OtoDomDetailParser
     // equipment_types, so only the part after "::" counts.
     private static readonly string[] FeatureGroups = ["extras_types", "equipment_types", "media_types", "security_types"];
 
-    // Null when the page has neither the groups nor anything the listing itself offers: unknown, so the stored features are
-    // kept. What the listing offers: ad.floorPlans (image links), ad.links.videoUrl and walkaroundUrl ("" when none), and the
-    // characteristic remote_services ("1"). Amenities the parser does not know go to rejected under "features", joined by
-    // commas; furniture is no amenity but the furnished field.
-    private static List<Feature>? Features(JsonElement ad, string? remoteServices, Dictionary<string, string> rejected)
+    // Null when the page has none of the groups: unknown, so the stored amenities are kept. Amenities the parser does not
+    // know go to rejected under "features", joined by commas; furniture is no amenity but the furnished field.
+    private static List<Feature>? Features(JsonElement ad, Dictionary<string, string> rejected)
     {
         if (ReadGroups(ad) is not { } groups)
         {
@@ -311,29 +317,36 @@ public static class OtoDomDetailParser
             rejected["features"] = string.Join(',', unknown);
         }
 
-        var listing = new List<Feature>();
+        return groups.Keys.Any(FeatureGroups.Contains) ? features : null;
+    }
+
+    // What the listing itself offers, known on every detail page: ad.floorPlans (image links), ad.links.videoUrl and
+    // walkaroundUrl ("" when none), and the characteristic remote_services ("1").
+    private static List<Feature> ListingFeatures(JsonElement ad, string? remoteServices)
+    {
+        var features = new List<Feature>();
         if (ad.TryGetProperty("floorPlans", out var plans) && plans.ValueKind == JsonValueKind.Array && plans.GetArrayLength() > 0)
         {
-            listing.Add(Feature.FloorPlan);
+            features.Add(Feature.FloorPlan);
         }
 
         OtoDomListingParser.TryGetPath(ad, out var links, "links");
         if (!string.IsNullOrEmpty(Text(links, "videoUrl")))
         {
-            listing.Add(Feature.Video);
+            features.Add(Feature.Video);
         }
 
         if (!string.IsNullOrEmpty(Text(links, "walkaroundUrl")))
         {
-            listing.Add(Feature.VirtualTour);
+            features.Add(Feature.VirtualTour);
         }
 
         if (remoteServices == "1")
         {
-            listing.Add(Feature.RemoteService);
+            features.Add(Feature.RemoteService);
         }
 
-        return groups.Keys.Any(FeatureGroups.Contains) || listing.Count > 0 ? [.. features, .. listing] : null;
+        return features;
     }
 
     // OtoDom has no furnished field, only "furniture" among the equipment the advertiser ticked: other equipment

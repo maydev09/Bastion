@@ -1620,24 +1620,43 @@ public class HousingImportTests
     }
 
     [Test]
-    public async Task An_offer_in_euro_is_filtered_and_sorted_in_pln()
+    public async Task A_page_without_amenities_keeps_them_and_replaces_what_the_listing_offers()
     {
         await using var factory = App(s => s.Replace(ServiceDescriptor.Singleton<IOfferSource>(_source)));
         using var client = factory.CreateClient();
-        // 600 EUR is 2 604 PLN at the configured 4.34, between Small (2 200) and Medium (3 000).
+        _source.Pages = [[Small]];
+        _source.Details["1"] = new ParsedOfferDetails(Features: [Feature.Lift], ListingFeatures: [Feature.Video]);
+        await RunDetails(client);
+        _source.Pages = [[Small with { PriceAmount = 2000m, PriceCurrency = Currency.Pln }]];
+        _source.Details["1"] = new ParsedOfferDetails(ListingFeatures: [Feature.FloorPlan]);
+        await RunDetails(client);
+        var id = (await client.GetFromJsonAsync<PagedResult<OfferListItem>>("/api/housing/offers", Json))!.Items.Single().Id;
+
+        var card = await client.GetFromJsonAsync<OfferListItem>($"/api/housing/offers/{id}", Json);
+
+        Assert.That(card!.Features, Is.EquivalentTo(new[] { Feature.Lift, Feature.FloorPlan }));
+    }
+
+    [Test]
+    public async Task An_offer_in_euro_is_filtered_and_sorted_in_pln()
+    {
+        await using var factory = App(s => s.Replace(ServiceDescriptor.Singleton<IOfferSource>(_source)),
+            ("Modules:Housing:CurrencyRates:EurToPln", "4"));
+        using var client = factory.CreateClient();
+        // 600 EUR is 2 400 PLN at a rate of 4, between Small (2 200) and Medium (3 000).
         var euro = Large with { PriceAmount = 600m, PriceCurrency = Currency.Eur, RentAmount = 100m, RentCurrency = Currency.Eur };
         _source.Pages = [[Small, Medium, euro]];
         await RunImport(client);
 
         var sorted = await client.GetFromJsonAsync<PagedResult<OfferListItem>>("/api/housing/offers?sort=Price&direction=Ascending", Json);
-        var filtered = await client.GetFromJsonAsync<PagedResult<OfferListItem>>("/api/housing/offers?priceMin=2500&priceMax=2700", Json);
+        var filtered = await client.GetFromJsonAsync<PagedResult<OfferListItem>>("/api/housing/offers?priceMin=2300&priceMax=2500", Json);
 
         Assert.Multiple(() =>
         {
             Assert.That(sorted!.Items.Select(o => o.Title), Is.EqualTo(new[] { Small.Title, Large.Title, Medium.Title }));
             Assert.That(filtered!.Items.Select(o => (o.Title, o.Price, o.PriceCurrency)),
                 Is.EqualTo(new[] { (Large.Title, (decimal?)600m, (Currency?)Currency.Eur) }));
-            Assert.That(filtered.Items.Single().MonthlyCost is { Total: 3038m, Currency: Currency.Pln }, Is.True, "(600 + 100) × 4.34");
+            Assert.That(filtered.Items.Single().MonthlyCost is { Total: 2800m, Currency: Currency.Pln }, Is.True, "(600 + 100) × 4");
         });
     }
 

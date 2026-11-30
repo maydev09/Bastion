@@ -30,7 +30,8 @@ public sealed record ParsedOfferDetails(
     OfferWindowFrame? WindowFrame = null,
     OfferBuildingMaterial? BuildingMaterial = null,
     OfferEnergyCertificate? EnergyCertificate = null,
-    Answer? RentToStudents = null)
+    Answer? RentToStudents = null,
+    IReadOnlyList<Feature>? ListingFeatures = null)
 {
     // An amount is money only with its currency.
     public OfferDetails ToDomain() => new(
@@ -57,5 +58,6 @@ public sealed record ParsedOfferDetails(
         WindowFrame,
         BuildingMaterial,
         EnergyCertificate,
-        RentToStudents);
+        RentToStudents,
+        ListingFeatures);
 }
