@@ -712,6 +712,7 @@ public class HousingImportTests
         await RunImport(client);
 
         var cut = await ListedTitles(client, "?priceCut=true");
+        var raised = await ListedTitles(client, "?priceRaised=true");
         var changed = await ListedTitles(client, "?changed=true");
         var unchanged = await ListedTitles(client, "?changed=false");
         var facets = await Facets(client, "?changed=true");
@@ -721,9 +722,10 @@ public class HousingImportTests
         Assert.Multiple(() =>
         {
             Assert.That(cut, Is.EqualTo(new[] { "Small apartment" }));
+            Assert.That(raised, Is.EqualTo(new[] { "Medium apartment" }));
             Assert.That(changed, Is.EquivalentTo(new[] { "Small apartment", "Medium apartment" }));
             Assert.That(unchanged, Is.EqualTo(new[] { "Large apartment" }));
-            Assert.That((facets.Changed, facets.Unchanged, facets.PriceCut), Is.EqualTo((2, 1, 1)));
+            Assert.That((facets.Changed, facets.Unchanged, facets.PriceCut, facets.PriceRaised), Is.EqualTo((2, 1, 1, 1)));
             Assert.That(previous, Is.EqualTo(new[]
             {
                 ("Small apartment", (decimal?)2000m, (decimal?)2200m), ("Medium apartment", 3200m, 3000m), ("Large apartment", 4100m, null),
@@ -760,6 +762,59 @@ public class HousingImportTests
             Assert.That(card!.Furnished, Is.EqualTo(Answer.No));
             var change = card.Changes.SelectMany(c => c.Changes).Single(c => c.Field == "furnished");
             Assert.That((change.Before.ToString(), change.After?.ToString()), Is.EqualTo(("Yes", "No")));
+        });
+    }
+
+    [Test]
+    public async Task Detail_attributes_are_filtered_by_value_and_by_a_fetched_page_that_does_not_state_them()
+    {
+        await using var factory = App(WithFakes);
+        using var client = factory.CreateClient();
+        _source.Pages = [[Small, Medium, Large]];
+        _source.Details["1"] = new ParsedOfferDetails(
+            RentAmount: 500m, RentCurrency: Currency.Pln, Condition: Condition.ReadyToUse, WindowFrame: OfferWindowFrame.Plastic,
+            SellerType: OfferSellerType.Agency, LocationRadiusM: 0, RentToStudents: Answer.Yes, FloorPosition: OfferFloorPosition.Attic,
+            Features: [Feature.Balcony]);
+        // Medium's page states none of them; Large has no detail page (HTTP 404), so nothing about it is "not stated".
+        _source.Details["3"] = new ParsedOfferDetails(SellerType: OfferSellerType.Private, LocationRadiusM: 500);
+        await RunDetails(client);
+
+        var readyToUse = await ListedTitles(client, "?condition=ReadyToUse");
+        var conditionNotStated = await ListedTitles(client, "?notStated=Condition");
+        var readyOrNotStated = await ListedTitles(client, "?condition=ReadyToUse&notStated=Condition");
+        var plasticAndNotStatedCondition = await ListedTitles(client, "?windowFrame=Plastic&notStated=Condition");
+        var withoutBalcony = await ListedTitles(client, "?withoutFeature=Balcony");
+        var studentsNotStated = await ListedTitles(client, "?rentToStudents=NotStated");
+        var studentsYesOrNotStated = await ListedTitles(client, "?rentToStudents=Yes&rentToStudents=NotStated");
+        var privateSellers = await ListedTitles(client, "?sellerType=Private");
+        var exact = await ListedTitles(client, "?exactLocation=true");
+        var approximate = await ListedTitles(client, "?exactLocation=false");
+        var attic = await ListedTitles(client, "?attic=true");
+        var statedRent = await ListedTitles(client, "?rentSource=Stated");
+        var facets = await Facets(client, "?condition=ReadyToUse");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(readyToUse, Is.EqualTo(new[] { "Small apartment" }));
+            Assert.That(conditionNotStated, Is.EqualTo(new[] { "Medium apartment" }));
+            Assert.That(readyOrNotStated, Is.EquivalentTo(new[] { "Small apartment", "Medium apartment" }));
+            Assert.That(plasticAndNotStatedCondition, Is.Empty);
+            Assert.That(withoutBalcony, Is.EqualTo(new[] { "Medium apartment" }));
+            Assert.That(studentsNotStated, Is.EqualTo(new[] { "Medium apartment" }));
+            Assert.That(studentsYesOrNotStated, Is.EquivalentTo(new[] { "Small apartment", "Medium apartment" }));
+            Assert.That(privateSellers, Is.EqualTo(new[] { "Medium apartment" }));
+            Assert.That(exact, Is.EqualTo(new[] { "Small apartment" }));
+            Assert.That(approximate, Is.EqualTo(new[] { "Medium apartment" }));
+            Assert.That(attic, Is.EqualTo(new[] { "Small apartment" }));
+            Assert.That(statedRent, Is.EqualTo(new[] { "Small apartment" }));
+            // The condition is counted without its own choice; the other attributes under it.
+            Assert.That(facets.Total, Is.EqualTo(1));
+            Assert.That(facets.Conditions, Is.EquivalentTo(new Dictionary<Condition, int> { [Condition.ReadyToUse] = 1 }));
+            Assert.That(facets.NotStated[DetailField.Condition], Is.EqualTo(1));
+            Assert.That(facets.NotStated[DetailField.WindowFrame], Is.Zero);
+            Assert.That(facets.RentToStudents, Is.EquivalentTo(new Dictionary<Answer, int> { [Answer.Yes] = 1 }));
+            Assert.That((facets.Features[Feature.Balcony], facets.WithoutFeatures[Feature.Balcony], facets.WithoutFeatures[Feature.Lift]), Is.EqualTo((1, 0, 1)));
+            Assert.That((facets.ExactLocation, facets.ApproximateLocation, facets.Attic), Is.EqualTo((1, 0, 1)));
         });
     }
 
@@ -899,9 +954,11 @@ public class HousingImportTests
 
         // The import ends with the derived data: the fences of the groups, and the exclusions found with them.
         var run = await JobRuns.Run(client, Import);
-        var excluded = (await client.GetFromJsonAsync<PagedResult<OfferListItem>>("/api/housing/offers?excludedFromStatistics=true&pageSize=100", Json))!.Items;
+        var everyReason = string.Concat(Enum.GetValues<StatisticsExclusionReason>().Select(r => $"&exclusionReason={r}"));
+        var excluded = (await client.GetFromJsonAsync<PagedResult<OfferListItem>>($"/api/housing/offers?pageSize=100{everyReason}", Json))!.Items;
+        var countedOrRooms = await ListedTitles(client, "?pageSize=100&countedInStatistics=true&exclusionReason=Room");
         var summary = await client.GetFromJsonAsync<OfferSummary>("/api/housing/offers/summary", Json);
-        var facets = await Facets(client, "?excludedFromStatistics=false");
+        var facets = await Facets(client, "?countedInStatistics=true");
         var auction = await CardOf(client, "Auctioned flat");
         // The price is corrected on the portal, and a new offer comes: the next run decides both.
         _source.Pages = [[Offer("49", "New price with a zero too many", 30000m, 40m, 2), Offer("46", "Price with a zero too many", 2500m, 40m, 2)]];
@@ -927,7 +984,8 @@ public class HousingImportTests
             Assert.That(summary.Excluded.Values.Sum(), Is.EqualTo(6));
             Assert.That(summary.Excluded[StatisticsExclusionReason.Room], Is.EqualTo(1));
             Assert.That(summary.Price!.Count, Is.EqualTo(42));
-            Assert.That((facets.ExcludedFromStatistics, facets.CountedInStatistics), Is.EqualTo((6, 42)));
+            Assert.That(countedOrRooms, Has.Count.EqualTo(43).And.Contains("Pokój do wynajęcia blisko centrum"));
+            Assert.That((facets.ExclusionReasons.Values.Sum(), facets.ExclusionReasons[StatisticsExclusionReason.Parking], facets.CountedInStatistics), Is.EqualTo((6, 1, 42)));
             // The usual prices of the 2-room offers with a price and an area: the 40 flats, the garage flat and the four outliers.
             Assert.That((auction.StatisticsExclusion!.Basis, auction.StatisticsExclusion.SampleSize), Is.EqualTo(((PriceFenceBasis?)PriceFenceBasis.Country, (int?)45)));
             // The fences take in every ordinary flat.

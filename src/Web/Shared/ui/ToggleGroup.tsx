@@ -5,7 +5,8 @@ type Props<Value extends string> = {
   // The accessible name of the group.
   label: string;
   // A disabled item shows grayed out, e.g. a choice that makes no sense yet.
-  items: { value: Value; label: string; disabled?: boolean }[];
+  // A hint is a small line under the label, e.g. how many rows the choice matches.
+  items: { value: Value; label: string; hint?: string; disabled?: boolean }[];
   // The values whose buttons are pressed.
   pressed: Value[];
   onToggle: (value: Value) => void;
@@ -31,12 +32,23 @@ export function ToggleGroup<Value extends string>({
       {items.map((item) => (
         <Toggle
           key={item.value}
-          className={styles.toggle}
+          className={
+            item.hint === undefined ? styles.toggle : `${styles.toggle} ${styles.withHint}`
+          }
           pressed={pressed.includes(item.value)}
           disabled={item.disabled}
           onPressedChange={() => onToggle(item.value)}
         >
-          {item.label}
+          {item.hint === undefined ? (
+            item.label
+          ) : (
+            <>
+              <span>{item.label}</span>
+              <span className={styles.hint} data-hint>
+                {item.hint}
+              </span>
+            </>
+          )}
         </Toggle>
       ))}
     </div>

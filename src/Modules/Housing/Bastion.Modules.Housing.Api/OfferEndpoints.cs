@@ -40,10 +40,13 @@ public static class OfferEndpoints
             + "district and neighborhood take ids from /places/{id}/districts (a neighborhood has a parentId): a picked district "
             + "narrows its place to the picked districts and takes in its neighborhoods, a picked neighborhood narrows its district "
             + "the same way, and other picked places and districts stay whole; "
-            + "amenities match all of them unless featureMatch is Any; "
+            + "amenities match all of them unless featureMatch is Any, and withoutFeature takes offers whose fetched page does not mention them; "
+            + "a list filter of a detail-page attribute (buildingType, condition, windowFrame, buildingMaterial, energyCertificate) with the attribute "
+            + "in notStated also takes offers whose fetched page does not state it; "
             + "statisticsExclusion says why the statistics leave an offer out (reason: Room, Parking, ImplausibleArea, ImplausiblePrice, Auction, "
             + "PerPerson, RentForRenovation, UnusualPrice) with the usual price per m² of its group (fenceLowPerM2, fenceHighPerM2, "
-            + "PLN; basis and sampleSize name the group), and excludedFromStatistics=true lists only such offers, excludedFromStatistics=false only the others; "
+            + "PLN; basis and sampleSize name the group); countedInStatistics=true lists the offers the statistics count, exclusionReason those left "
+            + "out for these reasons, both together joined with OR; "
             + "detailsFetchedAt is when the offer's detail page was last fetched (null: not yet), and detailsFetched=true or false lists offers with or without it.");
 
         app.MapGet("/offers/facets", async (
@@ -53,11 +56,12 @@ public static class OfferEndpoints
             [FromQuery] DateTimeOffset[]? countAddedSince) =>
             TypedResults.Ok(await handler.CountFacets(filter.ToFilter(), countAddedSince ?? [], cancellationToken)))
         .WithName("CountHousingOfferFacets")
-        .WithSummary("Returns how many offers each filter choice would show with the other given filters (districts: the districts "
+        .WithSummary("Returns how many offers match the whole filter (total) and how many each filter choice would show with the other given filters (districts: the districts "
             + "and neighborhoods of the picked places by id, a district with its neighborhoods), "
             + "the spread of prices, areas and total monthly costs (PLN) without their own bounds (priceMin/priceMax, areaMin/areaMax, totalCostMin/totalCostMax), the offers first seen since each countAddedSince, "
             + "how many offers have their detail page (detailsFetched) or not yet (withoutDetails), "
-            + "and how many offers the statistics leave out (excludedFromStatistics) or count (countedInStatistics).");
+            + "how many fetched pages do not mention each amenity (withoutFeatures) or do not state each attribute (notStated), "
+            + "and how many offers the statistics count (countedInStatistics) or leave out for each reason (exclusionReasons).");
 
         app.MapGet("/offers/summary", async (
             MarketStatisticsHandler handler, CancellationToken cancellationToken, [AsParameters] OfferFilterQuery filter) =>

@@ -84,7 +84,7 @@
         "tags": [
           "Housing"
         ],
-        "summary": "Returns stored offers that match all given filters, by default newest first; offers without the sorted value come last. A flat one seller listed more than once is one offer, its newest listing: otherListingCount says how many other listings it has (the offer card lists them) and flatListedSince since when the flat has been on the market. Prices are in PLN (an offer priced in euro is compared and sorted at a fixed rate set in the configuration; it shows its own price and priceCurrency); priceMin/priceMax bound the price, totalCostMin/totalCostMax the monthly cost (price plus admin rent, offers without one left out), both in PLN and inclusive. monthlyCost.total is the price plus the admin rent a month (rentSource: Stated in the rent field; Description or Included as the description says, with rentQuote; Nominal for a field of 0 or 1 zł with nothing in the description, taken as 0; Estimated from the nearest offers of the same building type and the most local group of offers, with both shown); place and voivodeship together match offers in any of them, and so do rooms and roomsMin; district and neighborhood take ids from /places/{id}/districts (a neighborhood has a parentId): a picked district narrows its place to the picked districts and takes in its neighborhoods, a picked neighborhood narrows its district the same way, and other picked places and districts stay whole; amenities match all of them unless featureMatch is Any; statisticsExclusion says why the statistics leave an offer out (reason: Room, Parking, ImplausibleArea, ImplausiblePrice, Auction, PerPerson, RentForRenovation, UnusualPrice) with the usual price per m² of its group (fenceLowPerM2, fenceHighPerM2, PLN; basis and sampleSize name the group), and excludedFromStatistics=true lists only such offers, excludedFromStatistics=false only the others; detailsFetchedAt is when the offer's detail page was last fetched (null: not yet), and detailsFetched=true or false lists offers with or without it.",
+        "summary": "Returns stored offers that match all given filters, by default newest first; offers without the sorted value come last. A flat one seller listed more than once is one offer, its newest listing: otherListingCount says how many other listings it has (the offer card lists them) and flatListedSince since when the flat has been on the market. Prices are in PLN (an offer priced in euro is compared and sorted at a fixed rate set in the configuration; it shows its own price and priceCurrency); priceMin/priceMax bound the price, totalCostMin/totalCostMax the monthly cost (price plus admin rent, offers without one left out), both in PLN and inclusive. monthlyCost.total is the price plus the admin rent a month (rentSource: Stated in the rent field; Description or Included as the description says, with rentQuote; Nominal for a field of 0 or 1 zł with nothing in the description, taken as 0; Estimated from the nearest offers of the same building type and the most local group of offers, with both shown); place and voivodeship together match offers in any of them, and so do rooms and roomsMin; district and neighborhood take ids from /places/{id}/districts (a neighborhood has a parentId): a picked district narrows its place to the picked districts and takes in its neighborhoods, a picked neighborhood narrows its district the same way, and other picked places and districts stay whole; amenities match all of them unless featureMatch is Any, and withoutFeature takes offers whose fetched page does not mention them; a list filter of a detail-page attribute (buildingType, condition, windowFrame, buildingMaterial, energyCertificate) with the attribute in notStated also takes offers whose fetched page does not state it; statisticsExclusion says why the statistics leave an offer out (reason: Room, Parking, ImplausibleArea, ImplausiblePrice, Auction, PerPerson, RentForRenovation, UnusualPrice) with the usual price per m² of its group (fenceLowPerM2, fenceHighPerM2, PLN; basis and sampleSize name the group); countedInStatistics=true lists the offers the statistics count, exclusionReason those left out for these reasons, both together joined with OR; detailsFetchedAt is when the offer's detail page was last fetched (null: not yet), and detailsFetched=true or false lists offers with or without it.",
         "operationId": "ListHousingOffers",
         "parameters": [
           {
@@ -184,6 +184,17 @@
             }
           },
           {
+            "name": "withoutFeature",
+            "in": "query",
+            "description": "Amenities the offer's fetched detail page does not mention (the page lists only what a flat has); offers without a detail page are left out.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Feature"
+              }
+            }
+          },
+          {
             "name": "priceMin",
             "in": "query",
             "description": "Lowest monthly asking price in PLN, inclusive.",
@@ -279,19 +290,99 @@
           {
             "name": "furnished",
             "in": "query",
-            "description": "Yes, No or NotStated, as the offer page says.",
+            "description": "Yes, No or NotStated, as the offer page says; any of them.",
             "schema": {
-              "$ref": "#/components/schemas/Answer"
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Answer"
+              }
             }
           },
           {
             "name": "buildingType",
             "in": "query",
-            "description": "Building types, e.g. Block, Tenement, Apartment.",
+            "description": "Building types, e.g. Block, Tenement, Apartment; with BuildingType in notStated also offers whose page does not state it.",
             "schema": {
               "type": "array",
               "items": {
                 "$ref": "#/components/schemas/BuildingType"
+              }
+            }
+          },
+          {
+            "name": "condition",
+            "in": "query",
+            "description": "Conditions of the flat: ReadyToUse, ToRenovate, ToFinish; with Condition in notStated also offers whose page does not state it.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Condition"
+              }
+            }
+          },
+          {
+            "name": "windowFrame",
+            "in": "query",
+            "description": "Window frames: Plastic, Wooden, Aluminum; with WindowFrame in notStated also offers whose page does not state it.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/OfferWindowFrame"
+              }
+            }
+          },
+          {
+            "name": "buildingMaterial",
+            "in": "query",
+            "description": "Building materials, e.g. Brick, LargePanel; with BuildingMaterial in notStated also offers whose page does not state it.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/OfferBuildingMaterial"
+              }
+            }
+          },
+          {
+            "name": "energyCertificate",
+            "in": "query",
+            "description": "Energy certificate classes, APlus (best) to G, or Exempt; with EnergyCertificate in notStated also offers whose page does not state it.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/OfferEnergyCertificate"
+              }
+            }
+          },
+          {
+            "name": "notStated",
+            "in": "query",
+            "description": "Attributes (BuildingType, Condition, WindowFrame, BuildingMaterial, EnergyCertificate) whose filter also matches offers with a fetched detail page that does not state them, joined with OR with that attribute's values; alone, only such offers.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/DetailField"
+              }
+            }
+          },
+          {
+            "name": "rentToStudents",
+            "in": "query",
+            "description": "Whether the seller rents to students: Yes or No as the page says, NotStated when a fetched page does not say; any of them.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Answer"
+              }
+            }
+          },
+          {
+            "name": "sellerType",
+            "in": "query",
+            "description": "Who lists the offer: Agency, Private (a private person) or Developer.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/OfferSellerType"
               }
             }
           },
@@ -332,6 +423,14 @@
             }
           },
           {
+            "name": "attic",
+            "in": "query",
+            "description": "true: only flats under the roof (attic), which the portal gives no floor number.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "addedSince",
             "in": "query",
             "description": "Offers Bastion first saw at or after this moment (ISO 8601).",
@@ -357,6 +456,14 @@
             }
           },
           {
+            "name": "priceRaised",
+            "in": "query",
+            "description": "true: offers whose recorded history has a price raise.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "detailsFetched",
             "in": "query",
             "description": "true: offers whose detail page was fetched; false: not yet.",
@@ -365,11 +472,41 @@
             }
           },
           {
-            "name": "excludedFromStatistics",
+            "name": "rentSource",
             "in": "query",
-            "description": "true: only offers the statistics leave out; false: only those they count.",
+            "description": "Where the admin rent in the monthly cost comes from: Stated (the rent field), Description, Included (in the price), Nominal (a token amount taken as 0) or Estimated (from similar offers).",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/RentSource"
+              }
+            }
+          },
+          {
+            "name": "exactLocation",
+            "in": "query",
+            "description": "true: offers pinned at the flat's exact point; false: at a point within a radius (e.g. the street); offers without a detail page are left out.",
             "schema": {
               "type": "boolean"
+            }
+          },
+          {
+            "name": "countedInStatistics",
+            "in": "query",
+            "description": "true: offers the statistics count; joined with OR with exclusionReason. Neither: every offer.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "exclusionReason",
+            "in": "query",
+            "description": "Offers the statistics leave out for any of these reasons, e.g. Room, Parking, UnusualPrice; joined with OR with countedInStatistics.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/StatisticsExclusionReason"
+              }
             }
           },
           {
@@ -439,7 +576,7 @@
         "tags": [
           "Housing"
         ],
-        "summary": "Returns how many offers each filter choice would show with the other given filters (districts: the districts and neighborhoods of the picked places by id, a district with its neighborhoods), the spread of prices, areas and total monthly costs (PLN) without their own bounds (priceMin/priceMax, areaMin/areaMax, totalCostMin/totalCostMax), the offers first seen since each countAddedSince, how many offers have their detail page (detailsFetched) or not yet (withoutDetails), and how many offers the statistics leave out (excludedFromStatistics) or count (countedInStatistics).",
+        "summary": "Returns how many offers match the whole filter (total) and how many each filter choice would show with the other given filters (districts: the districts and neighborhoods of the picked places by id, a district with its neighborhoods), the spread of prices, areas and total monthly costs (PLN) without their own bounds (priceMin/priceMax, areaMin/areaMax, totalCostMin/totalCostMax), the offers first seen since each countAddedSince, how many offers have their detail page (detailsFetched) or not yet (withoutDetails), how many fetched pages do not mention each amenity (withoutFeatures) or do not state each attribute (notStated), and how many offers the statistics count (countedInStatistics) or leave out for each reason (exclusionReasons).",
         "operationId": "CountHousingOfferFacets",
         "parameters": [
           {
@@ -539,6 +676,17 @@
             }
           },
           {
+            "name": "withoutFeature",
+            "in": "query",
+            "description": "Amenities the offer's fetched detail page does not mention (the page lists only what a flat has); offers without a detail page are left out.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Feature"
+              }
+            }
+          },
+          {
             "name": "priceMin",
             "in": "query",
             "description": "Lowest monthly asking price in PLN, inclusive.",
@@ -634,19 +782,99 @@
           {
             "name": "furnished",
             "in": "query",
-            "description": "Yes, No or NotStated, as the offer page says.",
+            "description": "Yes, No or NotStated, as the offer page says; any of them.",
             "schema": {
-              "$ref": "#/components/schemas/Answer"
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Answer"
+              }
             }
           },
           {
             "name": "buildingType",
             "in": "query",
-            "description": "Building types, e.g. Block, Tenement, Apartment.",
+            "description": "Building types, e.g. Block, Tenement, Apartment; with BuildingType in notStated also offers whose page does not state it.",
             "schema": {
               "type": "array",
               "items": {
                 "$ref": "#/components/schemas/BuildingType"
+              }
+            }
+          },
+          {
+            "name": "condition",
+            "in": "query",
+            "description": "Conditions of the flat: ReadyToUse, ToRenovate, ToFinish; with Condition in notStated also offers whose page does not state it.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Condition"
+              }
+            }
+          },
+          {
+            "name": "windowFrame",
+            "in": "query",
+            "description": "Window frames: Plastic, Wooden, Aluminum; with WindowFrame in notStated also offers whose page does not state it.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/OfferWindowFrame"
+              }
+            }
+          },
+          {
+            "name": "buildingMaterial",
+            "in": "query",
+            "description": "Building materials, e.g. Brick, LargePanel; with BuildingMaterial in notStated also offers whose page does not state it.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/OfferBuildingMaterial"
+              }
+            }
+          },
+          {
+            "name": "energyCertificate",
+            "in": "query",
+            "description": "Energy certificate classes, APlus (best) to G, or Exempt; with EnergyCertificate in notStated also offers whose page does not state it.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/OfferEnergyCertificate"
+              }
+            }
+          },
+          {
+            "name": "notStated",
+            "in": "query",
+            "description": "Attributes (BuildingType, Condition, WindowFrame, BuildingMaterial, EnergyCertificate) whose filter also matches offers with a fetched detail page that does not state them, joined with OR with that attribute's values; alone, only such offers.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/DetailField"
+              }
+            }
+          },
+          {
+            "name": "rentToStudents",
+            "in": "query",
+            "description": "Whether the seller rents to students: Yes or No as the page says, NotStated when a fetched page does not say; any of them.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Answer"
+              }
+            }
+          },
+          {
+            "name": "sellerType",
+            "in": "query",
+            "description": "Who lists the offer: Agency, Private (a private person) or Developer.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/OfferSellerType"
               }
             }
           },
@@ -687,6 +915,14 @@
             }
           },
           {
+            "name": "attic",
+            "in": "query",
+            "description": "true: only flats under the roof (attic), which the portal gives no floor number.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "addedSince",
             "in": "query",
             "description": "Offers Bastion first saw at or after this moment (ISO 8601).",
@@ -712,6 +948,14 @@
             }
           },
           {
+            "name": "priceRaised",
+            "in": "query",
+            "description": "true: offers whose recorded history has a price raise.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "detailsFetched",
             "in": "query",
             "description": "true: offers whose detail page was fetched; false: not yet.",
@@ -720,11 +964,41 @@
             }
           },
           {
-            "name": "excludedFromStatistics",
+            "name": "rentSource",
             "in": "query",
-            "description": "true: only offers the statistics leave out; false: only those they count.",
+            "description": "Where the admin rent in the monthly cost comes from: Stated (the rent field), Description, Included (in the price), Nominal (a token amount taken as 0) or Estimated (from similar offers).",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/RentSource"
+              }
+            }
+          },
+          {
+            "name": "exactLocation",
+            "in": "query",
+            "description": "true: offers pinned at the flat's exact point; false: at a point within a radius (e.g. the street); offers without a detail page are left out.",
             "schema": {
               "type": "boolean"
+            }
+          },
+          {
+            "name": "countedInStatistics",
+            "in": "query",
+            "description": "true: offers the statistics count; joined with OR with exclusionReason. Neither: every offer.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "exclusionReason",
+            "in": "query",
+            "description": "Offers the statistics leave out for any of these reasons, e.g. Room, Parking, UnusualPrice; joined with OR with countedInStatistics.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/StatisticsExclusionReason"
+              }
             }
           },
           {
@@ -867,6 +1141,17 @@
             }
           },
           {
+            "name": "withoutFeature",
+            "in": "query",
+            "description": "Amenities the offer's fetched detail page does not mention (the page lists only what a flat has); offers without a detail page are left out.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Feature"
+              }
+            }
+          },
+          {
             "name": "priceMin",
             "in": "query",
             "description": "Lowest monthly asking price in PLN, inclusive.",
@@ -962,19 +1247,99 @@
           {
             "name": "furnished",
             "in": "query",
-            "description": "Yes, No or NotStated, as the offer page says.",
+            "description": "Yes, No or NotStated, as the offer page says; any of them.",
             "schema": {
-              "$ref": "#/components/schemas/Answer"
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Answer"
+              }
             }
           },
           {
             "name": "buildingType",
             "in": "query",
-            "description": "Building types, e.g. Block, Tenement, Apartment.",
+            "description": "Building types, e.g. Block, Tenement, Apartment; with BuildingType in notStated also offers whose page does not state it.",
             "schema": {
               "type": "array",
               "items": {
                 "$ref": "#/components/schemas/BuildingType"
+              }
+            }
+          },
+          {
+            "name": "condition",
+            "in": "query",
+            "description": "Conditions of the flat: ReadyToUse, ToRenovate, ToFinish; with Condition in notStated also offers whose page does not state it.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Condition"
+              }
+            }
+          },
+          {
+            "name": "windowFrame",
+            "in": "query",
+            "description": "Window frames: Plastic, Wooden, Aluminum; with WindowFrame in notStated also offers whose page does not state it.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/OfferWindowFrame"
+              }
+            }
+          },
+          {
+            "name": "buildingMaterial",
+            "in": "query",
+            "description": "Building materials, e.g. Brick, LargePanel; with BuildingMaterial in notStated also offers whose page does not state it.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/OfferBuildingMaterial"
+              }
+            }
+          },
+          {
+            "name": "energyCertificate",
+            "in": "query",
+            "description": "Energy certificate classes, APlus (best) to G, or Exempt; with EnergyCertificate in notStated also offers whose page does not state it.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/OfferEnergyCertificate"
+              }
+            }
+          },
+          {
+            "name": "notStated",
+            "in": "query",
+            "description": "Attributes (BuildingType, Condition, WindowFrame, BuildingMaterial, EnergyCertificate) whose filter also matches offers with a fetched detail page that does not state them, joined with OR with that attribute's values; alone, only such offers.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/DetailField"
+              }
+            }
+          },
+          {
+            "name": "rentToStudents",
+            "in": "query",
+            "description": "Whether the seller rents to students: Yes or No as the page says, NotStated when a fetched page does not say; any of them.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Answer"
+              }
+            }
+          },
+          {
+            "name": "sellerType",
+            "in": "query",
+            "description": "Who lists the offer: Agency, Private (a private person) or Developer.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/OfferSellerType"
               }
             }
           },
@@ -1015,6 +1380,14 @@
             }
           },
           {
+            "name": "attic",
+            "in": "query",
+            "description": "true: only flats under the roof (attic), which the portal gives no floor number.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "addedSince",
             "in": "query",
             "description": "Offers Bastion first saw at or after this moment (ISO 8601).",
@@ -1040,6 +1413,14 @@
             }
           },
           {
+            "name": "priceRaised",
+            "in": "query",
+            "description": "true: offers whose recorded history has a price raise.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "detailsFetched",
             "in": "query",
             "description": "true: offers whose detail page was fetched; false: not yet.",
@@ -1048,11 +1429,41 @@
             }
           },
           {
-            "name": "excludedFromStatistics",
+            "name": "rentSource",
             "in": "query",
-            "description": "true: only offers the statistics leave out; false: only those they count.",
+            "description": "Where the admin rent in the monthly cost comes from: Stated (the rent field), Description, Included (in the price), Nominal (a token amount taken as 0) or Estimated (from similar offers).",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/RentSource"
+              }
+            }
+          },
+          {
+            "name": "exactLocation",
+            "in": "query",
+            "description": "true: offers pinned at the flat's exact point; false: at a point within a radius (e.g. the street); offers without a detail page are left out.",
             "schema": {
               "type": "boolean"
+            }
+          },
+          {
+            "name": "countedInStatistics",
+            "in": "query",
+            "description": "true: offers the statistics count; joined with OR with exclusionReason. Neither: every offer.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "exclusionReason",
+            "in": "query",
+            "description": "Offers the statistics leave out for any of these reasons, e.g. Room, Parking, UnusualPrice; joined with OR with countedInStatistics.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/StatisticsExclusionReason"
+              }
             }
           },
           {
@@ -1371,6 +1782,17 @@
             }
           },
           {
+            "name": "withoutFeature",
+            "in": "query",
+            "description": "Amenities the offer's fetched detail page does not mention (the page lists only what a flat has); offers without a detail page are left out.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Feature"
+              }
+            }
+          },
+          {
             "name": "priceMin",
             "in": "query",
             "description": "Lowest monthly asking price in PLN, inclusive.",
@@ -1466,19 +1888,99 @@
           {
             "name": "furnished",
             "in": "query",
-            "description": "Yes, No or NotStated, as the offer page says.",
+            "description": "Yes, No or NotStated, as the offer page says; any of them.",
             "schema": {
-              "$ref": "#/components/schemas/Answer"
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Answer"
+              }
             }
           },
           {
             "name": "buildingType",
             "in": "query",
-            "description": "Building types, e.g. Block, Tenement, Apartment.",
+            "description": "Building types, e.g. Block, Tenement, Apartment; with BuildingType in notStated also offers whose page does not state it.",
             "schema": {
               "type": "array",
               "items": {
                 "$ref": "#/components/schemas/BuildingType"
+              }
+            }
+          },
+          {
+            "name": "condition",
+            "in": "query",
+            "description": "Conditions of the flat: ReadyToUse, ToRenovate, ToFinish; with Condition in notStated also offers whose page does not state it.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Condition"
+              }
+            }
+          },
+          {
+            "name": "windowFrame",
+            "in": "query",
+            "description": "Window frames: Plastic, Wooden, Aluminum; with WindowFrame in notStated also offers whose page does not state it.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/OfferWindowFrame"
+              }
+            }
+          },
+          {
+            "name": "buildingMaterial",
+            "in": "query",
+            "description": "Building materials, e.g. Brick, LargePanel; with BuildingMaterial in notStated also offers whose page does not state it.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/OfferBuildingMaterial"
+              }
+            }
+          },
+          {
+            "name": "energyCertificate",
+            "in": "query",
+            "description": "Energy certificate classes, APlus (best) to G, or Exempt; with EnergyCertificate in notStated also offers whose page does not state it.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/OfferEnergyCertificate"
+              }
+            }
+          },
+          {
+            "name": "notStated",
+            "in": "query",
+            "description": "Attributes (BuildingType, Condition, WindowFrame, BuildingMaterial, EnergyCertificate) whose filter also matches offers with a fetched detail page that does not state them, joined with OR with that attribute's values; alone, only such offers.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/DetailField"
+              }
+            }
+          },
+          {
+            "name": "rentToStudents",
+            "in": "query",
+            "description": "Whether the seller rents to students: Yes or No as the page says, NotStated when a fetched page does not say; any of them.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Answer"
+              }
+            }
+          },
+          {
+            "name": "sellerType",
+            "in": "query",
+            "description": "Who lists the offer: Agency, Private (a private person) or Developer.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/OfferSellerType"
               }
             }
           },
@@ -1519,6 +2021,14 @@
             }
           },
           {
+            "name": "attic",
+            "in": "query",
+            "description": "true: only flats under the roof (attic), which the portal gives no floor number.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "addedSince",
             "in": "query",
             "description": "Offers Bastion first saw at or after this moment (ISO 8601).",
@@ -1544,6 +2054,14 @@
             }
           },
           {
+            "name": "priceRaised",
+            "in": "query",
+            "description": "true: offers whose recorded history has a price raise.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "detailsFetched",
             "in": "query",
             "description": "true: offers whose detail page was fetched; false: not yet.",
@@ -1552,11 +2070,41 @@
             }
           },
           {
-            "name": "excludedFromStatistics",
+            "name": "rentSource",
             "in": "query",
-            "description": "true: only offers the statistics leave out; false: only those they count.",
+            "description": "Where the admin rent in the monthly cost comes from: Stated (the rent field), Description, Included (in the price), Nominal (a token amount taken as 0) or Estimated (from similar offers).",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/RentSource"
+              }
+            }
+          },
+          {
+            "name": "exactLocation",
+            "in": "query",
+            "description": "true: offers pinned at the flat's exact point; false: at a point within a radius (e.g. the street); offers without a detail page are left out.",
             "schema": {
               "type": "boolean"
+            }
+          },
+          {
+            "name": "countedInStatistics",
+            "in": "query",
+            "description": "true: offers the statistics count; joined with OR with exclusionReason. Neither: every offer.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "exclusionReason",
+            "in": "query",
+            "description": "Offers the statistics leave out for any of these reasons, e.g. Room, Parking, UnusualPrice; joined with OR with countedInStatistics.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/StatisticsExclusionReason"
+              }
             }
           },
           {
@@ -1924,6 +2472,15 @@
             }
           }
         }
+      },
+      "DetailField": {
+        "enum": [
+          "BuildingType",
+          "Condition",
+          "WindowFrame",
+          "BuildingMaterial",
+          "EnergyCertificate"
+        ]
       },
       "DistrictListItem": {
         "required": [
@@ -2674,6 +3231,7 @@
       },
       "OfferFacets": {
         "required": [
+          "total",
           "voivodeships",
           "withoutPlace",
           "districts",
@@ -2681,18 +3239,35 @@
           "placeRoles",
           "furnished",
           "buildingTypes",
+          "conditions",
+          "windowFrames",
+          "buildingMaterials",
+          "energyCertificates",
+          "notStated",
+          "rentToStudents",
+          "sellerTypes",
+          "attic",
           "features",
+          "withoutFeatures",
           "changed",
           "unchanged",
           "priceCut",
+          "priceRaised",
           "detailsFetched",
           "withoutDetails",
-          "excludedFromStatistics",
+          "rentSources",
+          "exactLocation",
+          "approximateLocation",
           "countedInStatistics",
+          "exclusionReasons",
           "addedSince"
         ],
         "type": "object",
         "properties": {
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          },
           "voivodeships": {
             "type": "object",
             "additionalProperties": {
@@ -2739,7 +3314,67 @@
               "format": "int32"
             }
           },
+          "conditions": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "windowFrames": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "buildingMaterials": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "energyCertificates": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "notStated": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "rentToStudents": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "sellerTypes": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "attic": {
+            "type": "integer",
+            "format": "int32"
+          },
           "features": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "withoutFeatures": {
             "type": "object",
             "additionalProperties": {
               "type": "integer",
@@ -2758,6 +3393,10 @@
             "type": "integer",
             "format": "int32"
           },
+          "priceRaised": {
+            "type": "integer",
+            "format": "int32"
+          },
           "detailsFetched": {
             "type": "integer",
             "format": "int32"
@@ -2766,13 +3405,31 @@
             "type": "integer",
             "format": "int32"
           },
-          "excludedFromStatistics": {
+          "rentSources": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "exactLocation": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "approximateLocation": {
             "type": "integer",
             "format": "int32"
           },
           "countedInStatistics": {
             "type": "integer",
             "format": "int32"
+          },
+          "exclusionReasons": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int32"
+            }
           },
           "addedSince": {
             "type": "array",

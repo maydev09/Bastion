@@ -160,10 +160,13 @@ describe("OfferList", () => {
   });
 
   it("opens the view a copied link describes", async () => {
-    const requests = stubApi({ "/api/housing/offers": longList });
+    const requests = stubApi({
+      "/api/housing/offers": longList,
+      "/api/housing/features": { status: 200, body: [{ feature: "Lift", category: "Building" }] },
+    });
 
     renderList(
-      "/housing/offers?page=3&pageSize=25&sort=AreaM2&direction=Ascending&size=SmallTown&role=MunicipalitySeat&priceMax=3000&pricePerM2Max=55.5&feature=Balcony&priceCut=true",
+      "/housing/offers?page=3&pageSize=25&sort=AreaM2&direction=Ascending&size=SmallTown&role=MunicipalitySeat&priceMax=3000&pricePerM2Max=55.5&feature=Balcony&withoutFeature=Lift&notStated=Condition&priceCut=true&countedInStatistics=true",
     );
 
     await screen.findByRole("link", { name: "Apartment" });
@@ -177,13 +180,31 @@ describe("OfferList", () => {
       priceMax: "3000",
       pricePerM2Max: "55.5",
       feature: "Balcony",
+      withoutFeature: "Lift",
+      notStated: "Condition",
       priceCut: "true",
+      countedInStatistics: "true",
     });
-    expect(screen.getByRole("checkbox", { name: t("place.size.SmallTown") })).toBeChecked();
-    expect(screen.getByRole("checkbox", { name: t("place.role.MunicipalitySeat") })).toBeChecked();
     expect(
       screen.getByRole("textbox", { name: t("filters.to", { what: t("filters.pricePerM2") }) }),
     ).toHaveValue("55,5");
+    // An amenity the page must not mention reads apart from one the offer has.
+    expect(
+      screen.getByText(t("filters.chipWithout", { name: t("detail.feature.Lift") })),
+    ).toBeInTheDocument();
+
+    // The filters of "more filters" open as the link set them.
+    await userEvent.click(screen.getByRole("button", { name: new RegExp(t("filters.more")) }));
+    const more = within(await screen.findByRole("dialog"));
+    expect(
+      more.getByRole("checkbox", { name: new RegExp(`^${t("place.size.SmallTown")}`) }),
+    ).toBeChecked();
+    expect(more.getByRole("checkbox", { name: t("place.role.MunicipalitySeat") })).toBeChecked();
+    expect(
+      more.getByRole("button", {
+        name: t("filters.excludeFeature", { name: t("detail.feature.Lift") }),
+      }),
+    ).toHaveAttribute("aria-pressed", "true");
   });
 
   it("shows the populations of each place size under the configured thresholds", async () => {
@@ -201,7 +222,9 @@ describe("OfferList", () => {
     const number = new Intl.NumberFormat("pl").format;
     renderList("/housing/offers");
 
-    await userEvent.click(await screen.findByRole("button", { name: t("filters.size") }));
+    await userEvent.click(
+      await screen.findByRole("button", { name: new RegExp(t("filters.more")) }),
+    );
 
     const size = (name: string, population: string) => `${name} ${population}`;
     expect(
@@ -227,17 +250,22 @@ describe("OfferList", () => {
     ).toBeInTheDocument();
   });
 
-  it("narrows the list by a ticked filter, from the first page", async () => {
+  it("narrows the list by more filters only once asked to show the offers, from the first page", async () => {
     const requests = stubApi({ "/api/housing/offers": longList });
     renderList("/housing/offers?page=3");
 
-    // Only Location and Price are open at first.
-    await userEvent.click(await screen.findByRole("button", { name: t("filters.size") }));
-    await userEvent.click(screen.getByRole("checkbox", { name: t("place.size.Metropolis") }));
-    expect(lastQuery(requests)).toMatchObject({ size: "Metropolis", page: "1" });
+    await userEvent.click(
+      await screen.findByRole("button", { name: new RegExp(t("filters.more")) }),
+    );
+    const more = within(await screen.findByRole("dialog"));
+    await userEvent.click(more.getByRole("checkbox", { name: t("detail.condition.ReadyToUse") }));
+    expect(lastQuery(requests)).not.toHaveProperty("condition");
+
+    await userEvent.click(more.getByRole("button", { name: t("filters.showOffersAny") }));
+    expect(lastQuery(requests)).toMatchObject({ condition: "ReadyToUse", page: "1" });
 
     await userEvent.click(screen.getByRole("button", { name: t("filters.clear") }));
-    expect(lastQuery(requests)).not.toHaveProperty("size");
+    expect(lastQuery(requests)).not.toHaveProperty("condition");
   });
 
   it("picks any of the room counts, the last one with more", async () => {
@@ -290,21 +318,19 @@ describe("OfferList", () => {
       },
     });
     renderList("/housing/offers");
-    await userEvent.click(await screen.findByRole("button", { name: t("filters.features") }));
-    const category = await screen.findByRole("checkbox", {
-      name: t("featureCategory.Appliances"),
-    });
+    await userEvent.click(
+      await screen.findByRole("button", { name: new RegExp(t("filters.more")) }),
+    );
+    const more = within(await screen.findByRole("dialog"));
+    const category = await more.findByRole("checkbox", { name: t("featureCategory.Appliances") });
 
     await userEvent.click(category);
-    const picked = () =>
-      requests
-        .filter((r) => r.pathname === "/api/housing/offers")
-        .at(-1)!
-        .searchParams.getAll("feature");
-    expect(picked()).toEqual(["Stove", "Fridge"]);
-
-    await userEvent.click(category);
-    expect(picked()).toEqual([]);
+    await userEvent.click(more.getByRole("button", { name: t("filters.showOffersAny") }));
+    const picked = requests
+      .filter((r) => r.pathname === "/api/housing/offers")
+      .at(-1)!
+      .searchParams.getAll("feature");
+    expect(picked).toEqual(["Stove", "Fridge"]);
   });
 
   it("shows the place of an offer, how big it is and its role", async () => {

@@ -41,6 +41,10 @@
   }
 }
 
+.muted {
+  color: var(--color-muted);
+}
+
 .hint {
   margin-left: auto;
   color: var(--color-muted);
