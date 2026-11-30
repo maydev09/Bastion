@@ -1620,6 +1620,29 @@ public class HousingImportTests
     }
 
     [Test]
+    public async Task A_flat_above_the_tenth_floor_counts_as_the_eleventh()
+    {
+        await using var factory = App(s => s.Replace(ServiceDescriptor.Singleton<IOfferSource>(_source)));
+        using var client = factory.CreateClient();
+        _source.Pages = [[Small, Medium]];
+        _source.Details["1"] = new ParsedOfferDetails(FloorPosition: OfferFloorPosition.AboveTenth);
+        _source.Details["3"] = new ParsedOfferDetails(Floor: 8);
+        await RunImport(client);
+
+        var high = await ListedTitles(client, "?floorMin=9");
+        var low = await ListedTitles(client, "?floorMax=10");
+        var market = await client.GetFromJsonAsync<MarketComparison>("/api/housing/market/groups?groupBy=Floor", Json);
+        var groups = market!.Groups.Items.Select(g => (g.FloorMin, g.Statistics.Count)).ToList();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(high, Is.EqualTo(new[] { Small.Title }));
+            Assert.That(low, Is.EqualTo(new[] { Medium.Title }));
+            Assert.That(groups, Is.EqualTo(new[] { ((int?)7, 2) }), "both in the group of the 7th floor and higher");
+        });
+    }
+
+    [Test]
     public async Task A_page_without_amenities_keeps_them_and_replaces_what_the_listing_offers()
     {
         await using var factory = App(s => s.Replace(ServiceDescriptor.Singleton<IOfferSource>(_source)));
@@ -1650,6 +1673,7 @@ public class HousingImportTests
 
         var sorted = await client.GetFromJsonAsync<PagedResult<OfferListItem>>("/api/housing/offers?sort=Price&direction=Ascending", Json);
         var filtered = await client.GetFromJsonAsync<PagedResult<OfferListItem>>("/api/housing/offers?priceMin=2300&priceMax=2500", Json);
+        var summary = await client.GetFromJsonAsync<OfferSummary>("/api/housing/offers/summary", Json);
 
         Assert.Multiple(() =>
         {
@@ -1657,6 +1681,8 @@ public class HousingImportTests
             Assert.That(filtered!.Items.Select(o => (o.Title, o.Price, o.PriceCurrency)),
                 Is.EqualTo(new[] { (Large.Title, (decimal?)600m, (Currency?)Currency.Eur) }));
             Assert.That(filtered.Items.Single().MonthlyCost is { Total: 2800m, Currency: Currency.Pln }, Is.True, "(600 + 100) × 4");
+            Assert.That(filtered.Items.Single().PricePerM2Pln, Is.EqualTo(33.10m), "2 400 zł / 72.5 m²");
+            Assert.That(summary!.Price is { Median: 2400m, Count: 3 }, Is.True, "the statistics count the euro price in PLN");
         });
     }
 

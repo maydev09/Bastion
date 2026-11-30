@@ -183,6 +183,9 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
 
     private const string PricePerM2Pln = $"{PricePln} / NULLIF(o.area_m2, 0)";
 
+    // The floor number; a flat above the 10th floor without a number counts as 11, the lowest it can be.
+    private const string FloorNumber = "coalesce(o.floor, CASE WHEN o.floor_position = @AboveTenth THEN 11 END)";
+
     // The rent as the list shows it, in PLN: the one in the monthly cost (stated, 0 or estimated), else the stated one.
     private const string RentShown = """
         coalesce((SELECT mc.rent FROM housing.monthly_cost mc WHERE mc.offer_id = o.id),
@@ -832,7 +835,7 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
                 p.id AS place_id, p.name AS place_name, p.kind AS place_kind, p.population, p.voivodeship,
                 coalesce(d.parent_id, d.id) AS district_id, coalesce(parent.name, d.name) AS district_name,
                 CASE WHEN d.parent_id IS NOT NULL THEN d.id END AS neighborhood_id,
-                o.building_type, o.build_year, o.floor, o.furnished,
+                o.building_type, o.build_year, {FloorNumber} AS floor, o.furnished,
                 mc.rent, mc.rent_source, mc.total AS total_cost, mc.currency AS cost_currency,
                 coalesce(fo.external_created_at, fo.created_at, o.external_created_at, o.created_at) AS listed_since,
                 ex.reason AS exclusion_reason
@@ -868,6 +871,7 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
             Roles = filter.PlaceRoles.Select(r => (int)r).ToArray(),
             PriceCurrency = (int)OfferFilter.PriceCurrency,
             EurCurrency = (int)Currency.Eur,
+            AboveTenth = (int)OfferFloorPosition.AboveTenth,
             currencies.Value.EurToPln,
             filter.PriceMin,
             filter.PriceMax,
@@ -1003,12 +1007,12 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
 
         if (filter.FloorMin is not null)
         {
-            conditions.Add("o.floor >= @FloorMin");
+            conditions.Add($"{FloorNumber} >= @FloorMin");
         }
 
         if (filter.FloorMax is not null)
         {
-            conditions.Add("o.floor <= @FloorMax");
+            conditions.Add($"{FloorNumber} <= @FloorMax");
         }
 
         if (filter.Features.Count > 0)

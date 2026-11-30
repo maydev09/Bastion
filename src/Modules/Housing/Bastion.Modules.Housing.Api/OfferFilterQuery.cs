@@ -32,7 +32,7 @@ public sealed record OfferFilterQuery(
     [property: Description("Earliest build year, inclusive.")] int? buildYearMin,
     [property: Description("Latest build year, inclusive.")] int? buildYearMax,
     [property: Description("Lowest floor, inclusive; -1 is the cellar, 0 the ground floor.")] int? floorMin,
-    [property: Description("Highest floor, inclusive; the portal gives no exact floor above 10.")] int? floorMax,
+    [property: Description("Highest floor, inclusive; the portal gives no exact floor above 10, so such a flat counts as floor 11.")] int? floorMax,
     [property: Description("Offers Bastion first saw at or after this moment (ISO 8601).")] DateTimeOffset? addedSince,
     [property: Description("true: offers with a recorded change (price, description, ...); false: without one.")] bool? changed,
     [property: Description("true: offers whose recorded history has a price cut.")] bool? priceCut,

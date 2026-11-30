@@ -38,6 +38,7 @@ public sealed record StatisticsRow
 
     public int? BuildYear { get; init; }
 
+    // A flat above the 10th floor without a number counts as 11.
     public int? Floor { get; init; }
 
     public Answer? Furnished { get; init; }

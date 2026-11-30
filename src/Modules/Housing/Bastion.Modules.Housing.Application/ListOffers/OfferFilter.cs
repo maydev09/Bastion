@@ -63,7 +63,7 @@ public sealed record OfferFilter
 
     public int? BuildYearMax { get; init; }
 
-    // -1 is the cellar, 0 the ground floor.
+    // -1 is the cellar, 0 the ground floor; a flat above the 10th floor without a number counts as 11.
     public int? FloorMin { get; init; }
 
     public int? FloorMax { get; init; }

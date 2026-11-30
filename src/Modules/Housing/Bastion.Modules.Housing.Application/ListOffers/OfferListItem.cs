@@ -36,6 +36,9 @@ public sealed record OfferListItem
     // In PriceCurrency; null without a price or an area.
     public decimal? PricePerM2 { get; init; }
 
+    // The price per m² in PLN, as the filters, sort orders and statistics count it (a price in euro at the fixed rate).
+    public decimal? PricePerM2Pln { get; init; }
+
     public int? Rooms { get; init; }
 
     public required DateTimeOffset CreatedAt { get; init; }

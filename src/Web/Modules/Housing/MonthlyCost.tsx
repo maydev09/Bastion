@@ -36,7 +36,8 @@ export function RentCell({ offer: o }: { offer: Offer }) {
     case "Included":
       return withNote(used, t("cost.includedShort"));
     default:
-      return used;
+      // A rent stated in euro is shown as the portal states it; the total counts it in PLN.
+      return stated && o.rentCurrency !== cost.currency ? stated : used;
   }
 }
 

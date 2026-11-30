@@ -691,6 +691,8 @@ export interface components {
             areaM2?: null | number;
             /** Format: double */
             pricePerM2?: null | number;
+            /** Format: double */
+            pricePerM2Pln?: null | number;
             /** Format: int32 */
             rooms?: null | number;
             /** Format: date-time */
@@ -1025,7 +1027,7 @@ export interface operations {
                 buildYearMax?: number;
                 /** @description Lowest floor, inclusive; -1 is the cellar, 0 the ground floor. */
                 floorMin?: number;
-                /** @description Highest floor, inclusive; the portal gives no exact floor above 10. */
+                /** @description Highest floor, inclusive; the portal gives no exact floor above 10, so such a flat counts as floor 11. */
                 floorMax?: number;
                 /** @description Offers Bastion first saw at or after this moment (ISO 8601). */
                 addedSince?: string;
@@ -1112,7 +1114,7 @@ export interface operations {
                 buildYearMax?: number;
                 /** @description Lowest floor, inclusive; -1 is the cellar, 0 the ground floor. */
                 floorMin?: number;
-                /** @description Highest floor, inclusive; the portal gives no exact floor above 10. */
+                /** @description Highest floor, inclusive; the portal gives no exact floor above 10, so such a flat counts as floor 11. */
                 floorMax?: number;
                 /** @description Offers Bastion first saw at or after this moment (ISO 8601). */
                 addedSince?: string;
@@ -1196,7 +1198,7 @@ export interface operations {
                 buildYearMax?: number;
                 /** @description Lowest floor, inclusive; -1 is the cellar, 0 the ground floor. */
                 floorMin?: number;
-                /** @description Highest floor, inclusive; the portal gives no exact floor above 10. */
+                /** @description Highest floor, inclusive; the portal gives no exact floor above 10, so such a flat counts as floor 11. */
                 floorMax?: number;
                 /** @description Offers Bastion first saw at or after this moment (ISO 8601). */
                 addedSince?: string;
@@ -1421,7 +1423,7 @@ export interface operations {
                 buildYearMax?: number;
                 /** @description Lowest floor, inclusive; -1 is the cellar, 0 the ground floor. */
                 floorMin?: number;
-                /** @description Highest floor, inclusive; the portal gives no exact floor above 10. */
+                /** @description Highest floor, inclusive; the portal gives no exact floor above 10, so such a flat counts as floor 11. */
                 floorMax?: number;
                 /** @description Offers Bastion first saw at or after this moment (ISO 8601). */
                 addedSince?: string;

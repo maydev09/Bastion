@@ -325,7 +325,7 @@
           {
             "name": "floorMax",
             "in": "query",
-            "description": "Highest floor, inclusive; the portal gives no exact floor above 10.",
+            "description": "Highest floor, inclusive; the portal gives no exact floor above 10, so such a flat counts as floor 11.",
             "schema": {
               "type": "integer",
               "format": "int32"
@@ -680,7 +680,7 @@
           {
             "name": "floorMax",
             "in": "query",
-            "description": "Highest floor, inclusive; the portal gives no exact floor above 10.",
+            "description": "Highest floor, inclusive; the portal gives no exact floor above 10, so such a flat counts as floor 11.",
             "schema": {
               "type": "integer",
               "format": "int32"
@@ -1008,7 +1008,7 @@
           {
             "name": "floorMax",
             "in": "query",
-            "description": "Highest floor, inclusive; the portal gives no exact floor above 10.",
+            "description": "Highest floor, inclusive; the portal gives no exact floor above 10, so such a flat counts as floor 11.",
             "schema": {
               "type": "integer",
               "format": "int32"
@@ -1512,7 +1512,7 @@
           {
             "name": "floorMax",
             "in": "query",
-            "description": "Highest floor, inclusive; the portal gives no exact floor above 10.",
+            "description": "Highest floor, inclusive; the portal gives no exact floor above 10, so such a flat counts as floor 11.",
             "schema": {
               "type": "integer",
               "format": "int32"
@@ -2905,6 +2905,13 @@
             "format": "double"
           },
           "pricePerM2": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "pricePerM2Pln": {
             "type": [
               "null",
               "number"
