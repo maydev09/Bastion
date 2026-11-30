@@ -80,7 +80,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Returns stored offers that match all given filters, by default newest first; offers without the sorted value come last. A flat one seller listed more than once is one offer, its newest listing: otherListingCount says how many other listings it has (the offer card lists them) and flatListedSince since when the flat has been on the market. Prices are in PLN; priceMin/priceMax bound the price, totalCostMin/totalCostMax the monthly cost (price plus admin rent, offers without one left out), both in PLN and inclusive. monthlyCost.total is the price plus the admin rent a month (rentSource: Stated in the rent field; Description or Included as the description says, with rentQuote; Nominal for a field of 0 or 1 zł with nothing in the description, taken as 0; Estimated from the nearest offers of the same building type and the most local group of offers, with both shown); place and voivodeship together match offers in any of them, and so do rooms and roomsMin; district and neighborhood take ids from /places/{id}/districts (a neighborhood has a parentId): a picked district narrows its place to the picked districts and takes in its neighborhoods, a picked neighborhood narrows its district the same way, and other picked places and districts stay whole; amenities match all of them unless featureMatch is Any; statisticsExclusion says why the statistics leave an offer out (reason: Room, Parking, ImplausibleArea, ImplausiblePrice, Auction, PerPerson, RentForRenovation, UnusualPrice) with the usual price per m² of its group (fenceLowPerM2, fenceHighPerM2, PLN; basis and sampleSize name the group), and excludedFromStatistics=true lists only such offers, excludedFromStatistics=false only the others; detailsFetchedAt is when the offer's detail page was last fetched (null: not yet), and detailsFetched=true or false lists offers with or without it. */
+        /** Returns stored offers that match all given filters, by default newest first; offers without the sorted value come last. A flat one seller listed more than once is one offer, its newest listing: otherListingCount says how many other listings it has (the offer card lists them) and flatListedSince since when the flat has been on the market. Prices are in PLN (an offer priced in euro is compared and sorted at a fixed rate set in the configuration; it shows its own price and priceCurrency); priceMin/priceMax bound the price, totalCostMin/totalCostMax the monthly cost (price plus admin rent, offers without one left out), both in PLN and inclusive. monthlyCost.total is the price plus the admin rent a month (rentSource: Stated in the rent field; Description or Included as the description says, with rentQuote; Nominal for a field of 0 or 1 zł with nothing in the description, taken as 0; Estimated from the nearest offers of the same building type and the most local group of offers, with both shown); place and voivodeship together match offers in any of them, and so do rooms and roomsMin; district and neighborhood take ids from /places/{id}/districts (a neighborhood has a parentId): a picked district narrows its place to the picked districts and takes in its neighborhoods, a picked neighborhood narrows its district the same way, and other picked places and districts stay whole; amenities match all of them unless featureMatch is Any; statisticsExclusion says why the statistics leave an offer out (reason: Room, Parking, ImplausibleArea, ImplausiblePrice, Auction, PerPerson, RentForRenovation, UnusualPrice) with the usual price per m² of its group (fenceLowPerM2, fenceHighPerM2, PLN; basis and sampleSize name the group), and excludedFromStatistics=true lists only such offers, excludedFromStatistics=false only the others; detailsFetchedAt is when the offer's detail page was last fetched (null: not yet), and detailsFetched=true or false lists offers with or without it. */
         get: operations["ListHousingOffers"];
         put?: never;
         post?: never;
@@ -446,7 +446,7 @@ export interface components {
         /** @enum {unknown} */
         Condition: "ReadyToUse" | "ToRenovate" | "ToFinish" | null;
         /** @enum {unknown} */
-        Currency: "PLN" | null;
+        Currency: "PLN" | "EUR" | null;
         DatabaseStatus: {
             user: string;
             serverVersion: string;
@@ -463,9 +463,9 @@ export interface components {
             offerCount: number;
         };
         /** @enum {unknown} */
-        Feature: "Balcony" | "Terrace" | "Garden" | "Lift" | "Basement" | "Parking" | "AirConditioning" | "Dishwasher" | "WashingMachine" | "Fridge" | "Stove" | "Oven" | "SeparateKitchen" | "UsableRoom" | "TwoStorey" | "Internet" | "CableTelevision" | "Entryphone" | "Monitoring" | "ClosedArea" | "AntiBurglaryDoor" | "NonSmokersOnly";
+        Feature: "Balcony" | "Terrace" | "Garden" | "Lift" | "Basement" | "Parking" | "AirConditioning" | "Dishwasher" | "WashingMachine" | "Fridge" | "Stove" | "Oven" | "SeparateKitchen" | "UsableRoom" | "TwoStorey" | "Internet" | "CableTelevision" | "Entryphone" | "Monitoring" | "ClosedArea" | "AntiBurglaryDoor" | "NonSmokersOnly" | "Television" | "Phone" | "Alarm" | "RollerShutters" | "FloorPlan" | "Video" | "VirtualTour" | "RemoteService";
         /** @enum {unknown} */
-        FeatureCategory: "Outdoor" | "Building" | "Appliances" | "Comfort" | "Media" | "Security" | "Rules";
+        FeatureCategory: "Outdoor" | "Building" | "Appliances" | "Comfort" | "Media" | "Security" | "Rules" | "Listing";
         FeatureListItem: {
             feature: components["schemas"]["Feature"];
             category: components["schemas"]["FeatureCategory"];
@@ -611,6 +611,8 @@ export interface components {
         };
         /** @enum {unknown} */
         NearbyTier: "Town" | "CountySeat" | "VoivodeshipCapital" | "Metropolis" | "BigCity";
+        /** @enum {unknown} */
+        OfferBuildingMaterial: "Brick" | "HollowBlock" | "LargePanel" | "Concrete" | "SandLimeBrick" | "ReinforcedConcrete" | "AeratedConcrete" | "ExpandedClay" | "Wood" | "Other" | null;
         OfferChange: {
             /** Format: int32 */
             id: number;
@@ -620,6 +622,8 @@ export interface components {
         };
         /** @enum {unknown} */
         OfferDuplicateReason: "SameReference" | "SimilarDescription" | null;
+        /** @enum {unknown} */
+        OfferEnergyCertificate: "APlus" | "A" | "B" | "BMinus" | "C" | "D" | "E" | "F" | "G" | "Exempt" | null;
         OfferFacets: {
             voivodeships: {
                 [key: string]: number;
@@ -664,6 +668,8 @@ export interface components {
             areaM2?: null | components["schemas"]["Histogram"];
             totalCost?: null | components["schemas"]["Histogram"];
         };
+        /** @enum {unknown} */
+        OfferFloorPosition: "AboveTenth" | "Attic" | null;
         OfferListItem: {
             /** Format: int32 */
             id: number;
@@ -685,6 +691,8 @@ export interface components {
             areaM2?: null | number;
             /** Format: double */
             pricePerM2?: null | number;
+            /** Format: double */
+            pricePerM2Pln?: null | number;
             /** Format: int32 */
             rooms?: null | number;
             /** Format: date-time */
@@ -708,6 +716,7 @@ export interface components {
             availableFrom?: null | string;
             /** Format: int32 */
             floor?: null | number;
+            floorPosition?: null | components["schemas"]["OfferFloorPosition"];
             /** Format: int32 */
             buildingFloors?: null | number;
             /** Format: int32 */
@@ -715,6 +724,10 @@ export interface components {
             buildingType?: null | components["schemas"]["BuildingType"];
             heating?: null | components["schemas"]["Heating"];
             condition?: null | components["schemas"]["Condition"];
+            windowFrame?: null | components["schemas"]["OfferWindowFrame"];
+            buildingMaterial?: null | components["schemas"]["OfferBuildingMaterial"];
+            energyCertificate?: null | components["schemas"]["OfferEnergyCertificate"];
+            rentToStudents?: null | components["schemas"]["Answer"];
             /** Format: double */
             latitude?: null | number;
             /** Format: double */
@@ -771,6 +784,8 @@ export interface components {
             areaM2?: null | components["schemas"]["Spread"];
             daysListed?: null | components["schemas"]["Spread"];
         };
+        /** @enum {unknown} */
+        OfferWindowFrame: "Plastic" | "Wooden" | "Aluminum" | null;
         PagedResultOfJobRun: {
             items: components["schemas"]["JobRun"][];
             /** Format: int32 */
@@ -1012,7 +1027,7 @@ export interface operations {
                 buildYearMax?: number;
                 /** @description Lowest floor, inclusive; -1 is the cellar, 0 the ground floor. */
                 floorMin?: number;
-                /** @description Highest floor, inclusive; the portal gives no exact floor above 10. */
+                /** @description Highest floor, inclusive; the portal gives no exact floor above 10, so such a flat counts as floor 11. */
                 floorMax?: number;
                 /** @description Offers Bastion first saw at or after this moment (ISO 8601). */
                 addedSince?: string;
@@ -1099,7 +1114,7 @@ export interface operations {
                 buildYearMax?: number;
                 /** @description Lowest floor, inclusive; -1 is the cellar, 0 the ground floor. */
                 floorMin?: number;
-                /** @description Highest floor, inclusive; the portal gives no exact floor above 10. */
+                /** @description Highest floor, inclusive; the portal gives no exact floor above 10, so such a flat counts as floor 11. */
                 floorMax?: number;
                 /** @description Offers Bastion first saw at or after this moment (ISO 8601). */
                 addedSince?: string;
@@ -1183,7 +1198,7 @@ export interface operations {
                 buildYearMax?: number;
                 /** @description Lowest floor, inclusive; -1 is the cellar, 0 the ground floor. */
                 floorMin?: number;
-                /** @description Highest floor, inclusive; the portal gives no exact floor above 10. */
+                /** @description Highest floor, inclusive; the portal gives no exact floor above 10, so such a flat counts as floor 11. */
                 floorMax?: number;
                 /** @description Offers Bastion first saw at or after this moment (ISO 8601). */
                 addedSince?: string;
@@ -1408,7 +1423,7 @@ export interface operations {
                 buildYearMax?: number;
                 /** @description Lowest floor, inclusive; -1 is the cellar, 0 the ground floor. */
                 floorMin?: number;
-                /** @description Highest floor, inclusive; the portal gives no exact floor above 10. */
+                /** @description Highest floor, inclusive; the portal gives no exact floor above 10, so such a flat counts as floor 11. */
                 floorMax?: number;
                 /** @description Offers Bastion first saw at or after this moment (ISO 8601). */
                 addedSince?: string;

@@ -224,6 +224,7 @@ and is extracted into the library when the job offers module needs it.
   revisit only if Bastion is ever reachable from the internet.
 - Duplicate matching across sellers and portals: which signals decide that two offers of different sellers are the
   same flat? Their texts differ (each agency writes its own), and the point, area, price and build year alone tell a
-  flat poorly from its neighbors (2026-11-29); photos (a perceptual hash, which means downloading images) are the likely
-  strong signal, with a probability from attribute weights (record linkage). Groups are stored, as for one seller.
-  Decide in the next duplicates step, before the second portal of a module is added.
+  flat poorly from its neighbors (2026-11-29). Photos are not used (decided 2026-11-30: downloading and comparing images
+  costs too much for about 0.2% of the offers, and another agency's own photos would not match); the likely way is a
+  probability from attribute weights (record linkage). Groups are stored, as for one seller. Postponed (2026-11-30) until
+  the second portal of a module is added, when duplicates across portals make it worth it.

@@ -6,6 +6,7 @@ using Bastion.BuildingBlocks.Scraping;
 using Bastion.Modules.Housing.Api;
 using Bastion.Modules.Housing.Application;
 using Bastion.Modules.Housing.Application.Abstractions;
+using Bastion.Modules.Housing.Application.Currencies;
 using Bastion.Modules.Housing.Application.DerivedData;
 using Bastion.Modules.Housing.Application.FetchDetails;
 using Bastion.Modules.Housing.Application.ImportOffers;
@@ -79,6 +80,10 @@ public sealed class HousingModule : IModule
             .ValidateOnStart();
         services.AddOptions<PlaceSizeOptions>()
             .Bind(moduleSection.GetSection(PlaceSizeOptions.Section))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+        services.AddOptions<CurrencyRateOptions>()
+            .Bind(moduleSection.GetSection(CurrencyRateOptions.Section))
             .ValidateDataAnnotations()
             .ValidateOnStart();
         services.AddOptions<MonthlyCostOptions>()

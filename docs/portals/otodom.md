@@ -74,15 +74,24 @@ The detail page lists amenities as ticked values in groups, in `ad.additionalInf
 (`{"label": "extras_types", "values": ["extras_types::balcony"]}`; security values look like
 `security_types-102::monitoring`) and again in `ad.attributes`. Groups: `extras_types`,
 `equipment_types`, `media_types`, `security_types`. A value is either listed or absent: there is no
-"no". The listing page shows only a few of them as tags.
+"no" (not even for `non_smokers_only`: no page says smoking is allowed). The listing page shows only a few of them as tags.
+
+What the listing itself offers is stored the same way, as amenities of the category Listing: a floor plan
+(`ad.floorPlans`, image links; about 17% of pages), a video (`ad.links.videoUrl`, 5%), a virtual tour
+(`ad.links.walkaroundUrl`, 3.5%; an empty string when there is none) and remote service (the characteristic
+`remote_services` = `1`, 12%; the seller handles the rental remotely).
 
 There is no furnished field: furniture is the value `furniture` among `equipment_types` (in older
 pages also among `extras_types`). Of 19 285 detail pages (production, 2026-11-22) 80.2% list
 furniture, 5.7% list other equipment without it (so the flat is unfurnished) and 14.1% list no
 equipment (not stated).
 
-Other fields of the page not stored yet: `rent_to_students` (`1`/`0`, about 20% of pages),
-windows, building material and the energy certificate.
+`ad.attributes.rent_to_students` (about 21% of pages, 2026-11-30) is `1` (yes), `0` (no) or, on about 1% of
+them, `y`, which the page shows as "no" although the seller probably meant yes; Bastion keeps `y` unknown.
+
+Not stored: `extended_seller_type` (`private_person`, `agency`, `rental_management_agency`, `developer`,
+`flipper`; the owner's `type` covers it), `posting_form_version`, `openDay`, and `ad.enrichment.aiParamsList`
+(values Otodom's AI read from the description; the accepted ones are already among the attributes).
 
 ## Values chosen from a list
 
@@ -92,7 +101,15 @@ Values of the detail page's `characteristics` seen on the detail pages fetched o
 - `heating`: `urban`, `gas`, `boiler_room`, `electrical`, `other` (`tiled_stove` was seen earlier);
 - `construction_status`: `ready_to_use`, `to_completion`, `to_renovation`;
 - `floor_no`: `cellar`, `ground_floor`, `floor_1` … `floor_10`, `floor_higher_10` (about 2% of pages) and
-  `garret`. The last two give no floor number, so the floor stays empty.
+  `garret`. The last two give no floor number, so the floor stays empty and `floor_position` says where the
+  flat lies;
+- `windows_type` (65% of pages, 2026-11-30): `plastic`, `wooden`, `aluminium`;
+- `building_material` (47%): `brick`, `breezeblock` (hollow block, "pustak"), `concrete_plate` (large panel,
+  "wielka płyta"), `concrete`, `silikat`, `reinforced_concrete`, `cellular_concrete`, `hydroton` (expanded clay),
+  `wood`, `other`;
+- `energy_certificate` (15%): `aplus`, `a`, `b`, `bminus`, `c` … `g`, `exempt`;
+- among the amenities also `equipment_types::tv`, `media_types::phone`, `security_types-102::alarm` and
+  `security_types-102::roller_shutters`.
 
 Each field is missing on some pages: the seller did not fill it in (for example the build year on about 30%
 of pages, the date the flat is available on about a third).

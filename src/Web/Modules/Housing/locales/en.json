@@ -365,6 +365,11 @@
       "BigCity": "big city around"
     },
     "floorOf": "{{floor}} of {{floors}}",
+    "floorPositionOf": "{{position}} ({{floors}}-storey building)",
+    "floorPosition": {
+      "AboveTenth": "above the 10th floor",
+      "Attic": "attic"
+    },
     "groundFloor": "ground floor",
     "basement": "basement",
     "notFetched": "The details of this offer have not been fetched yet.",
@@ -393,6 +398,35 @@
       "ToRenovate": "needs renovation",
       "ToFinish": "needs finishing"
     },
+    "windowFrame": {
+      "Plastic": "plastic",
+      "Wooden": "wooden",
+      "Aluminum": "aluminum"
+    },
+    "buildingMaterial": {
+      "Brick": "brick",
+      "HollowBlock": "hollow block",
+      "LargePanel": "large panel",
+      "Concrete": "concrete",
+      "SandLimeBrick": "sand-lime brick",
+      "ReinforcedConcrete": "reinforced concrete",
+      "AeratedConcrete": "aerated concrete",
+      "ExpandedClay": "expanded clay",
+      "Wood": "wood",
+      "Other": "other material"
+    },
+    "energyCertificate": {
+      "APlus": "A+",
+      "A": "A",
+      "B": "B",
+      "BMinus": "B−",
+      "C": "C",
+      "D": "D",
+      "E": "E",
+      "F": "F",
+      "G": "G",
+      "Exempt": "not required"
+    },
     "feature": {
       "Balcony": "balcony",
       "Terrace": "terrace",
@@ -406,16 +440,24 @@
       "Fridge": "fridge",
       "Stove": "stove",
       "Oven": "oven",
+      "Television": "TV",
       "SeparateKitchen": "separate kitchen",
       "UsableRoom": "utility room",
       "TwoStorey": "two storeys",
       "Internet": "internet",
       "CableTelevision": "cable TV",
+      "Phone": "phone",
       "Entryphone": "entryphone",
       "Monitoring": "CCTV",
       "ClosedArea": "gated area",
       "AntiBurglaryDoor": "anti-burglary door",
-      "NonSmokersOnly": "non-smokers only"
+      "Alarm": "alarm",
+      "RollerShutters": "anti-burglary shutters",
+      "NonSmokersOnly": "non-smokers only",
+      "FloorPlan": "floor plan",
+      "Video": "video",
+      "VirtualTour": "virtual tour",
+      "RemoteService": "remote service"
     },
     "description": "Description",
     "noDescription": "The advertiser added no description.",
@@ -503,18 +545,23 @@
     "depositCurrency": "Deposit currency",
     "availableFrom": "Available from",
     "floor": "Floor",
+    "floorPosition": "Floor without a number",
     "buildingFloors": "Floors in the building",
     "buildYear": "Year built",
     "buildingType": "Building type",
     "heating": "Heating",
     "condition": "Condition",
+    "windowFrame": "Windows",
+    "buildingMaterial": "Building material",
+    "energyCertificate": "Energy class",
     "latitude": "Latitude",
     "longitude": "Longitude",
     "locationRadiusM": "Location accuracy",
     "description": "Description",
     "features": "Features",
     "pricePerM2": "Price per m²",
-    "furnished": "Furnished"
+    "furnished": "Furnished",
+    "rentToStudents": "Rents to students"
   },
   "place": {
     "name": "{{name}}, {{voivodeship}}",
@@ -596,7 +643,8 @@
     "Comfort": "Comfort",
     "Media": "Media",
     "Security": "Security",
-    "Rules": "Rules"
+    "Rules": "Rules",
+    "Listing": "Listing"
   },
   "summary": {
     "price": "Typical rent price",

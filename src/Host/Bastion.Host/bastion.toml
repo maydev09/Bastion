@@ -83,6 +83,11 @@ BigCityMaxKm = 50               # ...at most this far
 
 # ----- Rules of the derived data (the last step of every collecting run) -----
 
+# Amounts in euro are counted in PLN at this fixed rate (filters, sort orders, monthly costs, statistics); the offer
+# keeps the portal's amount and currency.
+[Modules.Housing.CurrencyRates]
+EurToPln = 4.34  # NBP mid rate, average of 2026-06-01 to 2026-11-27 (4.3382, 128 quotes)
+
 # Monthly cost = price + admin rent: the rent field, else the description, else a 0 or 1 zł field as no rent, else an
 # estimate from offers nearby and from the most local groups of offers (RentEstimator in the code; values tested on the
 # stored offers 2026-11-26).

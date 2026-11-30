@@ -72,7 +72,7 @@ export function MarketPosition({ offer: o }: { offer: Offer }) {
   const rows = [
     {
       label: t("market.pricePerM2"),
-      value: o.priceCurrency === "PLN" ? o.pricePerM2 : null,
+      value: o.pricePerM2Pln,
       spread: summary.pricePerM2,
       show: money,
       better: "lower",

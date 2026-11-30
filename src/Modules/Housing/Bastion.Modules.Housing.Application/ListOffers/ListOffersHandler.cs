@@ -1,4 +1,5 @@
 using Bastion.Modules.Housing.Application.Abstractions;
+using Bastion.Modules.Housing.Application.Currencies;
 using Bastion.Modules.Housing.Application.Places;
 using Bastion.Modules.Housing.Domain;
 using Bastion.Platform.Abstractions;
@@ -8,7 +9,7 @@ namespace Bastion.Modules.Housing.Application.ListOffers;
 
 // The size of a place is computed here, so changed thresholds apply at once; the size filter uses the same thresholds.
 // The price per m² is computed here too; the list query sorts by the same expression.
-public sealed class ListOffersHandler(IOfferRepository repository, IOptions<PlaceSizeOptions> sizes)
+public sealed class ListOffersHandler(IOfferRepository repository, IOptions<PlaceSizeOptions> sizes, IOptions<CurrencyRateOptions> currencies)
 {
     public async Task<PagedResult<OfferListItem>> Handle(
         OfferFilter filter, PageRequest page, OfferSort sort, SortDirection direction, CancellationToken cancellationToken)
@@ -35,6 +36,9 @@ public sealed class ListOffersHandler(IOfferRepository repository, IOptions<Plac
         // Rounded half away from zero, as PostgreSQL's round() in the price per m² filter.
         PricePerM2 = offer is { Price: { } price, AreaM2: { } area } && area > 0
             ? Math.Round(price / area, 2, MidpointRounding.AwayFromZero)
+            : null,
+        PricePerM2Pln = currencies.Value.ToPln(offer.Price, offer.PriceCurrency) is { } pln && offer.AreaM2 is { } m2 && m2 > 0
+            ? Math.Round(pln / m2, 2, MidpointRounding.AwayFromZero)
             : null,
     };
 }

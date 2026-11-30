@@ -1,4 +1,5 @@
 using Bastion.Modules.Housing.Application.Abstractions;
+using Bastion.Modules.Housing.Application.Currencies;
 using Bastion.Modules.Housing.Application.Places;
 using Bastion.Modules.Housing.Domain;
 using Microsoft.Extensions.Options;
@@ -10,7 +11,11 @@ namespace Bastion.Modules.Housing.Application.StatisticsExclusions;
 // outside the fences of its group (PriceFences) finds the rest, and the text then tells why (workers' quarters, an
 // auction). Words alone are no reason: most offers that name a parking space or companies are ordinary flats.
 public sealed class StatisticsExclusionService(
-    IStatisticsExclusionRepository repository, IOptions<StatisticsExclusionOptions> options, IOptions<PlaceSizeOptions> placeSizes, TimeProvider time)
+    IStatisticsExclusionRepository repository,
+    IOptions<StatisticsExclusionOptions> options,
+    IOptions<PlaceSizeOptions> placeSizes,
+    IOptions<CurrencyRateOptions> currencies,
+    TimeProvider time)
 {
     // The fences from the listed offers, then every listed offer compared with them. A removed offer keeps its last
     // exclusion (the market of its own time).
@@ -18,7 +23,7 @@ public sealed class StatisticsExclusionService(
     {
         // Taken before the offers are read, so an exclusion saved meanwhile (it reads later) is not overwritten.
         var calculatedAt = time.GetUtcNow();
-        var offers = await repository.ListInputsAsync(cancellationToken);
+        var offers = (await repository.ListInputsAsync(cancellationToken)).Select(o => o.ToPln(currencies.Value)).ToList();
         await repository.ReplaceFencesAsync(PriceFences.Calculate(offers, options.Value, placeSizes.Value, calculatedAt), cancellationToken);
         var fences = await repository.ListFencesAsync(cancellationToken);
         var exclusions = FindExclusions(offers, new PriceFences(fences, placeSizes.Value), calculatedAt);

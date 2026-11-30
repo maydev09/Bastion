@@ -10,4 +10,5 @@ public enum FeatureCategory
     Media = 5,
     Security = 6,
     Rules = 7,
+    Listing = 8,
 }

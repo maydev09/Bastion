@@ -1,4 +1,5 @@
 using Bastion.Modules.Housing.Application.Abstractions;
+using Bastion.Modules.Housing.Application.Currencies;
 using Bastion.Modules.Housing.Domain;
 using Microsoft.Extensions.Options;
 
@@ -8,7 +9,8 @@ namespace Bastion.Modules.Housing.Application.MonthlyCosts;
 // the rent field when it is plausible; else the amount the description states, or that it is included or none; else a
 // nominal field (0 or 1 zł) counts as no rent; else an estimate from similar offers nearby (RentEstimator).
 // The rent field is never changed. Rates, estimates and amounts read from descriptions are in PLN.
-public sealed class MonthlyCostService(IMonthlyCostRepository repository, IOptions<MonthlyCostOptions> options, TimeProvider time)
+public sealed class MonthlyCostService(
+    IMonthlyCostRepository repository, IOptions<MonthlyCostOptions> options, IOptions<CurrencyRateOptions> currencies, TimeProvider time)
 {
     // The rates from the listed offers, then the cost of every listed offer with them. A removed offer keeps the cost it had
     // while it was listed (the market of its own time, for statistics over time); one removed before it got a cost gets one
@@ -20,7 +22,8 @@ public sealed class MonthlyCostService(IMonthlyCostRepository repository, IOptio
         await repository.ReplaceRatesAsync(rates, cancellationToken);
 
         var calculatedAt = time.GetUtcNow();
-        var offers = await repository.ListInputsAsync(cancellationToken);
+        // Everything in PLN: a price in euro gets its monthly cost in PLN too.
+        var offers = (await repository.ListInputsAsync(cancellationToken)).Select(o => o.ToPln(currencies.Value)).ToList();
         var (costs, estimates) = CalculateCosts(offers, new RentEstimator(options.Value, rates, samples), calculatedAt);
         await repository.SaveAsync(offers.Select(o => o.OfferId).ToList(), calculatedAt, costs, estimates, cancellationToken);
         return new MonthlyCostResult(
@@ -35,7 +38,7 @@ public sealed class MonthlyCostService(IMonthlyCostRepository repository, IOptio
 
     // The offers whose rent the typical rents are made of: listed offers with a plausible rent field in PLN.
     private async Task<List<CostInput>> ListRateSamplesAsync(CancellationToken cancellationToken) =>
-        (await repository.ListRateSamplesAsync(cancellationToken)).Where(IsRateSample).ToList();
+        (await repository.ListRateSamplesAsync(cancellationToken)).Select(o => o.ToPln(currencies.Value)).Where(IsRateSample).ToList();
 
     private (List<MonthlyCost> Costs, List<RentEstimate> Estimates) CalculateCosts(
         IReadOnlyList<CostInput> offers, RentEstimator estimator, DateTimeOffset now)
