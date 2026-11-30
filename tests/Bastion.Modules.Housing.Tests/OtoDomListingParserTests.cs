@@ -168,7 +168,7 @@ public class OtoDomListingParserTests
             <script id="__NEXT_DATA__" type="application/json">
             {"props":{"pageProps":{"data":{"searchAds":{"items":[
               {"id":1,"title":"Flat","slug":"flat-ID1","estate":"FLAT","transaction":"RENT","createdAtFirst":"2026-11-19T10:00:00+00:00",
-               "totalPrice":{"value":500,"currency":"EUR"},"areaInSquareMeters":40}
+               "totalPrice":{"value":500,"currency":"USD"},"areaInSquareMeters":40}
             ]}}}}}
             </script>
             """;

@@ -53,6 +53,59 @@ public class OtoDomDetailParserTests
     }
 
     [Test]
+    public void Reads_the_building_and_what_the_listing_offers()
+    {
+        const string html = """
+            <script id="__NEXT_DATA__" type="application/json">
+            {"props":{"pageProps":{"ad":{"id":1,
+              "characteristics":[
+                {"key":"floor_no","value":"floor_higher_10"},
+                {"key":"windows_type","value":"aluminium"},
+                {"key":"building_material","value":"concrete_plate"},
+                {"key":"energy_certificate","value":"bminus"},
+                {"key":"remote_services","value":"1"}],
+              "attributes":{"rent_to_students":"1"},
+              "additionalInformation":[
+                {"label":"equipment_types","values":["equipment_types::tv"]},
+                {"label":"media_types","values":["media_types::phone"]},
+                {"label":"security_types","values":["security_types-102::alarm","security_types-102::roller_shutters"]}],
+              "floorPlans":["https://example.com/plan.jpg"],
+              "links":{"videoUrl":"https://example.com/video","walkaroundUrl":"","view3dUrl":""}}}}}
+            </script>
+            """;
+
+        var (_, details) = OtoDomDetailParser.Parse(html);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That((details.Floor, details.FloorPosition), Is.EqualTo(((int?)null, (OfferFloorPosition?)OfferFloorPosition.AboveTenth)));
+            Assert.That((details.WindowFrame, details.BuildingMaterial, details.EnergyCertificate),
+                Is.EqualTo((OfferWindowFrame.Aluminum, OfferBuildingMaterial.LargePanel, OfferEnergyCertificate.BMinus)));
+            Assert.That(details.RentToStudents, Is.EqualTo(Answer.Yes));
+            Assert.That(details.Features, Is.EquivalentTo(new[]
+            {
+                Feature.Television, Feature.Phone, Feature.Alarm, Feature.RollerShutters, Feature.FloorPlan, Feature.Video,
+                Feature.RemoteService,
+            }));
+        });
+    }
+
+    [TestCase("\"1\"", Answer.Yes)]
+    [TestCase("\"0\"", Answer.No)]
+    [TestCase("\"y\"", null)]
+    [TestCase("null", null)]
+    public void Reads_whether_the_seller_rents_to_students(string value, Answer? expected)
+    {
+        const string html = """
+            <script id="__NEXT_DATA__" type="application/json">
+            {"props":{"pageProps":{"ad":{"id":1,"attributes":{"rent_to_students":VALUE}}}}}
+            </script>
+            """;
+
+        Assert.That(OtoDomDetailParser.Parse(html.Replace("VALUE", value)).Details.RentToStudents, Is.EqualTo(expected));
+    }
+
+    [Test]
     public void Reads_who_lists_the_offer()
     {
         const string page = """
@@ -82,6 +135,7 @@ public class OtoDomDetailParserTests
             {"props":{"pageProps":{"ad":{"id":1,"characteristics":[
               {"key":"floor_no","value":"ground_floor"},
               {"key":"build_year","value":""},
+              {"key":"windows_type","value":""},
               {"key":"building_type","value":"castle"},
               {"key":"heating","value":"coal"}]}}}}
             </script>
@@ -96,7 +150,44 @@ public class OtoDomDetailParserTests
                 Is.EqualTo(((BuildingType?)null, (Heating?)null, (decimal?)null, (decimal?)null, (string?)null)));
             Assert.That(details.Features, Is.Null);
             Assert.That(details.Furnished, Is.Null);
-            Assert.That((details.BuildYear, details.RejectedValues), Is.EqualTo(((int?)null, (IReadOnlyDictionary<string, string>?)null)));
+            Assert.That((details.BuildYear, details.WindowFrame), Is.EqualTo(((int?)null, (OfferWindowFrame?)null)));
+            Assert.That(details.RejectedValues, Is.EquivalentTo(new Dictionary<string, string> { ["building_type"] = "castle", ["heating"] = "coal" }));
+        });
+    }
+
+    [Test]
+    public void Keeps_values_it_does_not_know_as_rejected()
+    {
+        const string html = """
+            <script id="__NEXT_DATA__" type="application/json">
+            {"props":{"pageProps":{"ad":{"id":1,
+              "characteristics":[{"key":"floor_no","value":"mezzanine"},{"key":"windows_type","value":"composite"},
+                {"key":"rent","value":"300","currency":"USD"},{"key":"deposit","value":"1000","currency":"EUR"}],
+              "attributes":{"rent_to_students":"y"},
+              "additionalInformation":[
+                {"label":"equipment_types","values":["equipment_types::furniture","equipment_types::sauna","equipment_types::fridge"]}],
+              "owner":{"id":1,"type":"cooperative"}}}}}
+            </script>
+            """;
+
+        var (_, details) = OtoDomDetailParser.Parse(html);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That((details.Floor, details.FloorPosition, details.WindowFrame, details.RentToStudents, details.SellerType),
+                Is.EqualTo(((int?)null, (OfferFloorPosition?)null, (OfferWindowFrame?)null, (Answer?)null, (OfferSellerType?)null)));
+            Assert.That(details.Features, Is.EqualTo(new[] { Feature.Fridge }));
+            Assert.That((details.RentAmount, details.RentCurrency), Is.EqualTo(((decimal?)null, (Currency?)null)));
+            Assert.That((details.DepositAmount, details.DepositCurrency), Is.EqualTo(((decimal?)1000m, (Currency?)Currency.Eur)));
+            Assert.That(details.RejectedValues, Is.EquivalentTo(new Dictionary<string, string>
+            {
+                ["rent_currency"] = "USD",
+                ["floor"] = "mezzanine",
+                ["window_frame"] = "composite",
+                ["rent_to_students"] = "y",
+                ["features"] = "sauna",
+                ["seller_type"] = "cooperative",
+            }));
         });
     }
 

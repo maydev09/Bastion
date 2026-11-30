@@ -136,6 +136,7 @@ public static partial class OtoDomListingParser
     private static Currency? CurrencyOf(JsonElement money) => Text(money, "currency") switch
     {
         "PLN" => Currency.Pln,
+        "EUR" => Currency.Eur,
         _ => null,
     };
 

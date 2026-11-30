@@ -1535,6 +1535,25 @@ public class HousingImportTests
     }
 
     [Test]
+    public async Task A_value_the_parser_does_not_know_clears_the_known_one()
+    {
+        await using var factory = App(s => s.Replace(ServiceDescriptor.Singleton<IOfferSource>(_source)));
+        using var client = factory.CreateClient();
+        _source.Pages = [[Small]];
+        _source.Details["1"] = new ParsedOfferDetails(Heating: Heating.Gas, WindowFrame: OfferWindowFrame.Wooden, FloorPosition: OfferFloorPosition.Attic);
+        await RunDetails(client);
+
+        _source.Pages = [[Small with { PriceAmount = 2000m, PriceCurrency = Currency.Pln }]];
+        _source.Details["1"] = new ParsedOfferDetails(WindowFrame: OfferWindowFrame.Wooden,
+            RejectedValues: new Dictionary<string, string> { ["heating"] = "coal", ["floor"] = "mezzanine" });
+        await RunDetails(client);
+        var stored = await Scalar<string>(
+            "SELECT concat_ws('|', coalesce(heating::text, '-'), window_frame, coalesce(floor_position::text, '-'), rejected_values->>'heating') FROM housing.offer");
+
+        Assert.That(stored, Is.EqualTo($"-|{(int)OfferWindowFrame.Wooden}|-|coal"));
+    }
+
+    [Test]
     public async Task The_first_detail_page_is_no_change_but_a_later_new_value_is()
     {
         await using var factory = App(s => s.Replace(ServiceDescriptor.Singleton<IOfferSource>(_source)));
@@ -1597,6 +1616,55 @@ public class HousingImportTests
             Assert.That((card.BuildingType, card.Heating, card.Description),
                 Is.EqualTo(((BuildingType?)BuildingType.Block, (Heating?)Heating.Gas, "<p>Quiet</p>")));
             Assert.That(card.Features, Is.EqualTo(new[] { Feature.Lift }));
+        });
+    }
+
+    [Test]
+    public async Task An_offer_in_euro_is_filtered_and_sorted_in_pln()
+    {
+        await using var factory = App(s => s.Replace(ServiceDescriptor.Singleton<IOfferSource>(_source)));
+        using var client = factory.CreateClient();
+        // 600 EUR is 2 604 PLN at the configured 4.34, between Small (2 200) and Medium (3 000).
+        var euro = Large with { PriceAmount = 600m, PriceCurrency = Currency.Eur, RentAmount = 100m, RentCurrency = Currency.Eur };
+        _source.Pages = [[Small, Medium, euro]];
+        await RunImport(client);
+
+        var sorted = await client.GetFromJsonAsync<PagedResult<OfferListItem>>("/api/housing/offers?sort=Price&direction=Ascending", Json);
+        var filtered = await client.GetFromJsonAsync<PagedResult<OfferListItem>>("/api/housing/offers?priceMin=2500&priceMax=2700", Json);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(sorted!.Items.Select(o => o.Title), Is.EqualTo(new[] { Small.Title, Large.Title, Medium.Title }));
+            Assert.That(filtered!.Items.Select(o => (o.Title, o.Price, o.PriceCurrency)),
+                Is.EqualTo(new[] { (Large.Title, (decimal?)600m, (Currency?)Currency.Eur) }));
+            Assert.That(filtered.Items.Single().MonthlyCost is { Total: 3038m, Currency: Currency.Pln }, Is.True, "(600 + 100) × 4.34");
+        });
+    }
+
+    [Test]
+    public async Task A_floor_number_replaces_a_floor_without_one()
+    {
+        await using var factory = App(s => s.Replace(ServiceDescriptor.Singleton<IOfferSource>(_source)));
+        using var client = factory.CreateClient();
+        _source.Pages = [[Small]];
+        _source.Details["1"] = new ParsedOfferDetails(FloorPosition: OfferFloorPosition.AboveTenth, WindowFrame: OfferWindowFrame.Wooden,
+            BuildingMaterial: OfferBuildingMaterial.Brick, EnergyCertificate: OfferEnergyCertificate.C, RentToStudents: Answer.No);
+        await RunDetails(client);
+        var id = (await client.GetFromJsonAsync<PagedResult<OfferListItem>>("/api/housing/offers", Json))!.Items.Single().Id;
+        var before = await client.GetFromJsonAsync<OfferListItem>($"/api/housing/offers/{id}", Json);
+        _source.Pages = [[Small with { Floor = 3 }]];
+        _source.Details["1"] = new ParsedOfferDetails(Floor: 3);
+        await RunDetails(client);
+        var after = await client.GetFromJsonAsync<OfferListItem>($"/api/housing/offers/{id}", Json);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That((before!.Floor, before.FloorPosition), Is.EqualTo(((int?)null, (OfferFloorPosition?)OfferFloorPosition.AboveTenth)));
+            Assert.That((before.WindowFrame, before.BuildingMaterial, before.EnergyCertificate, before.RentToStudents),
+                Is.EqualTo(((OfferWindowFrame?)OfferWindowFrame.Wooden, (OfferBuildingMaterial?)OfferBuildingMaterial.Brick,
+                    (OfferEnergyCertificate?)OfferEnergyCertificate.C, (Answer?)Answer.No)));
+            Assert.That((after!.Floor, after.FloorPosition), Is.EqualTo(((int?)3, (OfferFloorPosition?)null)));
+            Assert.That(after.WindowFrame, Is.EqualTo(OfferWindowFrame.Wooden));
         });
     }
 

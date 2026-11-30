@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Bastion.Modules.Housing.Application.Abstractions;
+using Bastion.Modules.Housing.Application.Currencies;
 using Bastion.Modules.Housing.Application.ListOffers;
 using Bastion.Modules.Housing.Application.MonthlyCosts;
 using Bastion.Modules.Housing.Application.Places;
@@ -11,7 +12,8 @@ using Npgsql;
 
 namespace Bastion.Modules.Housing.Infrastructure.Repositories;
 
-public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOptions> costs) : IOfferRepository
+public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOptions> costs, IOptions<CurrencyRateOptions> currencies)
+    : IOfferRepository
 {
     // Updates only a changed offer, and never with a page older than the stored data.
     // Returns no row for an unchanged offer, otherwise whether it was inserted (xmax = 0).
@@ -36,6 +38,7 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
             rent = COALESCE(excluded.rent, o.rent),
             rent_currency = COALESCE(excluded.rent_currency, o.rent_currency),
             floor = COALESCE(excluded.floor, o.floor),
+            floor_position = CASE WHEN excluded.floor IS NOT NULL THEN NULL ELSE o.floor_position END,
             external_created_at = excluded.external_created_at,
             external_updated_at = excluded.external_updated_at,
             listing_hash = excluded.listing_hash,
@@ -174,11 +177,17 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
     private const string PlaceRoleCondition = "o.place_id IN (SELECT id FROM housing.place WHERE role = ANY(@Roles))";
 
     // The price per m² as the list shows it; an offer without an area has none.
-    private const string PricePerM2 = "o.price / NULLIF(o.area_m2, 0)";
+    // The price in PLN (OfferFilter.PriceCurrency), the currency of the price filters and sort orders: an amount in euro
+    // at the fixed rate (CurrencyRateOptions), as the monthly costs and statistics count it.
+    private const string PricePln = "(o.price * CASE o.price_currency WHEN @PriceCurrency THEN 1 WHEN @EurCurrency THEN @EurToPln END)";
 
-    // The rent as the list shows it: the one in the monthly cost (stated, 0 or estimated), else the stated one.
-    private const string RentShown =
-        "coalesce((SELECT mc.rent FROM housing.monthly_cost mc WHERE mc.offer_id = o.id), o.rent)";
+    private const string PricePerM2Pln = $"{PricePln} / NULLIF(o.area_m2, 0)";
+
+    // The rent as the list shows it, in PLN: the one in the monthly cost (stated, 0 or estimated), else the stated one.
+    private const string RentShown = """
+        coalesce((SELECT mc.rent FROM housing.monthly_cost mc WHERE mc.offer_id = o.id),
+            o.rent * CASE o.rent_currency WHEN @PriceCurrency THEN 1 WHEN @EurCurrency THEN @EurToPln END)
+        """;
 
     // The total monthly cost in the filter's currency; an offer without one has none.
     private const string TotalCost =
@@ -231,7 +240,8 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
         SELECT {OfferColumns},
             o.deposit, o.deposit_currency, o.available_from, o.floor, o.building_floors,
             o.build_year, o.building_type, o.heating, o.condition, o.latitude, o.longitude, o.location_radius_m,
-            o.description, o.seller_type, f.fetched_at AS details_fetched_at, {CostColumns}, {ExclusionColumns}
+            o.description, o.seller_type, o.floor_position, o.window_frame, o.building_material, o.energy_certificate,
+            o.rent_to_students, f.fetched_at AS details_fetched_at, {CostColumns}, {ExclusionColumns}
         FROM housing.offer o
         LEFT JOIN housing.place p ON p.id = o.place_id
         LEFT JOIN housing.district d ON d.id = o.district_id
@@ -288,20 +298,24 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
         """;
 
     // A null never clears a stored value: another page may not show a field this one showed.
-    // A rejected value does: the page shows the field, and the stored value is no longer what it says.
+    // A rejected value (an implausible number, or a value from a list the parser does not know) does: the page shows the
+    // field, and the stored value is no longer what it says. Rejected features clear nothing: the page's set replaces the
+    // stored one anyway. A floor number and a floor position replace each other: the page gives one of them.
     private const string SaveDetailsSql = """
         UPDATE housing.offer
-        SET rent = COALESCE(@Rent, rent),
-            rent_currency = COALESCE(@RentCurrency, rent_currency),
-            deposit = COALESCE(@Deposit, deposit),
-            deposit_currency = COALESCE(@DepositCurrency, deposit_currency),
+        SET rent = CASE WHEN @RejectedValues::jsonb ? 'rent_currency' THEN NULL ELSE COALESCE(@Rent, rent) END,
+            rent_currency = CASE WHEN @RejectedValues::jsonb ? 'rent_currency' THEN NULL ELSE COALESCE(@RentCurrency, rent_currency) END,
+            deposit = CASE WHEN @RejectedValues::jsonb ? 'deposit_currency' THEN NULL ELSE COALESCE(@Deposit, deposit) END,
+            deposit_currency = CASE WHEN @RejectedValues::jsonb ? 'deposit_currency' THEN NULL ELSE COALESCE(@DepositCurrency, deposit_currency) END,
             available_from = COALESCE(@AvailableFrom, available_from),
-            floor = COALESCE(@Floor, floor),
+            floor = CASE WHEN @FloorPosition IS NOT NULL OR @RejectedValues::jsonb ? 'floor' THEN NULL ELSE COALESCE(@Floor, floor) END,
+            floor_position = CASE WHEN @Floor IS NOT NULL OR @RejectedValues::jsonb ? 'floor' THEN NULL
+                ELSE COALESCE(@FloorPosition, floor_position) END,
             building_floors = CASE WHEN @RejectedValues::jsonb ? 'building_floors' THEN NULL ELSE COALESCE(@BuildingFloors, building_floors) END,
             build_year = CASE WHEN @RejectedValues::jsonb ? 'build_year' THEN NULL ELSE COALESCE(@BuildYear, build_year) END,
-            building_type = COALESCE(@BuildingType, building_type),
-            heating = COALESCE(@Heating, heating),
-            condition = COALESCE(@Condition, condition),
+            building_type = CASE WHEN @RejectedValues::jsonb ? 'building_type' THEN NULL ELSE COALESCE(@BuildingType, building_type) END,
+            heating = CASE WHEN @RejectedValues::jsonb ? 'heating' THEN NULL ELSE COALESCE(@Heating, heating) END,
+            condition = CASE WHEN @RejectedValues::jsonb ? 'condition' THEN NULL ELSE COALESCE(@Condition, condition) END,
             latitude = COALESCE(@Latitude, latitude),
             longitude = COALESCE(@Longitude, longitude),
             location_radius_m = CASE WHEN @RejectedValues::jsonb ? 'location_radius_m' THEN NULL ELSE COALESCE(@LocationRadiusM, location_radius_m) END,
@@ -309,8 +323,12 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
             furnished = COALESCE(@Furnished, furnished),
             rejected_values = @RejectedValues::jsonb,
             seller_id = COALESCE(@SellerId, seller_id),
-            seller_type = COALESCE(@SellerType, seller_type),
-            seller_reference = COALESCE(@SellerReference, seller_reference)
+            seller_type = CASE WHEN @RejectedValues::jsonb ? 'seller_type' THEN NULL ELSE COALESCE(@SellerType, seller_type) END,
+            seller_reference = COALESCE(@SellerReference, seller_reference),
+            window_frame = CASE WHEN @RejectedValues::jsonb ? 'window_frame' THEN NULL ELSE COALESCE(@WindowFrame, window_frame) END,
+            building_material = CASE WHEN @RejectedValues::jsonb ? 'building_material' THEN NULL ELSE COALESCE(@BuildingMaterial, building_material) END,
+            energy_certificate = CASE WHEN @RejectedValues::jsonb ? 'energy_certificate' THEN NULL ELSE COALESCE(@EnergyCertificate, energy_certificate) END,
+            rent_to_students = CASE WHEN @RejectedValues::jsonb ? 'rent_to_students' THEN NULL ELSE COALESCE(@RentToStudents, rent_to_students) END
         WHERE source_id = @SourceId AND external_id = @ExternalId
         RETURNING id
         """;
@@ -369,7 +387,8 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
         SELECT o.id, o.title, o.property_type, o.transaction, o.price, o.price_currency, o.area_m2, o.rooms,
             o.rent, o.rent_currency, o.deposit, o.deposit_currency, o.available_from::text AS available_from, o.floor, o.building_floors,
             o.build_year, o.building_type, o.heating, o.condition, o.latitude, o.longitude, o.location_radius_m,
-            o.description, o.furnished,
+            o.description, o.furnished, o.floor_position, o.window_frame, o.building_material, o.energy_certificate,
+            o.rent_to_students,
             CASE WHEN f.fetched_at IS NOT NULL
                 THEN ARRAY(SELECT feature FROM housing.offer_feature WHERE offer_id = o.id ORDER BY feature)
             END AS features,
@@ -595,9 +614,8 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
         var withPriceCut = BuildWhere(filter with { PriceCut = true }, placeSizes);
         var withoutExcluded = BuildWhere(filter with { ExcludedFromStatistics = null }, placeSizes);
         var withoutDetailsFetched = BuildWhere(filter with { DetailsFetched = null }, placeSizes);
-        var withoutPrice = BuildWhere(filter with { PriceMin = null, PriceMax = null }, placeSizes) + " AND o.price_currency = @PriceCurrency";
-        var withoutPricePerM2 = BuildWhere(filter with { PricePerM2Min = null, PricePerM2Max = null }, placeSizes)
-            + " AND o.price_currency = @PriceCurrency";
+        var withoutPrice = BuildWhere(filter with { PriceMin = null, PriceMax = null }, placeSizes);
+        var withoutPricePerM2 = BuildWhere(filter with { PricePerM2Min = null, PricePerM2Max = null }, placeSizes);
         var withoutArea = BuildWhere(filter with { AreaMin = null, AreaMax = null }, placeSizes);
         var withoutTotalCost = BuildWhere(filter with { TotalCostMin = null, TotalCostMax = null }, placeSizes);
         var withoutAddedSince = BuildWhere(filter with { AddedSince = null }, placeSizes);
@@ -664,9 +682,9 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
             WHERE {{withoutExcluded}}
             GROUP BY 1;
 
-            {{BuildHistogramSql("o.price", withoutPrice)}}
+            {{BuildHistogramSql(PricePln, withoutPrice)}}
 
-            {{BuildHistogramSql(PricePerM2, withoutPricePerM2)}}
+            {{BuildHistogramSql(PricePerM2Pln, withoutPricePerM2)}}
 
             {{BuildHistogramSql("o.area_m2", withoutArea)}}
 
@@ -833,7 +851,7 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
     }
 
     // The values of every condition BuildWhere may add.
-    private static DynamicParameters BuildParameters(OfferFilter filter, IReadOnlyList<PopulationRange> placeSizes)
+    private DynamicParameters BuildParameters(OfferFilter filter, IReadOnlyList<PopulationRange> placeSizes)
     {
         var features = filter.Features.Distinct().Select(f => (int)f).ToArray();
         return new DynamicParameters(new
@@ -847,6 +865,8 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
             SizeMaxes = placeSizes.Select(s => s.Max).ToArray(),
             Roles = filter.PlaceRoles.Select(r => (int)r).ToArray(),
             PriceCurrency = (int)OfferFilter.PriceCurrency,
+            EurCurrency = (int)Currency.Eur,
+            currencies.Value.EurToPln,
             filter.PriceMin,
             filter.PriceMax,
             filter.PricePerM2Min,
@@ -906,29 +926,24 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
             conditions.Add(PlaceRoleCondition);
         }
 
-        if (filter.PriceMin is not null || filter.PriceMax is not null || filter.PricePerM2Min is not null || filter.PricePerM2Max is not null)
-        {
-            conditions.Add("o.price_currency = @PriceCurrency");
-        }
-
         if (filter.PriceMin is not null)
         {
-            conditions.Add("o.price >= @PriceMin");
+            conditions.Add($"{PricePln} >= @PriceMin");
         }
 
         if (filter.PriceMax is not null)
         {
-            conditions.Add("o.price <= @PriceMax");
+            conditions.Add($"{PricePln} <= @PriceMax");
         }
 
         if (filter.PricePerM2Min is not null)
         {
-            conditions.Add($"round({PricePerM2}, 2) >= @PricePerM2Min");
+            conditions.Add($"round({PricePerM2Pln}, 2) >= @PricePerM2Min");
         }
 
         if (filter.PricePerM2Max is not null)
         {
-            conditions.Add($"round({PricePerM2}, 2) <= @PricePerM2Max");
+            conditions.Add($"round({PricePerM2Pln}, 2) <= @PricePerM2Max");
         }
 
         if (filter.TotalCostMin is not null)
@@ -1060,8 +1075,8 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
         var column = sort switch
         {
             OfferSort.FirstSeen => "o.external_created_at",
-            OfferSort.Price => "o.price",
-            OfferSort.PricePerM2 => PricePerM2,
+            OfferSort.Price => PricePln,
+            OfferSort.PricePerM2 => PricePerM2Pln,
             OfferSort.AreaM2 => "o.area_m2",
             OfferSort.Rooms => "o.rooms",
             OfferSort.Rent => RentShown,
@@ -1096,7 +1111,11 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
         "building_type" => value.Deserialize<BuildingType?>(),
         "heating" => value.Deserialize<Heating?>(),
         "condition" => value.Deserialize<Condition?>(),
-        "furnished" => value.Deserialize<Answer?>(),
+        "furnished" or "rent_to_students" => value.Deserialize<Answer?>(),
+        "floor_position" => value.Deserialize<OfferFloorPosition?>(),
+        "window_frame" => value.Deserialize<OfferWindowFrame?>(),
+        "building_material" => value.Deserialize<OfferBuildingMaterial?>(),
+        "energy_certificate" => value.Deserialize<OfferEnergyCertificate?>(),
         "features" => value.Deserialize<Feature[]>(),
         _ => value.ValueKind == JsonValueKind.Null ? null : value.Clone(),
     };
@@ -1153,6 +1172,11 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
             details.SellerId,
             SellerType = (int?)details.SellerType,
             details.SellerReference,
+            FloorPosition = (int?)details.FloorPosition,
+            WindowFrame = (int?)details.WindowFrame,
+            BuildingMaterial = (int?)details.BuildingMaterial,
+            EnergyCertificate = (int?)details.EnergyCertificate,
+            RentToStudents = (int?)details.RentToStudents,
         }, transaction, cancellationToken: cancellationToken));
         if (offerId is null)
         {

@@ -377,6 +377,11 @@
       "BigCity": "duże miasto w okolicy"
     },
     "floorOf": "{{floor}} z {{floors}}",
+    "floorPositionOf": "{{position}} (budynek {{floors}}-piętrowy)",
+    "floorPosition": {
+      "AboveTenth": "powyżej 10. piętra",
+      "Attic": "poddasze"
+    },
     "groundFloor": "parter",
     "basement": "suterena",
     "notFetched": "Szczegóły tej oferty nie zostały jeszcze pobrane.",
@@ -405,6 +410,35 @@
       "ToRenovate": "do remontu",
       "ToFinish": "do wykończenia"
     },
+    "windowFrame": {
+      "Plastic": "plastikowe",
+      "Wooden": "drewniane",
+      "Aluminum": "aluminiowe"
+    },
+    "buildingMaterial": {
+      "Brick": "cegła",
+      "HollowBlock": "pustak",
+      "LargePanel": "wielka płyta",
+      "Concrete": "beton",
+      "SandLimeBrick": "silikat",
+      "ReinforcedConcrete": "żelbet",
+      "AeratedConcrete": "beton komórkowy",
+      "ExpandedClay": "keramzyt",
+      "Wood": "drewno",
+      "Other": "inny materiał"
+    },
+    "energyCertificate": {
+      "APlus": "A+",
+      "A": "A",
+      "B": "B",
+      "BMinus": "B−",
+      "C": "C",
+      "D": "D",
+      "E": "E",
+      "F": "F",
+      "G": "G",
+      "Exempt": "nie wymagana"
+    },
     "feature": {
       "Balcony": "balkon",
       "Terrace": "taras",
@@ -418,16 +452,24 @@
       "Fridge": "lodówka",
       "Stove": "kuchenka",
       "Oven": "piekarnik",
+      "Television": "telewizor",
       "SeparateKitchen": "oddzielna kuchnia",
       "UsableRoom": "pomieszczenie użytkowe",
       "TwoStorey": "dwupoziomowe",
       "Internet": "internet",
       "CableTelevision": "telewizja kablowa",
+      "Phone": "telefon",
       "Entryphone": "domofon",
       "Monitoring": "monitoring",
       "ClosedArea": "teren zamknięty",
       "AntiBurglaryDoor": "drzwi antywłamaniowe",
-      "NonSmokersOnly": "tylko dla niepalących"
+      "Alarm": "alarm",
+      "RollerShutters": "rolety antywłamaniowe",
+      "NonSmokersOnly": "tylko dla niepalących",
+      "FloorPlan": "rzut mieszkania",
+      "Video": "film",
+      "VirtualTour": "wirtualny spacer",
+      "RemoteService": "obsługa zdalna"
     },
     "description": "Opis",
     "noDescription": "Ogłoszeniodawca nie dodał opisu.",
@@ -521,18 +563,23 @@
     "depositCurrency": "Waluta kaucji",
     "availableFrom": "Dostępne od",
     "floor": "Piętro",
+    "floorPosition": "Piętro bez numeru",
     "buildingFloors": "Piętra w budynku",
     "buildYear": "Rok budowy",
     "buildingType": "Rodzaj budynku",
     "heating": "Ogrzewanie",
     "condition": "Stan",
+    "windowFrame": "Okna",
+    "buildingMaterial": "Materiał budynku",
+    "energyCertificate": "Klasa energetyczna",
     "latitude": "Szerokość geograficzna",
     "longitude": "Długość geograficzna",
     "locationRadiusM": "Dokładność lokalizacji",
     "description": "Opis",
     "features": "Udogodnienia",
     "pricePerM2": "Cena za m²",
-    "furnished": "Umeblowane"
+    "furnished": "Umeblowane",
+    "rentToStudents": "Dla studentów"
   },
   "place": {
     "name": "{{name}}, {{voivodeship}}",
@@ -614,7 +661,8 @@
     "Comfort": "Komfort",
     "Media": "Media",
     "Security": "Bezpieczeństwo",
-    "Rules": "Zasady"
+    "Rules": "Zasady",
+    "Listing": "Ogłoszenie"
   },
   "summary": {
     "price": "Typowa cena najmu",

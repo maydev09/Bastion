@@ -1,3 +1,4 @@
+using Bastion.Modules.Housing.Application.Currencies;
 using Bastion.Modules.Housing.Domain;
 
 namespace Bastion.Modules.Housing.Application.Abstractions;
@@ -35,4 +36,18 @@ public sealed record CostInput
     public string? Title { get; init; }
 
     public string? Description { get; init; }
+
+    // The price and the rent in PLN, the currency of the monthly costs and the typical rents.
+    public CostInput ToPln(CurrencyRateOptions rates)
+    {
+        var price = rates.ToPln(Price, PriceCurrency);
+        var rent = rates.ToPln(Rent, RentCurrency);
+        return this with
+        {
+            Price = price,
+            PriceCurrency = price is null ? PriceCurrency : Currency.Pln,
+            Rent = rent,
+            RentCurrency = rent is null ? RentCurrency : Currency.Pln,
+        };
+    }
 }

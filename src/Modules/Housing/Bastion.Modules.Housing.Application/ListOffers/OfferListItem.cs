@@ -68,6 +68,9 @@ public sealed record OfferListItem
 
     public int? Floor { get; init; }
 
+    // Where the flat lies when the page gives no floor number (Floor is then null).
+    public OfferFloorPosition? FloorPosition { get; init; }
+
     public int? BuildingFloors { get; init; }
 
     public int? BuildYear { get; init; }
@@ -77,6 +80,15 @@ public sealed record OfferListItem
     public Heating? Heating { get; init; }
 
     public Condition? Condition { get; init; }
+
+    public OfferWindowFrame? WindowFrame { get; init; }
+
+    public OfferBuildingMaterial? BuildingMaterial { get; init; }
+
+    public OfferEnergyCertificate? EnergyCertificate { get; init; }
+
+    // Whether the seller also rents to students; null when the page does not say.
+    public Answer? RentToStudents { get; init; }
 
     public decimal? Latitude { get; init; }
 

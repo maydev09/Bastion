@@ -1,5 +1,6 @@
 using System.Globalization;
 using Bastion.Modules.Housing.Application.Abstractions;
+using Bastion.Modules.Housing.Application.Currencies;
 using Bastion.Modules.Housing.Application.ListOffers;
 using Bastion.Modules.Housing.Application.Places;
 using Bastion.Modules.Housing.Domain;
@@ -15,12 +16,13 @@ public sealed class MarketStatisticsHandler(
     IOfferRepository repository,
     IOptions<PlaceSizeOptions> sizes,
     IOptions<MarketStatisticsOptions> options,
+    IOptions<CurrencyRateOptions> currencies,
     TimeProvider time)
 {
     public const string Method =
         "Values are the median and the middle half of the offers (the lower and upper quartile, interpolated linearly), "
-        + "with the number of offers that have the value. Only listed offers count. Money is in PLN; offers priced in another "
-        + "currency are left out of the money values. Offers excluded from the statistics (rooms, parking spaces, typos, sale or "
+        + "with the number of offers that have the value. Only listed offers count. Money is in PLN; the few offers priced in "
+        + "euro count at a fixed rate (about 4.34 PLN for 1 EUR, the average of the last half year). Offers excluded from the statistics (rooms, parking spaces, typos, sale or "
         + "token prices, auctions, workers' quarters, prices per m² far outside their group by Tukey's fences) are in count but "
         + "left out of every value; excluded counts them by reason and counted is what is left. rent counts only known admin "
         + "rents (the plausible rent field, or the amount the description states). totalCost is the price plus the admin rent, "
@@ -78,10 +80,11 @@ public sealed class MarketStatisticsHandler(
         };
     }
 
-    private Task<IReadOnlyList<StatisticsRow>> ListRowsAsync(OfferFilter filter, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<StatisticsRow>> ListRowsAsync(OfferFilter filter, CancellationToken cancellationToken)
     {
         var placeSizes = filter.PlaceSizes.Distinct().Select(sizes.Value.RangeOf).ToList();
-        return repository.ListStatisticsRowsAsync(filter, placeSizes, cancellationToken);
+        var rows = await repository.ListStatisticsRowsAsync(filter, placeSizes, cancellationToken);
+        return rows.Select(r => r.ToPln(currencies.Value)).ToList();
     }
 
     private List<MarketGroup> BuildGroups(IReadOnlyList<StatisticsRow> rows, OfferFilter filter, MarketGroupBy groupBy, DateTimeOffset now)

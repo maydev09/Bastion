@@ -1,3 +1,4 @@
+using Bastion.Modules.Housing.Application.Currencies;
 using Bastion.Modules.Housing.Domain;
 
 namespace Bastion.Modules.Housing.Application.Abstractions;
@@ -26,4 +27,11 @@ public sealed record ExclusionInput
     public PlaceKind? PlaceKind { get; init; }
 
     public int? Population { get; init; }
+
+    // The price in PLN, the currency of the price fences.
+    public ExclusionInput ToPln(CurrencyRateOptions rates)
+    {
+        var price = rates.ToPln(Price, PriceCurrency);
+        return this with { Price = price, PriceCurrency = price is null ? PriceCurrency : Currency.Pln };
+    }
 }

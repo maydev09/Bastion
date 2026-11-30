@@ -3,7 +3,7 @@ using Bastion.Modules.Housing.Domain;
 namespace Bastion.Modules.Housing.Application.MarketStatistics;
 
 // What the offers of a filter typically cost and offer; a value no offer has is null.
-// Money is in PLN: offers priced in another currency are left out of it. Excluded offers (rooms, parking spaces, typos, see
+// Money is in PLN: an offer priced in euro counts at the fixed rate (CurrencyRateOptions). Excluded offers (rooms, parking spaces, typos, see
 // StatisticsExclusionReason) are left out of every value; Count includes them. A flat listed more than once (see
 // OfferDuplicateReason) is one offer, its newest listing, as in the offer list; Duplicates counts its older listings.
 public sealed record OfferSummary

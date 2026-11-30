@@ -93,7 +93,8 @@ Spend effort only on what solves a real problem the maintainer has today
 - Data and API conventions: `int` identity keys,
   `timestamptz` + `DateTimeOffset` + `TimeProvider` (the UI shows times in the browser's time zone, whatever
   the language; the language picks only the format), money as `numeric`/`decimal` with a
-  currency column, enums as `integer` (explicit C# values) without `CHECK` and as JSON strings, `ProblemDetails` with a
+  currency column (stored as the portal gives it; filters, sort orders and statistics count it in PLN at the fixed rate in
+  `[Modules.Housing.CurrencyRates]`), enums as `integer` (explicit C# values) without `CHECK` and as JSON strings, `ProblemDetails` with a
   `code`, paging via `PageRequest`/`PagedResult<T>`, expected errors as `TypedResults`.
 - API results are readable without the UI, by a person or an LLM (MCP is planned over the same handlers): every
   endpoint and parameter has an OpenAPI summary or description (what it returns, units, the filter keys it takes);
@@ -250,7 +251,9 @@ Update the matching file in the same change that makes it outdated:
   - when a field is useful for filtering (e.g. location, rooms, area, extra costs), propose
     storing it in a normalized form instead of leaving it only in the raw capture;
   - an unknown value in a key field skips the offer; in an optional field it leaves the field
-    empty. The raw capture is kept, so re-parsing fills it once the parser knows the value;
+    empty (null, never an `Unknown` enum value) and goes, as written, to the offer's `rejected_values` under the column
+    name (`{"heating": "coal"}`), so a value the portal added shows up. The raw capture is kept, so re-parsing fills
+    the field once the parser knows the value;
   - data comes in three tiers. Main attributes (they can rule an offer out, e.g. price, area,
     furnished) are typed columns, shown and filtered one by one. Amenities are `Feature` values
     (listed or not, no "no"), grouped by the domain's `FeatureCategory` for every portal.

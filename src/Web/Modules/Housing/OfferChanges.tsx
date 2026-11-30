@@ -52,7 +52,20 @@ export function OfferChanges({ offer: o }: { offer: Schemas["OfferListItem"] }) 
       case "condition":
         return t(`detail.condition.${value as NonNullable<Schemas["Condition"]>}`);
       case "furnished":
+      case "rentToStudents":
         return t(`answer.${value as NonNullable<Schemas["Answer"]>}`);
+      case "floorPosition":
+        return t(`detail.floorPosition.${value as NonNullable<Schemas["OfferFloorPosition"]>}`);
+      case "windowFrame":
+        return t(`detail.windowFrame.${value as NonNullable<Schemas["OfferWindowFrame"]>}`);
+      case "buildingMaterial":
+        return t(
+          `detail.buildingMaterial.${value as NonNullable<Schemas["OfferBuildingMaterial"]>}`,
+        );
+      case "energyCertificate":
+        return t(
+          `detail.energyCertificate.${value as NonNullable<Schemas["OfferEnergyCertificate"]>}`,
+        );
       default:
         return String(value);
     }

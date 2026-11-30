@@ -12,10 +12,13 @@ export function OfferDetails({ offer: o }: { offer: Offer }) {
   const format = useFormat();
 
   const floorName = o.floor == null ? null : format.floor(o.floor);
+  const position = o.floorPosition && t(`detail.floorPosition.${o.floorPosition}`);
   const floor =
     floorName && o.buildingFloors
       ? t("detail.floorOf", { floor: floorName, floors: o.buildingFloors })
-      : floorName;
+      : position && o.buildingFloors
+        ? t("detail.floorPositionOf", { position, floors: o.buildingFloors })
+        : (floorName ?? position);
   return (
     <Panel title={t("detail.apartment")} flush>
       <PropertyList
@@ -36,6 +39,22 @@ export function OfferDetails({ offer: o }: { offer: Offer }) {
           {
             label: t("field.condition"),
             value: o.condition && t(`detail.condition.${o.condition}`),
+          },
+          {
+            label: t("field.buildingMaterial"),
+            value: o.buildingMaterial && t(`detail.buildingMaterial.${o.buildingMaterial}`),
+          },
+          {
+            label: t("field.windowFrame"),
+            value: o.windowFrame && t(`detail.windowFrame.${o.windowFrame}`),
+          },
+          {
+            label: t("field.energyCertificate"),
+            value: o.energyCertificate && t(`detail.energyCertificate.${o.energyCertificate}`),
+          },
+          {
+            label: t("field.rentToStudents"),
+            value: o.rentToStudents && t(`answer.${o.rentToStudents}`),
           },
         ]}
       />

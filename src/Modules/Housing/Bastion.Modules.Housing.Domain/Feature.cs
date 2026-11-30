@@ -27,4 +27,15 @@ public enum Feature
     ClosedArea = 21,
     AntiBurglaryDoor = 22,
     NonSmokersOnly = 23,
+    Television = 24,
+    Phone = 25,
+    Alarm = 26,
+    RollerShutters = 27,
+
+    // What the listing itself offers: a floor plan, a video, a virtual tour, and that the seller can handle the rental
+    // remotely.
+    FloorPlan = 28,
+    Video = 29,
+    VirtualTour = 30,
+    RemoteService = 31,
 }
