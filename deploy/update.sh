@@ -2,7 +2,18 @@
 # Updates the server to the newest master in one step: waits for the image CI publishes for it,
 # backs up the database, moves the checkout and restarts Bastion, then waits until it answers and
 # runs that image. Run with sudo from /opt/bastion. Until the new image exists nothing changes.
+#
+# Usage: deploy/update.sh                   the newest master and the image CI published for it
+#        deploy/update.sh --local <commit>  a commit and its image already on this server, without
+#                                           GitHub (sent by scripts/break-glass.sh deploy)
 set -euo pipefail
+
+usage="Usage: deploy/update.sh [--local <commit>]"
+case "${1:-}" in
+  "") local_commit="" ;;
+  --local) local_commit="${2:?$usage}" ;;
+  *) echo "$usage" >&2; exit 1 ;;
+esac
 
 repo=/opt/bastion
 url=http://localhost:8080/api/platform/database
@@ -20,8 +31,13 @@ read_running_image() {
     --format '{{.Image}}'
 }
 
-git fetch --quiet origin master
-target="$(git rev-parse origin/master)"
+if [[ -n "$local_commit" ]]; then
+  target="$(git rev-parse --verify --quiet "$local_commit^{commit}")" ||
+    { echo "No commit $local_commit in $repo; the server was not changed." >&2; exit 1; }
+else
+  git fetch --quiet origin master
+  target="$(git rev-parse origin/master)"
+fi
 image="ghcr.io/maydev09/bastion:$target"
 running="$(read_running_image)"
 # While the stack restarts itself (migrations, or the pause after a container exited) there is no
@@ -36,20 +52,35 @@ if [[ "$running" == "$image" && "$(git rev-parse HEAD)" == "$target" ]]; then
   echo "Already at $target." >&2
   exit 0
 fi
+# A break-glass deploy (scripts/break-glass.sh) runs a commit that may not be on GitHub's master yet;
+# updating to master would drop it.
+running_commit="${running##*:}"
+if [[ -z "$local_commit" && -n "$running" ]] && git cat-file -e "$running_commit^{commit}" 2>/dev/null &&
+  ! git merge-base --is-ancestor "$running_commit" "$target"; then
+  echo "Bastion runs ${running_commit:0:7}, which is not on master yet; updating would drop it." >&2
+  echo "Push it first on the machine that deployed it: scripts/break-glass.sh push" >&2
+  echo "To drop it on purpose: git checkout $target && systemctl restart bastion" >&2
+  exit 1
+fi
 echo "Running: ${running:-nothing}; updating to $image." >&2
 
-# CI publishes the image a few minutes after a merge; pulling it now also shortens the restart.
-echo "Waiting for $image (up to 20 minutes)..." >&2
-for attempt in $(seq 1 40); do
-  if docker pull --quiet "$image" >/dev/null 2>&1; then
-    break
-  fi
-  if (( attempt == 40 )); then
-    echo "No image for $target after 20 minutes; the server was not changed. Check CI on GitHub." >&2
-    exit 1
-  fi
-  sleep 30
-done
+if [[ -n "$local_commit" ]]; then
+  docker image inspect "$image" >/dev/null 2>&1 ||
+    { echo "No image $image on this server; the server was not changed." >&2; exit 1; }
+else
+  # CI publishes the image a few minutes after a merge; pulling it now also shortens the restart.
+  echo "Waiting for $image (up to 20 minutes)..." >&2
+  for attempt in $(seq 1 40); do
+    if docker pull --quiet "$image" >/dev/null 2>&1; then
+      break
+    fi
+    if (( attempt == 40 )); then
+      echo "No image for $target after 20 minutes; the server was not changed. Check CI on GitHub." >&2
+      exit 1
+    fi
+    sleep 30
+  done
+fi
 
 rollback="Roll back: cd $repo && git checkout ${running##*:} && systemctl restart bastion"
 [[ -n "$running" ]] || rollback="Nothing ran before this update, so there is nothing to roll back to."
@@ -63,9 +94,15 @@ else
   echo "Bastion is not running; skipping the backup (the nightly dump is the newest)." >&2
 fi
 
-# Also leaves a rollback (a checked-out older commit) and returns to master.
-git checkout --quiet master
-git merge --quiet --ff-only "$target"
+if [[ -n "$local_commit" ]]; then
+  # The commit may not be on master yet, so it is checked out by itself and master stays where it
+  # was; the next update without --local returns to master.
+  git checkout --quiet --detach "$target"
+else
+  # Also leaves a rollback (a checked-out older commit) and returns to master.
+  git checkout --quiet master
+  git merge --quiet --ff-only "$target"
+fi
 "$repo/scripts/server-setup.sh"
 trap - ERR
 

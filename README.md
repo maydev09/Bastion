@@ -122,6 +122,21 @@ Its scraping traffic goes through a VPN container (ADR 0019); secrets are encryp
    new image; otherwise it fails and prints how to roll back. It decides by the image the app runs,
    not by the checkout, so it also finishes an update after a manual `git pull`. When
    Bastion is not running, the backup is skipped: the newest dump is the nightly one.
+
+   **Break glass, while GitHub is down:** when GitHub Actions or its container registry is down
+   and a change cannot wait, the local `master` on your machine (Docker, .NET SDK and Node) is the
+   trunk: squash each change into it as a pull request would, then deploy it from there:
+
+   ```bash
+   scripts/break-glass.sh deploy <user>@<server>
+   ```
+
+   It runs CI's checks (`scripts/check.sh`) on a clean copy of the local `master`, builds the image as
+   CI does, sends the commit and the image (about 2 GB) over SSH and runs `deploy/update.sh --local
+   <commit>` on the server: the same update, without GitHub. Once GitHub works again, run
+   `scripts/break-glass.sh push`: it switches the `protect-master` ruleset off for that one push and
+   on again. Until then the normal update refuses to run, so it cannot drop the deployed commit.
+   See [docs/disaster-recovery.md](docs/disaster-recovery.md), section D.
 4. **Roll back:** `sudo git checkout <older commit>` and `sudo systemctl restart bastion`; the next
    update returns to `master`.
 5. **Logs:** `sudo journalctl -u bastion -f`. When a container exits, the whole stack restarts;

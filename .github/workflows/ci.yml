@@ -22,7 +22,8 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
-      - run: dotnet build Bastion.slnx
+      # Only CI runs the migrations through Compose; the tests apply them the same way on their own
+      # database, which covers it for scripts/break-glass.sh.
       - name: Create a fresh database with Compose and apply all migrations
         run: |
           export DB_POSTGRES_PASSWORD="$(openssl rand -hex 24)"
@@ -30,7 +31,8 @@ jobs:
           export DB_APP_PASSWORD="$(openssl rand -hex 24)"
           docker compose up --detach --wait db
           docker compose run --rm migrate
-      - run: dotnet test Bastion.slnx --no-build
+      # The checks themselves are in scripts/check.sh, which break glass runs too.
+      - run: scripts/check.sh backend
 
   frontend:
     runs-on: ubuntu-latest
@@ -40,12 +42,7 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - run: npm ci
-      - run: npm audit signatures
-      - run: npm audit --omit=dev --audit-level=high
-      - run: npm run lint
-      - run: npm test
-      - run: npm run build
+      - run: scripts/check.sh frontend
 
   api-types:
     runs-on: ubuntu-latest
@@ -58,19 +55,12 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - run: dotnet build src/Host/Bastion.Host
-      - run: npm ci
-      - run: npm run api
-      - name: Generated API files are committed
-        run: |
-          git diff --exit-code -- src/Web/Shared/api || {
-            echo "::error::OpenAPI document or schema.ts is out of date. Run 'dotnet build' and 'npm run api', then commit both."
-            exit 1
-          }
+      - run: scripts/check.sh api-types
 
   # Pull requests only check that the image builds. A push to master publishes it, tagged with the
   # commit, so the server runs exactly the image of the commit it has checked out (deploy/compose.sh).
-  # Only commits that pass all checks get an image.
+  # Only commits that pass all checks get an image. scripts/break-glass.sh builds it the same way; keep
+  # its tag and build args in step with this job.
   image:
     needs: [backend, frontend, api-types]
     runs-on: ubuntu-latest
