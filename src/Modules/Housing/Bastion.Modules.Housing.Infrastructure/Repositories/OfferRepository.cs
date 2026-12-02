@@ -196,8 +196,8 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
     private const string TotalCost =
         "(SELECT mc.total FROM housing.monthly_cost mc WHERE mc.offer_id = o.id AND mc.currency = @PriceCurrency)";
 
-    // A condition on another table picks its offers once per query (o.id IN ...), not row by row: the facets run the filter
-    // some twenty times, and per row an amenity filter took about five times as long on 26 000 offers.
+    // A condition on another table picks its offers once per query (o.id IN ...), not row by row: per row an amenity filter
+    // took about five times as long on 26 000 offers.
     private const string AllFeaturesCondition = """
         o.id IN (SELECT offer_id FROM housing.offer_feature WHERE feature = ANY(@Features) GROUP BY offer_id HAVING count(*) = @FeatureCount)
         """;
@@ -260,11 +260,11 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
     // the flag of its condition.
     private static (string Column, string Values, string Flag) GetColumn(DetailField field) => field switch
     {
-        DetailField.BuildingType => ("o.building_type", "@BuildingTypes", "matches_building_type"),
-        DetailField.Condition => ("o.condition", "@Conditions", "matches_condition"),
-        DetailField.WindowFrame => ("o.window_frame", "@WindowFrames", "matches_window_frame"),
-        DetailField.BuildingMaterial => ("o.building_material", "@BuildingMaterials", "matches_building_material"),
-        DetailField.EnergyCertificate => ("o.energy_certificate", "@EnergyCertificates", "matches_energy_certificate"),
+        DetailField.BuildingType => ("o.building_type", "@BuildingTypes", Flag.BuildingType),
+        DetailField.Condition => ("o.condition", "@Conditions", Flag.Condition),
+        DetailField.WindowFrame => ("o.window_frame", "@WindowFrames", Flag.WindowFrame),
+        DetailField.BuildingMaterial => ("o.building_material", "@BuildingMaterials", Flag.BuildingMaterial),
+        DetailField.EnergyCertificate => ("o.energy_certificate", "@EnergyCertificates", Flag.EnergyCertificate),
         _ => throw new ArgumentOutOfRangeException(nameof(field), field, null),
     };
 
@@ -674,32 +674,32 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
         (string Column, string Match)[] groups =
         [
             ("in_total", BuildMatch()),
-            ("in_location", BuildMatch(without: "matches_location")),
-            ("in_place_size", BuildMatch(without: "matches_place_size")),
-            ("in_place_role", BuildMatch(without: "matches_place_role")),
-            ("in_furnished", BuildMatch(without: "matches_furnished")),
-            ("in_building_type", BuildMatch(without: "matches_building_type")),
-            ("in_condition", BuildMatch(without: "matches_condition")),
-            ("in_window_frame", BuildMatch(without: "matches_window_frame")),
-            ("in_building_material", BuildMatch(without: "matches_building_material")),
-            ("in_energy_certificate", BuildMatch(without: "matches_energy_certificate")),
-            ("in_rent_to_students", BuildMatch(without: "matches_rent_to_students")),
-            ("in_seller_type", BuildMatch(without: "matches_seller_type")),
+            ("in_location", BuildMatch(without: Flag.Location)),
+            ("in_place_size", BuildMatch(without: Flag.PlaceSize)),
+            ("in_place_role", BuildMatch(without: Flag.PlaceRole)),
+            ("in_furnished", BuildMatch(without: Flag.Furnished)),
+            ("in_building_type", BuildMatch(without: Flag.BuildingType)),
+            ("in_condition", BuildMatch(without: Flag.Condition)),
+            ("in_window_frame", BuildMatch(without: Flag.WindowFrame)),
+            ("in_building_material", BuildMatch(without: Flag.BuildingMaterial)),
+            ("in_energy_certificate", BuildMatch(without: Flag.EnergyCertificate)),
+            ("in_rent_to_students", BuildMatch(without: Flag.RentToStudents)),
+            ("in_seller_type", BuildMatch(without: Flag.SellerType)),
             ("in_attic", BuildMatch(with: "is_attic")),
             // All the amenities: each one counts on top of the picked ones; any of them: each one counts on its own.
-            ("in_features", filter.FeatureMatch == FeatureMatch.Any ? BuildMatch(without: "matches_features") : BuildMatch()),
-            ("in_changed", BuildMatch(without: "matches_changed")),
+            ("in_features", filter.FeatureMatch == FeatureMatch.Any ? BuildMatch(without: Flag.Features) : BuildMatch()),
+            ("in_changed", BuildMatch(without: Flag.Changed)),
             ("in_price_cut", BuildMatch(with: "price_cut")),
             ("in_price_raised", BuildMatch(with: "price_raised")),
-            ("in_details_fetched", BuildMatch(without: "matches_details_fetched")),
-            ("in_rent_source", BuildMatch(without: "matches_rent_source")),
-            ("in_exact_location", BuildMatch(without: "matches_exact_location")),
-            ("in_statistics", BuildMatch(without: "matches_statistics")),
-            ("in_price", BuildMatch(without: "matches_price")),
-            ("in_price_per_m2", BuildMatch(without: "matches_price_per_m2")),
-            ("in_area", BuildMatch(without: "matches_area")),
-            ("in_total_cost", BuildMatch(without: "matches_total_cost")),
-            ("in_added_since", BuildMatch(without: "matches_added_since")),
+            ("in_details_fetched", BuildMatch(without: Flag.DetailsFetched)),
+            ("in_rent_source", BuildMatch(without: Flag.RentSource)),
+            ("in_exact_location", BuildMatch(without: Flag.ExactLocation)),
+            ("in_statistics", BuildMatch(without: Flag.Statistics)),
+            ("in_price", BuildMatch(without: Flag.Price)),
+            ("in_price_per_m2", BuildMatch(without: Flag.PricePerM2)),
+            ("in_area", BuildMatch(without: Flag.Area)),
+            ("in_total_cost", BuildMatch(without: Flag.TotalCost)),
+            ("in_added_since", BuildMatch(without: Flag.AddedSince)),
         ];
 
         // The price of each change is read once: a change may hold a long description, and every read unpacks it again.
@@ -1109,83 +1109,83 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
         var byPlace = filter.Voivodeships.Count > 0 || filter.PlaceIds.Count > 0 || filter.DistrictIds.Count > 0 || filter.NeighborhoodIds.Count > 0;
         if (byPlace && filter.WithoutPlace)
         {
-            Add("matches_location", $"({LocationCondition.Trim()} OR o.place_id IS NULL)");
+            Add(Flag.Location, $"({LocationCondition.Trim()} OR o.place_id IS NULL)");
         }
         else if (byPlace)
         {
-            Add("matches_location", LocationCondition);
+            Add(Flag.Location, LocationCondition);
         }
         else if (filter.WithoutPlace)
         {
-            Add("matches_location", "o.place_id IS NULL");
+            Add(Flag.Location, "o.place_id IS NULL");
         }
 
         if (placeSizes.Count > 0)
         {
-            Add("matches_place_size", PlaceSizeCondition);
+            Add(Flag.PlaceSize, PlaceSizeCondition);
         }
 
         if (filter.PlaceRoles.Count > 0)
         {
-            Add("matches_place_role", PlaceRoleCondition);
+            Add(Flag.PlaceRole, PlaceRoleCondition);
         }
 
         if (filter.PriceMin is not null)
         {
-            Add("matches_price", $"{PricePln} >= @PriceMin");
+            Add(Flag.Price, $"{PricePln} >= @PriceMin");
         }
 
         if (filter.PriceMax is not null)
         {
-            Add("matches_price", $"{PricePln} <= @PriceMax");
+            Add(Flag.Price, $"{PricePln} <= @PriceMax");
         }
 
         if (filter.PricePerM2Min is not null)
         {
-            Add("matches_price_per_m2", $"round({PricePerM2Pln}, 2) >= @PricePerM2Min");
+            Add(Flag.PricePerM2, $"round({PricePerM2Pln}, 2) >= @PricePerM2Min");
         }
 
         if (filter.PricePerM2Max is not null)
         {
-            Add("matches_price_per_m2", $"round({PricePerM2Pln}, 2) <= @PricePerM2Max");
+            Add(Flag.PricePerM2, $"round({PricePerM2Pln}, 2) <= @PricePerM2Max");
         }
 
         if (filter.TotalCostMin is not null)
         {
-            Add("matches_total_cost", $"{TotalCost} >= @TotalCostMin");
+            Add(Flag.TotalCost, $"{TotalCost} >= @TotalCostMin");
         }
 
         if (filter.TotalCostMax is not null)
         {
-            Add("matches_total_cost", $"{TotalCost} <= @TotalCostMax");
+            Add(Flag.TotalCost, $"{TotalCost} <= @TotalCostMax");
         }
 
         if (filter.AreaMin is not null)
         {
-            Add("matches_area", "o.area_m2 >= @AreaMin");
+            Add(Flag.Area, "o.area_m2 >= @AreaMin");
         }
 
         if (filter.AreaMax is not null)
         {
-            Add("matches_area", "o.area_m2 <= @AreaMax");
+            Add(Flag.Area, "o.area_m2 <= @AreaMax");
         }
 
         if (filter.Rooms.Count > 0 && filter.RoomsMin is not null)
         {
-            Add("matches_rooms", "(o.rooms = ANY(@Rooms) OR o.rooms >= @RoomsMin)");
+            Add(Flag.Rooms, "(o.rooms = ANY(@Rooms) OR o.rooms >= @RoomsMin)");
         }
         else if (filter.Rooms.Count > 0)
         {
-            Add("matches_rooms", "o.rooms = ANY(@Rooms)");
+            Add(Flag.Rooms, "o.rooms = ANY(@Rooms)");
         }
         else if (filter.RoomsMin is not null)
         {
-            Add("matches_rooms", "o.rooms >= @RoomsMin");
+            Add(Flag.Rooms, "o.rooms >= @RoomsMin");
         }
 
         if (filter.Furnished.Count > 0)
         {
-            Add("matches_furnished", "o.furnished = ANY(@Furnished)");
+            Add(Flag.Furnished, "o.furnished = ANY(@Furnished)");
         }
 
         AddDetailFieldCondition(conditions, filter, DetailField.BuildingType, filter.BuildingTypes.Count);
@@ -1199,108 +1199,108 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
         var studentsNotStated = filter.RentToStudents.Contains(Answer.NotStated);
         if (studentsStated && studentsNotStated)
         {
-            Add("matches_rent_to_students", $"(o.rent_to_students = ANY(@RentToStudents) OR {BuildNotStatedCondition("o.rent_to_students")})");
+            Add(Flag.RentToStudents, $"(o.rent_to_students = ANY(@RentToStudents) OR {BuildNotStatedCondition("o.rent_to_students")})");
         }
         else if (studentsStated)
         {
-            Add("matches_rent_to_students", "o.rent_to_students = ANY(@RentToStudents)");
+            Add(Flag.RentToStudents, "o.rent_to_students = ANY(@RentToStudents)");
         }
         else if (studentsNotStated)
         {
-            Add("matches_rent_to_students", BuildNotStatedCondition("o.rent_to_students"));
+            Add(Flag.RentToStudents, BuildNotStatedCondition("o.rent_to_students"));
         }
 
         if (filter.SellerTypes.Count > 0)
         {
-            Add("matches_seller_type", "o.seller_type = ANY(@SellerTypes)");
+            Add(Flag.SellerType, "o.seller_type = ANY(@SellerTypes)");
         }
 
         if (filter.BuildYearMin is not null)
         {
-            Add("matches_build_year", "o.build_year >= @BuildYearMin");
+            Add(Flag.BuildYear, "o.build_year >= @BuildYearMin");
         }
 
         if (filter.BuildYearMax is not null)
         {
-            Add("matches_build_year", "o.build_year <= @BuildYearMax");
+            Add(Flag.BuildYear, "o.build_year <= @BuildYearMax");
         }
 
         if (filter.FloorMin is not null)
         {
-            Add("matches_floor", $"{FloorNumber} >= @FloorMin");
+            Add(Flag.Floor, $"{FloorNumber} >= @FloorMin");
         }
 
         if (filter.FloorMax is not null)
         {
-            Add("matches_floor", $"{FloorNumber} <= @FloorMax");
+            Add(Flag.Floor, $"{FloorNumber} <= @FloorMax");
         }
 
         if (filter.Attic)
         {
-            Add("matches_attic", AtticCondition);
+            Add(Flag.Attic, AtticCondition);
         }
 
         if (filter.Features.Count > 0)
         {
-            Add("matches_features", filter.FeatureMatch == FeatureMatch.Any ? AnyFeatureCondition : AllFeaturesCondition);
+            Add(Flag.Features, filter.FeatureMatch == FeatureMatch.Any ? AnyFeatureCondition : AllFeaturesCondition);
         }
 
         if (filter.WithoutFeatures.Count > 0)
         {
-            Add("matches_without_features", WithoutFeaturesCondition);
+            Add(Flag.WithoutFeatures, WithoutFeaturesCondition);
         }
 
         if (filter.AddedSince is not null)
         {
-            Add("matches_added_since", "o.created_at >= @AddedSince");
+            Add(Flag.AddedSince, "o.created_at >= @AddedSince");
         }
 
         if (filter.ExcludeOffer is not null)
         {
-            Add("matches_exclude_offer", "o.id <> @ExcludeOffer");
+            Add(Flag.ExcludeOffer, "o.id <> @ExcludeOffer");
         }
 
         if (filter.Changed is { } changed)
         {
-            Add("matches_changed", changed ? ChangedCondition : $"NOT {ChangedCondition}");
+            Add(Flag.Changed, changed ? ChangedCondition : $"NOT {ChangedCondition}");
         }
 
         if (filter.PriceCut)
         {
-            Add("matches_price_cut", PriceCutCondition);
+            Add(Flag.PriceCut, PriceCutCondition);
         }
 
         if (filter.PriceRaised)
         {
-            Add("matches_price_raised", PriceRaisedCondition);
+            Add(Flag.PriceRaised, PriceRaisedCondition);
         }
 
         if (filter.DetailsFetched is { } detailsFetched)
         {
-            Add("matches_details_fetched", detailsFetched ? DetailsFetchedCondition : $"NOT {DetailsFetchedCondition}");
+            Add(Flag.DetailsFetched, detailsFetched ? DetailsFetchedCondition : $"NOT {DetailsFetchedCondition}");
         }
 
         if (filter.RentSources.Count > 0)
         {
-            Add("matches_rent_source", RentSourceCondition);
+            Add(Flag.RentSource, RentSourceCondition);
         }
 
         if (filter.ExactLocation is { } exact)
         {
-            Add("matches_exact_location", exact ? "o.location_radius_m = 0" : "o.location_radius_m > 0");
+            Add(Flag.ExactLocation, exact ? "o.location_radius_m = 0" : "o.location_radius_m > 0");
         }
 
         if (filter.CountedInStatistics && filter.ExclusionReasons.Count > 0)
         {
-            Add("matches_statistics", $"(NOT {ExcludedCondition} OR {ExclusionReasonCondition.Trim()})");
+            Add(Flag.Statistics, $"(NOT {ExcludedCondition} OR {ExclusionReasonCondition.Trim()})");
         }
         else if (filter.CountedInStatistics)
         {
-            Add("matches_statistics", $"NOT {ExcludedCondition}");
+            Add(Flag.Statistics, $"NOT {ExcludedCondition}");
         }
         else if (filter.ExclusionReasons.Count > 0)
         {
-            Add("matches_statistics", ExclusionReasonCondition);
+            Add(Flag.Statistics, ExclusionReasonCondition);
         }
 
         return conditions;
@@ -1326,6 +1326,41 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
     }
 
     private sealed record FilterCondition(string Flag, string Sql);
+
+    // The SQL names of the filter's flags: the facet groups leave out their own flag by this name (CountFacetsAsync).
+    private static class Flag
+    {
+        public const string Location = "matches_location";
+        public const string PlaceSize = "matches_place_size";
+        public const string PlaceRole = "matches_place_role";
+        public const string Price = "matches_price";
+        public const string PricePerM2 = "matches_price_per_m2";
+        public const string TotalCost = "matches_total_cost";
+        public const string Area = "matches_area";
+        public const string Rooms = "matches_rooms";
+        public const string Furnished = "matches_furnished";
+        public const string BuildingType = "matches_building_type";
+        public const string Condition = "matches_condition";
+        public const string WindowFrame = "matches_window_frame";
+        public const string BuildingMaterial = "matches_building_material";
+        public const string EnergyCertificate = "matches_energy_certificate";
+        public const string RentToStudents = "matches_rent_to_students";
+        public const string SellerType = "matches_seller_type";
+        public const string BuildYear = "matches_build_year";
+        public const string Floor = "matches_floor";
+        public const string Attic = "matches_attic";
+        public const string Features = "matches_features";
+        public const string WithoutFeatures = "matches_without_features";
+        public const string AddedSince = "matches_added_since";
+        public const string ExcludeOffer = "matches_exclude_offer";
+        public const string Changed = "matches_changed";
+        public const string PriceCut = "matches_price_cut";
+        public const string PriceRaised = "matches_price_raised";
+        public const string DetailsFetched = "matches_details_fetched";
+        public const string RentSource = "matches_rent_source";
+        public const string ExactLocation = "matches_exact_location";
+        public const string Statistics = "matches_statistics";
+    }
 
     public async Task<OfferListItem?> GetAsync(int id, CancellationToken cancellationToken)
     {
