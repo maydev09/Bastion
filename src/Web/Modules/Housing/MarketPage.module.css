@@ -1,6 +1,7 @@
-/* The grouping choice and, under it, how to read the table. */
+/* The grouping choice and, under it, how to read the table. No wider than the column, whatever the sets ask for. */
 .toolbar {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: start;
   gap: var(--space-2);
 }
@@ -14,16 +15,24 @@
 }
 
 /* A set shares its width equally between its options, so it gets a width that fits the longest of them (four
-   location options, five flat options) and never shrinks below it: without room for both, the second goes below. */
+   location options, five flat options): without room for both, the second goes below. In a narrower column the
+   set shrinks to it; an option never gets narrower than its label, so when even that is too wide, the options
+   that do not fit go to a second line. */
 .choice {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   flex: none;
   max-width: 100%;
   gap: var(--space-1);
 
   & > [role="group"] {
+    flex-wrap: wrap;
     width: 34rem;
     max-width: 100%;
+  }
+
+  & > [role="group"] > button {
+    min-width: max-content;
   }
 }
 
