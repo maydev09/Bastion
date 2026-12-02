@@ -118,7 +118,12 @@ Replaces the legacy flat offers scraper.
   neighborhood its district), size of the place
   (each size with the populations its configured thresholds cover), the highest seat it holds (voivodeship capital,
   county or municipality seat), price, total monthly cost, price per m², area, rooms, furnished, amenities by category (all or any of
-  the picked) and a price cut seen in the changelog. Filters join with AND, the choices inside one filter with OR; each choice shows how many
+  the picked, and amenities the offer page does not mention, as a portal lists only what a flat has), a price cut or raise seen in the
+  changelog, what the detail page states (condition, window frames, energy class, building type and material, an attic, the
+  seller type, renting to students), each list of values with "not stated" (fetched pages that leave it empty), and how exact
+  the data is (an exact pin or a radius, where the rent comes from). The panel beside the list holds the everyday filters (new offers, location, prices, area, rooms, furnished) and
+  applies each change at once; the rarer ones sit in a "more filters" window with a search, applied together with its
+  "show N offers" button, and any of its sections can be pinned to the panel (kept per browser). Filters join with AND, the choices inside one filter with OR; each choice shows how many
   offers it would leave, and the filters in use show above the list, removable one by one. The total monthly
   cost is the price plus the admin rent (not utilities billed separately). The rent comes from the rent field
   when it is plausible; else from the description, when it states one amount or says the rent is included
@@ -137,7 +142,7 @@ Replaces the legacy flat offers scraper.
   rent, total monthly cost, area and days listed against their median and middle half.
   Offers that are no flat for a monthly rent or whose numbers cannot be right are excluded from the statistics with a
   reason: left out of every statistic (each summary says how many and why), while they stay on the list with a mark, the
-  card explains the reason, and a filter shows only them or hides them. The market view ("Rynek") is a second view of
+  card explains the reason, and a filter picks the counted offers and the left-out ones by reason (joined with OR). The market view ("Rynek") is a second view of
   the same filter as the offer list (the same URL query, one switch between them): a table compares the offers across
   where they are (places, districts, sizes of place, voivodeships) or what the flats are like (rooms, building type,
   build-year ranges, floor ranges, furnished): number of offers and, for the price, price per m², rent, total cost and

@@ -19,4 +19,9 @@
     opacity: 0.35;
     cursor: not-allowed;
   }
+
+  /* A button that stays on, e.g. a pinned section. */
+  &[aria-pressed="true"] {
+    color: var(--color-accent);
+  }
 }

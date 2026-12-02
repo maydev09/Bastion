@@ -19,6 +19,8 @@ type Props = {
   flush?: boolean;
   // Without its own frame: one section of a panel, set apart from the next by a line.
   plain?: boolean;
+  // Small buttons at the right of the header, outside the open/close button, e.g. an (i).
+  actions?: ReactNode;
   children: ReactNode;
 };
 
@@ -32,6 +34,7 @@ export function Collapsible({
   onOpenChange,
   flush = false,
   plain = false,
+  actions,
   children,
 }: Props) {
   const id = useId();
@@ -44,26 +47,29 @@ export function Collapsible({
       open={open}
       onOpenChange={onOpenChange}
     >
-      <BaseCollapsible.Trigger
-        className={styles.trigger}
-        aria-label={title}
-        aria-describedby={[countId, hintId].filter(Boolean).join(" ") || undefined}
-      >
-        <span className={styles.chevron}>
-          <Icon name="next" size={16} />
-        </span>
-        <span className={styles.title}>{title}</span>
-        {count > 0 && (
-          <span id={countId} className={styles.count} title={countLabel}>
-            {count}
+      <div className={styles.header}>
+        <BaseCollapsible.Trigger
+          className={styles.trigger}
+          aria-label={title}
+          aria-describedby={[countId, hintId].filter(Boolean).join(" ") || undefined}
+        >
+          <span className={styles.chevron}>
+            <Icon name="next" size={16} />
           </span>
-        )}
-        {hint && (
-          <span id={hintId} className={styles.hint}>
-            {hint}
-          </span>
-        )}
-      </BaseCollapsible.Trigger>
+          <span className={styles.title}>{title}</span>
+          {count > 0 && (
+            <span id={countId} className={styles.count} title={countLabel}>
+              {count}
+            </span>
+          )}
+          {hint && (
+            <span id={hintId} className={styles.hint}>
+              {hint}
+            </span>
+          )}
+        </BaseCollapsible.Trigger>
+        {actions && <div className={styles.actions}>{actions}</div>}
+      </div>
       <BaseCollapsible.Panel className={flush ? `${styles.panel} ${styles.flush}` : styles.panel}>
         {children}
       </BaseCollapsible.Panel>

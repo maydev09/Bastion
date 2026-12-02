@@ -196,18 +196,18 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
     private const string TotalCost =
         "(SELECT mc.total FROM housing.monthly_cost mc WHERE mc.offer_id = o.id AND mc.currency = @PriceCurrency)";
 
+    // A condition on another table picks its offers once per query (o.id IN ...), not row by row: the facets run the filter
+    // some twenty times, and per row an amenity filter took about five times as long on 26 000 offers.
     private const string AllFeaturesCondition = """
-        (SELECT count(*) FROM housing.offer_feature f WHERE f.offer_id = o.id AND f.feature = ANY(@Features)) = @FeatureCount
+        o.id IN (SELECT offer_id FROM housing.offer_feature WHERE feature = ANY(@Features) GROUP BY offer_id HAVING count(*) = @FeatureCount)
         """;
 
-    private const string AnyFeatureCondition = """
-        EXISTS (SELECT 1 FROM housing.offer_feature f WHERE f.offer_id = o.id AND f.feature = ANY(@Features))
-        """;
+    private const string AnyFeatureCondition = "o.id IN (SELECT offer_id FROM housing.offer_feature WHERE feature = ANY(@Features))";
 
-    private const string ChangedCondition = "EXISTS (SELECT 1 FROM housing.offer_change c WHERE c.offer_id = o.id)";
+    private const string ChangedCondition = "o.id IN (SELECT offer_id FROM housing.offer_change)";
 
     private const string DetailsFetchedCondition =
-        "EXISTS (SELECT 1 FROM housing.offer_detail_fetch f WHERE f.offer_id = o.id AND f.fetched_at IS NOT NULL)";
+        "o.id IN (SELECT offer_id FROM housing.offer_detail_fetch WHERE fetched_at IS NOT NULL)";
 
     // A flat one seller listed more than once (housing.offer_duplicate) is one offer: its newest listed listing that matches
     // the filter. The listed listings with a newer one in their flat (its first offer and the offers matched with it) that
@@ -228,14 +228,48 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
                 AND {where})
         """;
 
-    private const string ExcludedCondition = "EXISTS (SELECT 1 FROM housing.statistics_exclusion exclusion WHERE exclusion.offer_id = o.id)";
+    private const string ExcludedCondition = "o.id IN (SELECT offer_id FROM housing.statistics_exclusion)";
+
+    private const string ExclusionReasonCondition =
+        "o.id IN (SELECT offer_id FROM housing.statistics_exclusion WHERE reason = ANY(@ExclusionReasons))";
+
+    private const string RentSourceCondition = "o.id IN (SELECT offer_id FROM housing.monthly_cost WHERE rent_source = ANY(@RentSources))";
+
+    // A detail page lists only the amenities a flat has, so an amenity it does not list is "not mentioned", never "no".
+    private const string WithoutFeaturesCondition = $"""
+        {DetailsFetchedCondition}
+        AND o.id NOT IN (SELECT offer_id FROM housing.offer_feature WHERE feature = ANY(@WithoutFeatures))
+        """;
 
     // housing.offer_change keeps a price change as [old, new]; a price removed (new is null) is no cut.
     private const string PriceCutCondition = """
-        EXISTS (
-            SELECT 1
-            FROM housing.offer_change c
-            WHERE c.offer_id = o.id AND (c.changes -> 'price' ->> 1)::numeric < (c.changes -> 'price' ->> 0)::numeric)
+        o.id IN (SELECT offer_id FROM housing.offer_change WHERE (changes -> 'price' ->> 1)::numeric < (changes -> 'price' ->> 0)::numeric)
+        """;
+
+    private const string PriceRaisedCondition = """
+        o.id IN (SELECT offer_id FROM housing.offer_change WHERE (changes -> 'price' ->> 1)::numeric > (changes -> 'price' ->> 0)::numeric)
+        """;
+
+    // The column of an attribute that a filter can also match when the page does not state it, and its picked values.
+    private static (string Column, string Values) GetColumn(DetailField field) => field switch
+    {
+        DetailField.BuildingType => ("o.building_type", "@BuildingTypes"),
+        DetailField.Condition => ("o.condition", "@Conditions"),
+        DetailField.WindowFrame => ("o.window_frame", "@WindowFrames"),
+        DetailField.BuildingMaterial => ("o.building_material", "@BuildingMaterials"),
+        DetailField.EnergyCertificate => ("o.energy_certificate", "@EnergyCertificates"),
+        _ => throw new ArgumentOutOfRangeException(nameof(field), field, null),
+    };
+
+    // A null column means "not stated" only once the detail page was fetched; before that the value is not known yet.
+    private static string BuildNotStatedCondition(string column) => $"({column} IS NULL AND {DetailsFetchedCondition})";
+
+    // The offers per value of a column, a null value for the fetched pages that do not state it.
+    private static string BuildStatedCountSql(string column, string where) => $"""
+        SELECT {column} AS value, count(*)::int
+        FROM housing.offer o
+        WHERE {where} AND ({column} IS NOT NULL OR {DetailsFetchedCondition})
+        GROUP BY 1;
         """;
 
     // A removed offer is still shown, e.g. from an old link.
@@ -612,19 +646,34 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
         var withoutLocation = BuildWhere(filter with { Voivodeships = [], PlaceIds = [], DistrictIds = [], NeighborhoodIds = [], WithoutPlace = false }, placeSizes);
         var withoutSize = BuildWhere(filter, []);
         var withoutRole = BuildWhere(filter with { PlaceRoles = [] }, placeSizes);
-        var withoutFurnished = BuildWhere(filter with { Furnished = null }, placeSizes);
-        var withoutBuildingType = BuildWhere(filter with { BuildingTypes = [] }, placeSizes);
+        var withoutFurnished = BuildWhere(filter with { Furnished = [] }, placeSizes);
+        // An attribute counts its values and its "not stated" without its own choices of either.
+        string BuildWhereWithout(OfferFilter without, DetailField field) =>
+            BuildWhere(without with { NotStated = filter.NotStated.Where(f => f != field).ToList() }, placeSizes);
+        var withoutBuildingType = BuildWhereWithout(filter with { BuildingTypes = [] }, DetailField.BuildingType);
+        var withoutCondition = BuildWhereWithout(filter with { Conditions = [] }, DetailField.Condition);
+        var withoutWindowFrame = BuildWhereWithout(filter with { WindowFrames = [] }, DetailField.WindowFrame);
+        var withoutBuildingMaterial = BuildWhereWithout(filter with { BuildingMaterials = [] }, DetailField.BuildingMaterial);
+        var withoutEnergyCertificate = BuildWhereWithout(filter with { EnergyCertificates = [] }, DetailField.EnergyCertificate);
+        var withoutRentToStudents = BuildWhere(filter with { RentToStudents = [] }, placeSizes);
+        var withoutSellerType = BuildWhere(filter with { SellerTypes = [] }, placeSizes);
+        var withAttic = BuildWhere(filter with { Attic = true }, placeSizes);
         var forFeatures = BuildWhere(filter.FeatureMatch == FeatureMatch.Any ? filter with { Features = [] } : filter, placeSizes);
         var withoutChanged = BuildWhere(filter with { Changed = null }, placeSizes);
         var withPriceCut = BuildWhere(filter with { PriceCut = true }, placeSizes);
-        var withoutExcluded = BuildWhere(filter with { ExcludedFromStatistics = null }, placeSizes);
+        var withPriceRaised = BuildWhere(filter with { PriceRaised = true }, placeSizes);
+        var withoutStatistics = BuildWhere(filter with { CountedInStatistics = false, ExclusionReasons = [] }, placeSizes);
         var withoutDetailsFetched = BuildWhere(filter with { DetailsFetched = null }, placeSizes);
+        var withoutRentSource = BuildWhere(filter with { RentSources = [] }, placeSizes);
+        var withoutExactLocation = BuildWhere(filter with { ExactLocation = null }, placeSizes);
         var withoutPrice = BuildWhere(filter with { PriceMin = null, PriceMax = null }, placeSizes);
         var withoutPricePerM2 = BuildWhere(filter with { PricePerM2Min = null, PricePerM2Max = null }, placeSizes);
         var withoutArea = BuildWhere(filter with { AreaMin = null, AreaMax = null }, placeSizes);
         var withoutTotalCost = BuildWhere(filter with { TotalCostMin = null, TotalCostMax = null }, placeSizes);
         var withoutAddedSince = BuildWhere(filter with { AddedSince = null }, placeSizes);
         var sql = $$"""
+            SELECT count(*)::int FROM housing.offer o WHERE {{BuildWhere(filter, placeSizes)}};
+
             SELECT p.voivodeship, count(*)::int
             FROM housing.offer o
             JOIN housing.place p ON p.id = o.place_id
@@ -659,15 +708,38 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
             WHERE {{withoutFurnished}} AND o.furnished IS NOT NULL
             GROUP BY o.furnished;
 
-            SELECT o.building_type, count(*)::int
+            {{BuildStatedCountSql("o.building_type", withoutBuildingType)}}
+
+            {{BuildStatedCountSql("o.condition", withoutCondition)}}
+
+            {{BuildStatedCountSql("o.window_frame", withoutWindowFrame)}}
+
+            {{BuildStatedCountSql("o.building_material", withoutBuildingMaterial)}}
+
+            {{BuildStatedCountSql("o.energy_certificate", withoutEnergyCertificate)}}
+
+            {{BuildStatedCountSql("o.rent_to_students", withoutRentToStudents)}}
+
+            SELECT o.seller_type, count(*)::int
             FROM housing.offer o
-            WHERE {{withoutBuildingType}} AND o.building_type IS NOT NULL
-            GROUP BY o.building_type;
+            WHERE {{withoutSellerType}} AND o.seller_type IS NOT NULL
+            GROUP BY o.seller_type;
+
+            SELECT count(*)::int FROM housing.offer o WHERE {{withAttic}};
 
             SELECT listed.feature, count(*)::int
             FROM housing.offer o
             JOIN housing.offer_feature listed ON listed.offer_id = o.id
             WHERE {{forFeatures}}
+            GROUP BY listed.feature;
+
+            -- The fetched pages, and the amenities they list: an amenity not listed is not mentioned.
+            SELECT count(*)::int FROM housing.offer o WHERE {{forFeatures}} AND {{DetailsFetchedCondition}};
+
+            SELECT listed.feature, count(*)::int
+            FROM housing.offer o
+            JOIN housing.offer_feature listed ON listed.offer_id = o.id
+            WHERE {{forFeatures}} AND {{DetailsFetchedCondition}}
             GROUP BY listed.feature;
 
             SELECT {{ChangedCondition}} AS changed, count(*)::int
@@ -677,15 +749,31 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
 
             SELECT count(*)::int FROM housing.offer o WHERE {{withPriceCut}};
 
+            SELECT count(*)::int FROM housing.offer o WHERE {{withPriceRaised}};
+
             SELECT {{DetailsFetchedCondition}} AS fetched, count(*)::int
             FROM housing.offer o
             WHERE {{withoutDetailsFetched}}
             GROUP BY 1;
 
-            SELECT {{ExcludedCondition}} AS excluded, count(*)::int
+            SELECT mc.rent_source, count(*)::int
             FROM housing.offer o
-            WHERE {{withoutExcluded}}
+            JOIN housing.monthly_cost mc ON mc.offer_id = o.id
+            WHERE {{withoutRentSource}}
+            GROUP BY mc.rent_source;
+
+            -- A null: no radius known yet (no detail page).
+            SELECT o.location_radius_m = 0 AS exact, count(*)::int
+            FROM housing.offer o
+            WHERE {{withoutExactLocation}}
             GROUP BY 1;
+
+            -- A null reason: the statistics count the offer.
+            SELECT ex.reason, count(*)::int
+            FROM housing.offer o
+            LEFT JOIN housing.statistics_exclusion ex ON ex.offer_id = o.id
+            WHERE {{withoutStatistics}}
+            GROUP BY ex.reason;
 
             {{BuildHistogramSql(PricePln, withoutPrice)}}
 
@@ -713,20 +801,36 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
         await using var connection = await db.OpenConnectionAsync(cancellationToken);
         await using var results = await connection.QueryMultipleAsync(new CommandDefinition(sql, parameters, cancellationToken: cancellationToken));
 
+        var total = await results.ReadSingleAsync<int>();
         var voivodeships = (await results.ReadAsync<(int Value, int Count)>()).ToDictionary(r => (Voivodeship)r.Value, r => r.Count);
         var withoutPlace = await results.ReadSingleAsync<int>();
         var districts = (await results.ReadAsync<(int Id, int Count)>()).ToDictionary(r => r.Id, r => r.Count);
         var sizes = (await results.ReadAsync<(int Value, int Count)>()).ToDictionary(r => (PlaceSize)r.Value, r => r.Count);
         var roles = (await results.ReadAsync<(int Value, int Count)>()).ToDictionary(r => (PlaceRole)r.Value, r => r.Count);
         var furnished = (await results.ReadAsync<(int Value, int Count)>()).ToDictionary(r => (Answer)r.Value, r => r.Count);
-        var buildingTypes = (await results.ReadAsync<(int Value, int Count)>()).ToDictionary(r => (BuildingType)r.Value, r => r.Count);
+        var notStated = new Dictionary<DetailField, int>();
+        var buildingTypes = await ReadStatedCountsAsync(results, v => (BuildingType)v, notStated, DetailField.BuildingType);
+        var conditions = await ReadStatedCountsAsync(results, v => (Condition)v, notStated, DetailField.Condition);
+        var windowFrames = await ReadStatedCountsAsync(results, v => (OfferWindowFrame)v, notStated, DetailField.WindowFrame);
+        var buildingMaterials = await ReadStatedCountsAsync(results, v => (OfferBuildingMaterial)v, notStated, DetailField.BuildingMaterial);
+        var energyCertificates = await ReadStatedCountsAsync(results, v => (OfferEnergyCertificate)v, notStated, DetailField.EnergyCertificate);
+        var rentToStudents = (await results.ReadAsync<(int? Value, int Count)>())
+            .ToDictionary(r => r.Value is { } answer ? (Answer)answer : Answer.NotStated, r => r.Count);
+        var sellerTypes = (await results.ReadAsync<(int Value, int Count)>()).ToDictionary(r => (OfferSellerType)r.Value, r => r.Count);
+        var attic = await results.ReadSingleAsync<int>();
         var features = (await results.ReadAsync<(int Value, int Count)>()).ToDictionary(r => (Feature)r.Value, r => r.Count);
+        var fetchedForFeatures = await results.ReadSingleAsync<int>();
+        var listedOnFetched = (await results.ReadAsync<(int Value, int Count)>()).ToDictionary(r => (Feature)r.Value, r => r.Count);
         var changed = (await results.ReadAsync<(bool Changed, int Count)>()).ToDictionary(r => r.Changed, r => r.Count);
         var priceCut = await results.ReadSingleAsync<int>();
+        var priceRaised = await results.ReadSingleAsync<int>();
         var fetched = (await results.ReadAsync<(bool Fetched, int Count)>()).ToDictionary(r => r.Fetched, r => r.Count);
-        var excluded = (await results.ReadAsync<(bool Excluded, int Count)>()).ToDictionary(r => r.Excluded, r => r.Count);
+        var rentSources = (await results.ReadAsync<(int Value, int Count)>()).ToDictionary(r => (RentSource)r.Value, r => r.Count);
+        var pins = (await results.ReadAsync<(bool? Exact, int Count)>()).ToList();
+        var statistics = (await results.ReadAsync<(int? Reason, int Count)>()).ToList();
         return new OfferFacets
         {
+            Total = total,
             Voivodeships = voivodeships,
             WithoutPlace = withoutPlace,
             Districts = districts,
@@ -734,14 +838,30 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
             PlaceRoles = roles,
             Furnished = furnished,
             BuildingTypes = buildingTypes,
+            Conditions = conditions,
+            WindowFrames = windowFrames,
+            BuildingMaterials = buildingMaterials,
+            EnergyCertificates = energyCertificates,
+            NotStated = notStated,
+            RentToStudents = rentToStudents,
+            SellerTypes = sellerTypes,
+            Attic = attic,
             Features = features,
+            WithoutFeatures = Enum.GetValues<Feature>()
+                .ToDictionary(f => f, f => fetchedForFeatures - listedOnFetched.GetValueOrDefault(f)),
             Changed = changed.GetValueOrDefault(true),
             Unchanged = changed.GetValueOrDefault(false),
             PriceCut = priceCut,
+            PriceRaised = priceRaised,
             DetailsFetched = fetched.GetValueOrDefault(true),
             WithoutDetails = fetched.GetValueOrDefault(false),
-            ExcludedFromStatistics = excluded.GetValueOrDefault(true),
-            CountedInStatistics = excluded.GetValueOrDefault(false),
+            RentSources = rentSources,
+            ExactLocation = pins.Where(r => r.Exact == true).Sum(r => r.Count),
+            ApproximateLocation = pins.Where(r => r.Exact == false).Sum(r => r.Count),
+            UnknownLocation = pins.Where(r => r.Exact is null).Sum(r => r.Count),
+            CountedInStatistics = statistics.Where(r => r.Reason is null).Sum(r => r.Count),
+            ExclusionReasons = statistics.Where(r => r.Reason is not null)
+                .ToDictionary(r => (StatisticsExclusionReason)r.Reason!.Value, r => r.Count),
             Price = ReadHistogram(await results.ReadAsync<HistogramRow>()),
             PricePerM2 = ReadHistogram(await results.ReadAsync<HistogramRow>()),
             AreaM2 = ReadHistogram(await results.ReadAsync<HistogramRow>()),
@@ -809,6 +929,16 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
         }
 
         return new Histogram(start, width, counts);
+    }
+
+    // The counts of BuildStatedCountSql: by value, and the "not stated" ones (a null value) into notStated.
+    private static async Task<Dictionary<T, int>> ReadStatedCountsAsync<T>(
+        SqlMapper.GridReader results, Func<int, T> toValue, Dictionary<DetailField, int> notStated, DetailField attribute)
+        where T : notnull
+    {
+        var rows = (await results.ReadAsync<(int? Value, int Count)>()).ToList();
+        notStated[attribute] = rows.Where(r => r.Value is null).Sum(r => r.Count);
+        return rows.Where(r => r.Value is not null).ToDictionary(r => toValue(r.Value!.Value), r => r.Count);
     }
 
     private static async Task<List<int>> ReadCountsAsync(SqlMapper.GridReader results, int count)
@@ -885,8 +1015,18 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
             filter.RoomsMin,
             Features = features,
             FeatureCount = features.Length,
-            Furnished = (int?)filter.Furnished,
+            Furnished = filter.Furnished.Select(a => (int)a).ToArray(),
             BuildingTypes = filter.BuildingTypes.Select(b => (int)b).ToArray(),
+            Conditions = filter.Conditions.Select(c => (int)c).ToArray(),
+            WindowFrames = filter.WindowFrames.Select(w => (int)w).ToArray(),
+            BuildingMaterials = filter.BuildingMaterials.Select(m => (int)m).ToArray(),
+            EnergyCertificates = filter.EnergyCertificates.Select(e => (int)e).ToArray(),
+            RentToStudents = filter.RentToStudents.Where(a => a != Answer.NotStated).Select(a => (int)a).ToArray(),
+            SellerTypes = filter.SellerTypes.Select(s => (int)s).ToArray(),
+            AtticPosition = (int)OfferFloorPosition.Attic,
+            WithoutFeatures = filter.WithoutFeatures.Distinct().Select(f => (int)f).ToArray(),
+            RentSources = filter.RentSources.Select(r => (int)r).ToArray(),
+            ExclusionReasons = filter.ExclusionReasons.Select(r => (int)r).ToArray(),
             filter.BuildYearMin,
             filter.BuildYearMax,
             filter.FloorMin,
@@ -985,14 +1125,36 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
             conditions.Add("o.rooms >= @RoomsMin");
         }
 
-        if (filter.Furnished is not null)
+        if (filter.Furnished.Count > 0)
         {
-            conditions.Add("o.furnished = @Furnished");
+            conditions.Add("o.furnished = ANY(@Furnished)");
         }
 
-        if (filter.BuildingTypes.Count > 0)
+        AddDetailFieldCondition(conditions, filter, DetailField.BuildingType, filter.BuildingTypes.Count);
+        AddDetailFieldCondition(conditions, filter, DetailField.Condition, filter.Conditions.Count);
+        AddDetailFieldCondition(conditions, filter, DetailField.WindowFrame, filter.WindowFrames.Count);
+        AddDetailFieldCondition(conditions, filter, DetailField.BuildingMaterial, filter.BuildingMaterials.Count);
+        AddDetailFieldCondition(conditions, filter, DetailField.EnergyCertificate, filter.EnergyCertificates.Count);
+
+        // Yes and No are stored; "not stated" is a fetched page without the value.
+        var studentsStated = filter.RentToStudents.Any(a => a != Answer.NotStated);
+        var studentsNotStated = filter.RentToStudents.Contains(Answer.NotStated);
+        if (studentsStated && studentsNotStated)
         {
-            conditions.Add("o.building_type = ANY(@BuildingTypes)");
+            conditions.Add($"(o.rent_to_students = ANY(@RentToStudents) OR {BuildNotStatedCondition("o.rent_to_students")})");
+        }
+        else if (studentsStated)
+        {
+            conditions.Add("o.rent_to_students = ANY(@RentToStudents)");
+        }
+        else if (studentsNotStated)
+        {
+            conditions.Add(BuildNotStatedCondition("o.rent_to_students"));
+        }
+
+        if (filter.SellerTypes.Count > 0)
+        {
+            conditions.Add("o.seller_type = ANY(@SellerTypes)");
         }
 
         if (filter.BuildYearMin is not null)
@@ -1015,9 +1177,19 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
             conditions.Add($"{FloorNumber} <= @FloorMax");
         }
 
+        if (filter.Attic)
+        {
+            conditions.Add("o.floor_position = @AtticPosition");
+        }
+
         if (filter.Features.Count > 0)
         {
             conditions.Add(filter.FeatureMatch == FeatureMatch.Any ? AnyFeatureCondition : AllFeaturesCondition);
+        }
+
+        if (filter.WithoutFeatures.Count > 0)
+        {
+            conditions.Add(WithoutFeaturesCondition);
         }
 
         if (filter.AddedSince is not null)
@@ -1040,17 +1212,59 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
             conditions.Add(PriceCutCondition);
         }
 
+        if (filter.PriceRaised)
+        {
+            conditions.Add(PriceRaisedCondition);
+        }
+
         if (filter.DetailsFetched is { } detailsFetched)
         {
             conditions.Add(detailsFetched ? DetailsFetchedCondition : $"NOT {DetailsFetchedCondition}");
         }
 
-        if (filter.ExcludedFromStatistics is { } excluded)
+        if (filter.RentSources.Count > 0)
         {
-            conditions.Add(excluded ? ExcludedCondition : $"NOT {ExcludedCondition}");
+            conditions.Add(RentSourceCondition);
+        }
+
+        if (filter.ExactLocation is { } exact)
+        {
+            conditions.Add(exact ? "o.location_radius_m = 0" : "o.location_radius_m > 0");
+        }
+
+        if (filter.CountedInStatistics && filter.ExclusionReasons.Count > 0)
+        {
+            conditions.Add($"(NOT {ExcludedCondition} OR {ExclusionReasonCondition.Trim()})");
+        }
+        else if (filter.CountedInStatistics)
+        {
+            conditions.Add($"NOT {ExcludedCondition}");
+        }
+        else if (filter.ExclusionReasons.Count > 0)
+        {
+            conditions.Add(ExclusionReasonCondition);
         }
 
         return string.Join(" AND ", conditions.Select(c => c.Trim()));
+    }
+
+    // Offers with any of the picked values, or, with the attribute in NotStated, a fetched page that does not state it.
+    private static void AddDetailFieldCondition(List<string> conditions, OfferFilter filter, DetailField field, int pickedValues)
+    {
+        var (column, values) = GetColumn(field);
+        var notStated = filter.NotStated.Contains(field);
+        if (pickedValues > 0 && notStated)
+        {
+            conditions.Add($"({column} = ANY({values}) OR {BuildNotStatedCondition(column)})");
+        }
+        else if (pickedValues > 0)
+        {
+            conditions.Add($"{column} = ANY({values})");
+        }
+        else if (notStated)
+        {
+            conditions.Add(BuildNotStatedCondition(column));
+        }
     }
 
     public async Task<OfferListItem?> GetAsync(int id, CancellationToken cancellationToken)

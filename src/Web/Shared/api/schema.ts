@@ -80,7 +80,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Returns stored offers that match all given filters, by default newest first; offers without the sorted value come last. A flat one seller listed more than once is one offer, its newest listing: otherListingCount says how many other listings it has (the offer card lists them) and flatListedSince since when the flat has been on the market. Prices are in PLN (an offer priced in euro is compared and sorted at a fixed rate set in the configuration; it shows its own price and priceCurrency); priceMin/priceMax bound the price, totalCostMin/totalCostMax the monthly cost (price plus admin rent, offers without one left out), both in PLN and inclusive. monthlyCost.total is the price plus the admin rent a month (rentSource: Stated in the rent field; Description or Included as the description says, with rentQuote; Nominal for a field of 0 or 1 zł with nothing in the description, taken as 0; Estimated from the nearest offers of the same building type and the most local group of offers, with both shown); place and voivodeship together match offers in any of them, and so do rooms and roomsMin; district and neighborhood take ids from /places/{id}/districts (a neighborhood has a parentId): a picked district narrows its place to the picked districts and takes in its neighborhoods, a picked neighborhood narrows its district the same way, and other picked places and districts stay whole; amenities match all of them unless featureMatch is Any; statisticsExclusion says why the statistics leave an offer out (reason: Room, Parking, ImplausibleArea, ImplausiblePrice, Auction, PerPerson, RentForRenovation, UnusualPrice) with the usual price per m² of its group (fenceLowPerM2, fenceHighPerM2, PLN; basis and sampleSize name the group), and excludedFromStatistics=true lists only such offers, excludedFromStatistics=false only the others; detailsFetchedAt is when the offer's detail page was last fetched (null: not yet), and detailsFetched=true or false lists offers with or without it. */
+        /** Returns stored offers that match all given filters, by default newest first; offers without the sorted value come last. A flat one seller listed more than once is one offer, its newest listing: otherListingCount says how many other listings it has (the offer card lists them) and flatListedSince since when the flat has been on the market. Prices are in PLN (an offer priced in euro is compared and sorted at a fixed rate set in the configuration; it shows its own price and priceCurrency); priceMin/priceMax bound the price, totalCostMin/totalCostMax the monthly cost (price plus admin rent, offers without one left out), both in PLN and inclusive. monthlyCost.total is the price plus the admin rent a month (rentSource: Stated in the rent field; Description or Included as the description says, with rentQuote; Nominal for a field of 0 or 1 zł with nothing in the description, taken as 0; Estimated from the nearest offers of the same building type and the most local group of offers, with both shown); place and voivodeship together match offers in any of them, and so do rooms and roomsMin; district and neighborhood take ids from /places/{id}/districts (a neighborhood has a parentId): a picked district narrows its place to the picked districts and takes in its neighborhoods, a picked neighborhood narrows its district the same way, and other picked places and districts stay whole; amenities match all of them unless featureMatch is Any, and withoutFeature takes offers whose fetched page does not mention them; a list filter of a detail-page attribute (buildingType, condition, windowFrame, buildingMaterial, energyCertificate) with the attribute in notStated also takes offers whose fetched page does not state it; statisticsExclusion says why the statistics leave an offer out (reason: Room, Parking, ImplausibleArea, ImplausiblePrice, Auction, PerPerson, RentForRenovation, UnusualPrice) with the usual price per m² of its group (fenceLowPerM2, fenceHighPerM2, PLN; basis and sampleSize name the group); countedInStatistics=true lists the offers the statistics count, exclusionReason those left out for these reasons, both together joined with OR; detailsFetchedAt is when the offer's detail page was last fetched (null: not yet), and detailsFetched=true or false lists offers with or without it. */
         get: operations["ListHousingOffers"];
         put?: never;
         post?: never;
@@ -97,7 +97,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Returns how many offers each filter choice would show with the other given filters (districts: the districts and neighborhoods of the picked places by id, a district with its neighborhoods), the spread of prices, areas and total monthly costs (PLN) without their own bounds (priceMin/priceMax, areaMin/areaMax, totalCostMin/totalCostMax), the offers first seen since each countAddedSince, how many offers have their detail page (detailsFetched) or not yet (withoutDetails), and how many offers the statistics leave out (excludedFromStatistics) or count (countedInStatistics). */
+        /** Returns how many offers match the whole filter (total) and how many each filter choice would show with the other given filters (districts: the districts and neighborhoods of the picked places by id, a district with its neighborhoods), the spread of prices, areas and total monthly costs (PLN) without their own bounds (priceMin/priceMax, areaMin/areaMax, totalCostMin/totalCostMax), the offers first seen since each countAddedSince, how many offers have their detail page (detailsFetched) or not yet (withoutDetails), how many fetched pages do not mention each amenity (withoutFeatures) or do not state each attribute (notStated), and how many offers the statistics count (countedInStatistics) or leave out for each reason (exclusionReasons). */
         get: operations["CountHousingOfferFacets"];
         put?: never;
         post?: never;
@@ -453,6 +453,8 @@ export interface components {
             canChangeSchema: boolean;
             migrations: components["schemas"]["SchemaMigration"][];
         };
+        /** @enum {unknown} */
+        DetailField: "BuildingType" | "Condition" | "WindowFrame" | "BuildingMaterial" | "EnergyCertificate";
         DistrictListItem: {
             /** Format: int32 */
             id: number;
@@ -625,6 +627,8 @@ export interface components {
         /** @enum {unknown} */
         OfferEnergyCertificate: "APlus" | "A" | "B" | "BMinus" | "C" | "D" | "E" | "F" | "G" | "Exempt" | null;
         OfferFacets: {
+            /** Format: int32 */
+            total: number;
             voivodeships: {
                 [key: string]: number;
             };
@@ -645,7 +649,33 @@ export interface components {
             buildingTypes: {
                 [key: string]: number;
             };
+            conditions: {
+                [key: string]: number;
+            };
+            windowFrames: {
+                [key: string]: number;
+            };
+            buildingMaterials: {
+                [key: string]: number;
+            };
+            energyCertificates: {
+                [key: string]: number;
+            };
+            notStated: {
+                [key: string]: number;
+            };
+            rentToStudents: {
+                [key: string]: number;
+            };
+            sellerTypes: {
+                [key: string]: number;
+            };
+            /** Format: int32 */
+            attic: number;
             features: {
+                [key: string]: number;
+            };
+            withoutFeatures: {
                 [key: string]: number;
             };
             /** Format: int32 */
@@ -655,13 +685,25 @@ export interface components {
             /** Format: int32 */
             priceCut: number;
             /** Format: int32 */
+            priceRaised: number;
+            /** Format: int32 */
             detailsFetched: number;
             /** Format: int32 */
             withoutDetails: number;
+            rentSources: {
+                [key: string]: number;
+            };
             /** Format: int32 */
-            excludedFromStatistics: number;
+            exactLocation: number;
+            /** Format: int32 */
+            approximateLocation: number;
+            /** Format: int32 */
+            unknownLocation: number;
             /** Format: int32 */
             countedInStatistics: number;
+            exclusionReasons: {
+                [key: string]: number;
+            };
             addedSince: number[];
             price?: null | components["schemas"]["Histogram"];
             pricePerM2?: null | components["schemas"]["Histogram"];
@@ -997,6 +1039,8 @@ export interface operations {
                 feature?: components["schemas"]["Feature"][];
                 /** @description All (default) or Any of the amenities. */
                 featureMatch?: components["schemas"]["FeatureMatch"];
+                /** @description Amenities the offer's fetched detail page does not mention (the page lists only what a flat has); offers without a detail page are left out. */
+                withoutFeature?: components["schemas"]["Feature"][];
                 /** @description Lowest monthly asking price in PLN, inclusive. */
                 priceMin?: number;
                 /** @description Highest monthly asking price in PLN, inclusive. */
@@ -1017,10 +1061,24 @@ export interface operations {
                 rooms?: number[];
                 /** @description At least this many rooms. */
                 roomsMin?: number;
-                /** @description Yes, No or NotStated, as the offer page says. */
-                furnished?: components["schemas"]["Answer"];
-                /** @description Building types, e.g. Block, Tenement, Apartment. */
+                /** @description Yes, No or NotStated, as the offer page says; any of them. */
+                furnished?: components["schemas"]["Answer"][];
+                /** @description Building types, e.g. Block, Tenement, Apartment; with BuildingType in notStated also offers whose page does not state it. */
                 buildingType?: components["schemas"]["BuildingType"][];
+                /** @description Conditions of the flat: ReadyToUse, ToRenovate, ToFinish; with Condition in notStated also offers whose page does not state it. */
+                condition?: components["schemas"]["Condition"][];
+                /** @description Window frames: Plastic, Wooden, Aluminum; with WindowFrame in notStated also offers whose page does not state it. */
+                windowFrame?: components["schemas"]["OfferWindowFrame"][];
+                /** @description Building materials, e.g. Brick, LargePanel; with BuildingMaterial in notStated also offers whose page does not state it. */
+                buildingMaterial?: components["schemas"]["OfferBuildingMaterial"][];
+                /** @description Energy certificate classes, APlus (best) to G, or Exempt; with EnergyCertificate in notStated also offers whose page does not state it. */
+                energyCertificate?: components["schemas"]["OfferEnergyCertificate"][];
+                /** @description Attributes (BuildingType, Condition, WindowFrame, BuildingMaterial, EnergyCertificate) whose filter also matches offers with a fetched detail page that does not state them, joined with OR with that attribute's values; alone, only such offers. */
+                notStated?: components["schemas"]["DetailField"][];
+                /** @description Whether the seller rents to students: Yes or No as the page says, NotStated when a fetched page does not say; any of them. */
+                rentToStudents?: components["schemas"]["Answer"][];
+                /** @description Who lists the offer: Agency, Private (a private person) or Developer. */
+                sellerType?: components["schemas"]["OfferSellerType"][];
                 /** @description Earliest build year, inclusive. */
                 buildYearMin?: number;
                 /** @description Latest build year, inclusive. */
@@ -1029,16 +1087,26 @@ export interface operations {
                 floorMin?: number;
                 /** @description Highest floor, inclusive; the portal gives no exact floor above 10, so such a flat counts as floor 11. */
                 floorMax?: number;
+                /** @description true: only flats under the roof (attic), which the portal gives no floor number. */
+                attic?: boolean;
                 /** @description Offers Bastion first saw at or after this moment (ISO 8601). */
                 addedSince?: string;
                 /** @description true: offers with a recorded change (price, description, ...); false: without one. */
                 changed?: boolean;
                 /** @description true: offers whose recorded history has a price cut. */
                 priceCut?: boolean;
+                /** @description true: offers whose recorded history has a price raise. */
+                priceRaised?: boolean;
                 /** @description true: offers whose detail page was fetched; false: not yet. */
                 detailsFetched?: boolean;
-                /** @description true: only offers the statistics leave out; false: only those they count. */
-                excludedFromStatistics?: boolean;
+                /** @description Where the admin rent in the monthly cost comes from: Stated (the rent field), Description, Included (in the price), Nominal (a token amount taken as 0) or Estimated (from similar offers). */
+                rentSource?: components["schemas"]["RentSource"][];
+                /** @description true: offers pinned at the flat's exact point; false: at a point within a radius (e.g. the street); offers without a detail page are left out. */
+                exactLocation?: boolean;
+                /** @description true: offers the statistics count; joined with OR with exclusionReason. Neither: every offer. */
+                countedInStatistics?: boolean;
+                /** @description Offers the statistics leave out for any of these reasons, e.g. Room, Parking, UnusualPrice; joined with OR with countedInStatistics. */
+                exclusionReason?: components["schemas"]["StatisticsExclusionReason"][];
                 /** @description Leaves this offer id out, e.g. to compare an offer with the others. */
                 excludeOffer?: number;
                 page?: number;
@@ -1084,6 +1152,8 @@ export interface operations {
                 feature?: components["schemas"]["Feature"][];
                 /** @description All (default) or Any of the amenities. */
                 featureMatch?: components["schemas"]["FeatureMatch"];
+                /** @description Amenities the offer's fetched detail page does not mention (the page lists only what a flat has); offers without a detail page are left out. */
+                withoutFeature?: components["schemas"]["Feature"][];
                 /** @description Lowest monthly asking price in PLN, inclusive. */
                 priceMin?: number;
                 /** @description Highest monthly asking price in PLN, inclusive. */
@@ -1104,10 +1174,24 @@ export interface operations {
                 rooms?: number[];
                 /** @description At least this many rooms. */
                 roomsMin?: number;
-                /** @description Yes, No or NotStated, as the offer page says. */
-                furnished?: components["schemas"]["Answer"];
-                /** @description Building types, e.g. Block, Tenement, Apartment. */
+                /** @description Yes, No or NotStated, as the offer page says; any of them. */
+                furnished?: components["schemas"]["Answer"][];
+                /** @description Building types, e.g. Block, Tenement, Apartment; with BuildingType in notStated also offers whose page does not state it. */
                 buildingType?: components["schemas"]["BuildingType"][];
+                /** @description Conditions of the flat: ReadyToUse, ToRenovate, ToFinish; with Condition in notStated also offers whose page does not state it. */
+                condition?: components["schemas"]["Condition"][];
+                /** @description Window frames: Plastic, Wooden, Aluminum; with WindowFrame in notStated also offers whose page does not state it. */
+                windowFrame?: components["schemas"]["OfferWindowFrame"][];
+                /** @description Building materials, e.g. Brick, LargePanel; with BuildingMaterial in notStated also offers whose page does not state it. */
+                buildingMaterial?: components["schemas"]["OfferBuildingMaterial"][];
+                /** @description Energy certificate classes, APlus (best) to G, or Exempt; with EnergyCertificate in notStated also offers whose page does not state it. */
+                energyCertificate?: components["schemas"]["OfferEnergyCertificate"][];
+                /** @description Attributes (BuildingType, Condition, WindowFrame, BuildingMaterial, EnergyCertificate) whose filter also matches offers with a fetched detail page that does not state them, joined with OR with that attribute's values; alone, only such offers. */
+                notStated?: components["schemas"]["DetailField"][];
+                /** @description Whether the seller rents to students: Yes or No as the page says, NotStated when a fetched page does not say; any of them. */
+                rentToStudents?: components["schemas"]["Answer"][];
+                /** @description Who lists the offer: Agency, Private (a private person) or Developer. */
+                sellerType?: components["schemas"]["OfferSellerType"][];
                 /** @description Earliest build year, inclusive. */
                 buildYearMin?: number;
                 /** @description Latest build year, inclusive. */
@@ -1116,16 +1200,26 @@ export interface operations {
                 floorMin?: number;
                 /** @description Highest floor, inclusive; the portal gives no exact floor above 10, so such a flat counts as floor 11. */
                 floorMax?: number;
+                /** @description true: only flats under the roof (attic), which the portal gives no floor number. */
+                attic?: boolean;
                 /** @description Offers Bastion first saw at or after this moment (ISO 8601). */
                 addedSince?: string;
                 /** @description true: offers with a recorded change (price, description, ...); false: without one. */
                 changed?: boolean;
                 /** @description true: offers whose recorded history has a price cut. */
                 priceCut?: boolean;
+                /** @description true: offers whose recorded history has a price raise. */
+                priceRaised?: boolean;
                 /** @description true: offers whose detail page was fetched; false: not yet. */
                 detailsFetched?: boolean;
-                /** @description true: only offers the statistics leave out; false: only those they count. */
-                excludedFromStatistics?: boolean;
+                /** @description Where the admin rent in the monthly cost comes from: Stated (the rent field), Description, Included (in the price), Nominal (a token amount taken as 0) or Estimated (from similar offers). */
+                rentSource?: components["schemas"]["RentSource"][];
+                /** @description true: offers pinned at the flat's exact point; false: at a point within a radius (e.g. the street); offers without a detail page are left out. */
+                exactLocation?: boolean;
+                /** @description true: offers the statistics count; joined with OR with exclusionReason. Neither: every offer. */
+                countedInStatistics?: boolean;
+                /** @description Offers the statistics leave out for any of these reasons, e.g. Room, Parking, UnusualPrice; joined with OR with countedInStatistics. */
+                exclusionReason?: components["schemas"]["StatisticsExclusionReason"][];
                 /** @description Leaves this offer id out, e.g. to compare an offer with the others. */
                 excludeOffer?: number;
                 countAddedSince?: string[];
@@ -1168,6 +1262,8 @@ export interface operations {
                 feature?: components["schemas"]["Feature"][];
                 /** @description All (default) or Any of the amenities. */
                 featureMatch?: components["schemas"]["FeatureMatch"];
+                /** @description Amenities the offer's fetched detail page does not mention (the page lists only what a flat has); offers without a detail page are left out. */
+                withoutFeature?: components["schemas"]["Feature"][];
                 /** @description Lowest monthly asking price in PLN, inclusive. */
                 priceMin?: number;
                 /** @description Highest monthly asking price in PLN, inclusive. */
@@ -1188,10 +1284,24 @@ export interface operations {
                 rooms?: number[];
                 /** @description At least this many rooms. */
                 roomsMin?: number;
-                /** @description Yes, No or NotStated, as the offer page says. */
-                furnished?: components["schemas"]["Answer"];
-                /** @description Building types, e.g. Block, Tenement, Apartment. */
+                /** @description Yes, No or NotStated, as the offer page says; any of them. */
+                furnished?: components["schemas"]["Answer"][];
+                /** @description Building types, e.g. Block, Tenement, Apartment; with BuildingType in notStated also offers whose page does not state it. */
                 buildingType?: components["schemas"]["BuildingType"][];
+                /** @description Conditions of the flat: ReadyToUse, ToRenovate, ToFinish; with Condition in notStated also offers whose page does not state it. */
+                condition?: components["schemas"]["Condition"][];
+                /** @description Window frames: Plastic, Wooden, Aluminum; with WindowFrame in notStated also offers whose page does not state it. */
+                windowFrame?: components["schemas"]["OfferWindowFrame"][];
+                /** @description Building materials, e.g. Brick, LargePanel; with BuildingMaterial in notStated also offers whose page does not state it. */
+                buildingMaterial?: components["schemas"]["OfferBuildingMaterial"][];
+                /** @description Energy certificate classes, APlus (best) to G, or Exempt; with EnergyCertificate in notStated also offers whose page does not state it. */
+                energyCertificate?: components["schemas"]["OfferEnergyCertificate"][];
+                /** @description Attributes (BuildingType, Condition, WindowFrame, BuildingMaterial, EnergyCertificate) whose filter also matches offers with a fetched detail page that does not state them, joined with OR with that attribute's values; alone, only such offers. */
+                notStated?: components["schemas"]["DetailField"][];
+                /** @description Whether the seller rents to students: Yes or No as the page says, NotStated when a fetched page does not say; any of them. */
+                rentToStudents?: components["schemas"]["Answer"][];
+                /** @description Who lists the offer: Agency, Private (a private person) or Developer. */
+                sellerType?: components["schemas"]["OfferSellerType"][];
                 /** @description Earliest build year, inclusive. */
                 buildYearMin?: number;
                 /** @description Latest build year, inclusive. */
@@ -1200,16 +1310,26 @@ export interface operations {
                 floorMin?: number;
                 /** @description Highest floor, inclusive; the portal gives no exact floor above 10, so such a flat counts as floor 11. */
                 floorMax?: number;
+                /** @description true: only flats under the roof (attic), which the portal gives no floor number. */
+                attic?: boolean;
                 /** @description Offers Bastion first saw at or after this moment (ISO 8601). */
                 addedSince?: string;
                 /** @description true: offers with a recorded change (price, description, ...); false: without one. */
                 changed?: boolean;
                 /** @description true: offers whose recorded history has a price cut. */
                 priceCut?: boolean;
+                /** @description true: offers whose recorded history has a price raise. */
+                priceRaised?: boolean;
                 /** @description true: offers whose detail page was fetched; false: not yet. */
                 detailsFetched?: boolean;
-                /** @description true: only offers the statistics leave out; false: only those they count. */
-                excludedFromStatistics?: boolean;
+                /** @description Where the admin rent in the monthly cost comes from: Stated (the rent field), Description, Included (in the price), Nominal (a token amount taken as 0) or Estimated (from similar offers). */
+                rentSource?: components["schemas"]["RentSource"][];
+                /** @description true: offers pinned at the flat's exact point; false: at a point within a radius (e.g. the street); offers without a detail page are left out. */
+                exactLocation?: boolean;
+                /** @description true: offers the statistics count; joined with OR with exclusionReason. Neither: every offer. */
+                countedInStatistics?: boolean;
+                /** @description Offers the statistics leave out for any of these reasons, e.g. Room, Parking, UnusualPrice; joined with OR with countedInStatistics. */
+                exclusionReason?: components["schemas"]["StatisticsExclusionReason"][];
                 /** @description Leaves this offer id out, e.g. to compare an offer with the others. */
                 excludeOffer?: number;
             };
@@ -1393,6 +1513,8 @@ export interface operations {
                 feature?: components["schemas"]["Feature"][];
                 /** @description All (default) or Any of the amenities. */
                 featureMatch?: components["schemas"]["FeatureMatch"];
+                /** @description Amenities the offer's fetched detail page does not mention (the page lists only what a flat has); offers without a detail page are left out. */
+                withoutFeature?: components["schemas"]["Feature"][];
                 /** @description Lowest monthly asking price in PLN, inclusive. */
                 priceMin?: number;
                 /** @description Highest monthly asking price in PLN, inclusive. */
@@ -1413,10 +1535,24 @@ export interface operations {
                 rooms?: number[];
                 /** @description At least this many rooms. */
                 roomsMin?: number;
-                /** @description Yes, No or NotStated, as the offer page says. */
-                furnished?: components["schemas"]["Answer"];
-                /** @description Building types, e.g. Block, Tenement, Apartment. */
+                /** @description Yes, No or NotStated, as the offer page says; any of them. */
+                furnished?: components["schemas"]["Answer"][];
+                /** @description Building types, e.g. Block, Tenement, Apartment; with BuildingType in notStated also offers whose page does not state it. */
                 buildingType?: components["schemas"]["BuildingType"][];
+                /** @description Conditions of the flat: ReadyToUse, ToRenovate, ToFinish; with Condition in notStated also offers whose page does not state it. */
+                condition?: components["schemas"]["Condition"][];
+                /** @description Window frames: Plastic, Wooden, Aluminum; with WindowFrame in notStated also offers whose page does not state it. */
+                windowFrame?: components["schemas"]["OfferWindowFrame"][];
+                /** @description Building materials, e.g. Brick, LargePanel; with BuildingMaterial in notStated also offers whose page does not state it. */
+                buildingMaterial?: components["schemas"]["OfferBuildingMaterial"][];
+                /** @description Energy certificate classes, APlus (best) to G, or Exempt; with EnergyCertificate in notStated also offers whose page does not state it. */
+                energyCertificate?: components["schemas"]["OfferEnergyCertificate"][];
+                /** @description Attributes (BuildingType, Condition, WindowFrame, BuildingMaterial, EnergyCertificate) whose filter also matches offers with a fetched detail page that does not state them, joined with OR with that attribute's values; alone, only such offers. */
+                notStated?: components["schemas"]["DetailField"][];
+                /** @description Whether the seller rents to students: Yes or No as the page says, NotStated when a fetched page does not say; any of them. */
+                rentToStudents?: components["schemas"]["Answer"][];
+                /** @description Who lists the offer: Agency, Private (a private person) or Developer. */
+                sellerType?: components["schemas"]["OfferSellerType"][];
                 /** @description Earliest build year, inclusive. */
                 buildYearMin?: number;
                 /** @description Latest build year, inclusive. */
@@ -1425,16 +1561,26 @@ export interface operations {
                 floorMin?: number;
                 /** @description Highest floor, inclusive; the portal gives no exact floor above 10, so such a flat counts as floor 11. */
                 floorMax?: number;
+                /** @description true: only flats under the roof (attic), which the portal gives no floor number. */
+                attic?: boolean;
                 /** @description Offers Bastion first saw at or after this moment (ISO 8601). */
                 addedSince?: string;
                 /** @description true: offers with a recorded change (price, description, ...); false: without one. */
                 changed?: boolean;
                 /** @description true: offers whose recorded history has a price cut. */
                 priceCut?: boolean;
+                /** @description true: offers whose recorded history has a price raise. */
+                priceRaised?: boolean;
                 /** @description true: offers whose detail page was fetched; false: not yet. */
                 detailsFetched?: boolean;
-                /** @description true: only offers the statistics leave out; false: only those they count. */
-                excludedFromStatistics?: boolean;
+                /** @description Where the admin rent in the monthly cost comes from: Stated (the rent field), Description, Included (in the price), Nominal (a token amount taken as 0) or Estimated (from similar offers). */
+                rentSource?: components["schemas"]["RentSource"][];
+                /** @description true: offers pinned at the flat's exact point; false: at a point within a radius (e.g. the street); offers without a detail page are left out. */
+                exactLocation?: boolean;
+                /** @description true: offers the statistics count; joined with OR with exclusionReason. Neither: every offer. */
+                countedInStatistics?: boolean;
+                /** @description Offers the statistics leave out for any of these reasons, e.g. Room, Parking, UnusualPrice; joined with OR with countedInStatistics. */
+                exclusionReason?: components["schemas"]["StatisticsExclusionReason"][];
                 /** @description Leaves this offer id out, e.g. to compare an offer with the others. */
                 excludeOffer?: number;
                 /** @description What the offers are grouped by. */

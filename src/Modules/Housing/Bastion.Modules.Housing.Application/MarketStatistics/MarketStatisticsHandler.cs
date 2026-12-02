@@ -207,7 +207,7 @@ public sealed class MarketStatisticsHandler(
             case MarketGroupBy.Furnished:
                 // Null: the details are not fetched yet, which no filter value expresses.
                 return rows.GroupBy(r => r.Furnished).Select(g =>
-                    Group(g, g.Key is { } answer ? filter with { Furnished = answer } : null) with
+                    Group(g, g.Key is { } answer ? filter with { Furnished = [answer] } : null) with
                     {
                         Name = g.Key?.ToString(),
                         Furnished = g.Key,

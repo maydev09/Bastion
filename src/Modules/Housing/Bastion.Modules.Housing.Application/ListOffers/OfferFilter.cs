@@ -53,10 +53,27 @@ public sealed record OfferFilter
 
     public int? RoomsMin { get; init; }
 
-    // Offers whose page says so; an offer not known yet or not stated is left out.
-    public Answer? Furnished { get; init; }
+    // Offers whose page says any of these (NotStated: the page says nothing); an offer not known yet is left out.
+    public IReadOnlyList<Answer> Furnished { get; init; } = [];
 
+    // Offers whose detail page has the value, e.g. any of the building types. With the attribute in NotStated, also offers
+    // whose fetched page does not state it (an offer still without its page is never "not stated").
     public IReadOnlyList<BuildingType> BuildingTypes { get; init; } = [];
+
+    public IReadOnlyList<Condition> Conditions { get; init; } = [];
+
+    public IReadOnlyList<OfferWindowFrame> WindowFrames { get; init; } = [];
+
+    public IReadOnlyList<OfferBuildingMaterial> BuildingMaterials { get; init; } = [];
+
+    public IReadOnlyList<OfferEnergyCertificate> EnergyCertificates { get; init; } = [];
+
+    public IReadOnlyList<DetailField> NotStated { get; init; } = [];
+
+    // Yes or No as the page says, NotStated: a fetched page that does not say; any of them.
+    public IReadOnlyList<Answer> RentToStudents { get; init; } = [];
+
+    public IReadOnlyList<OfferSellerType> SellerTypes { get; init; } = [];
 
     // Bounds are inclusive; an offer without the value is left out.
     public int? BuildYearMin { get; init; }
@@ -68,10 +85,16 @@ public sealed record OfferFilter
 
     public int? FloorMax { get; init; }
 
+    // Flats under the roof, which the portal gives no floor number.
+    public bool Attic { get; init; }
+
     // Offers with all of them, or with any of them (FeatureMatch).
     public IReadOnlyList<Feature> Features { get; init; } = [];
 
     public FeatureMatch FeatureMatch { get; init; } = FeatureMatch.All;
+
+    // Offers whose fetched detail page mentions none of them (a page lists only the amenities a flat has).
+    public IReadOnlyList<Feature> WithoutFeatures { get; init; } = [];
 
     // Offers Bastion first saw at or after this moment (created_at, not the portal's date), so an offer
     // published earlier but collected later still counts as new.
@@ -86,11 +109,24 @@ public sealed record OfferFilter
     // Offers whose recorded history has a lower price than the one before.
     public bool PriceCut { get; init; }
 
+    // Offers whose recorded history has a higher price than the one before.
+    public bool PriceRaised { get; init; }
+
     // Offers whose detail page was fetched (true) or not yet (false); see OfferListItem.DetailsFetchedAt.
     public bool? DetailsFetched { get; init; }
 
-    // Offers the statistics leave out (true) or count (false); see OfferListItem.StatisticsExclusion.
-    public bool? ExcludedFromStatistics { get; init; }
+    // Offers whose monthly cost takes its rent from any of these sources.
+    public IReadOnlyList<RentSource> RentSources { get; init; } = [];
+
+    // Offers whose pin is the flat's exact point (true) or a point within a radius (false); an offer without its detail page
+    // is left out.
+    public bool? ExactLocation { get; init; }
+
+    // Offers the statistics count, and offers they leave out for any of ExclusionReasons, joined with OR; see
+    // OfferListItem.StatisticsExclusion. With neither, every offer.
+    public bool CountedInStatistics { get; init; }
+
+    public IReadOnlyList<StatisticsExclusionReason> ExclusionReasons { get; init; } = [];
 
     // The filter as the /offers query, with the keys of OfferFilterQuery (e.g. "place=12&rooms=2"); a filter that is off is
     // left out. A test sends the query back to /offers, so a key that differs from the API shows up there.
@@ -130,6 +166,7 @@ public sealed record OfferFilter
         AddEach("role", PlaceRoles);
         AddEach("feature", Features);
         Add("featureMatch", FeatureMatch == FeatureMatch.All ? null : FeatureMatch);
+        AddEach("withoutFeature", WithoutFeatures);
         Add("priceMin", PriceMin);
         Add("priceMax", PriceMax);
         Add("pricePerM2Min", PricePerM2Min);
@@ -140,17 +177,29 @@ public sealed record OfferFilter
         Add("areaMax", AreaMax);
         AddEach("rooms", Rooms);
         Add("roomsMin", RoomsMin);
-        Add("furnished", Furnished);
+        AddEach("furnished", Furnished);
         AddEach("buildingType", BuildingTypes);
+        AddEach("condition", Conditions);
+        AddEach("windowFrame", WindowFrames);
+        AddEach("buildingMaterial", BuildingMaterials);
+        AddEach("energyCertificate", EnergyCertificates);
+        AddEach("notStated", NotStated);
+        AddEach("rentToStudents", RentToStudents);
+        AddEach("sellerType", SellerTypes);
         Add("buildYearMin", BuildYearMin);
         Add("buildYearMax", BuildYearMax);
         Add("floorMin", FloorMin);
         Add("floorMax", FloorMax);
+        Add("attic", Attic ? true : null);
         Add("addedSince", AddedSince);
         Add("changed", Changed);
         Add("priceCut", PriceCut ? true : null);
+        Add("priceRaised", PriceRaised ? true : null);
         Add("detailsFetched", DetailsFetched);
-        Add("excludedFromStatistics", ExcludedFromStatistics);
+        AddEach("rentSource", RentSources);
+        Add("exactLocation", ExactLocation);
+        Add("countedInStatistics", CountedInStatistics ? true : null);
+        AddEach("exclusionReason", ExclusionReasons);
         Add("excludeOffer", ExcludeOffer);
         return string.Join('&', query);
     }

@@ -11,11 +11,20 @@ type Props = {
   hint?: string;
   // Neither ticked nor unticked, e.g. a "pick all" box when only some are picked.
   indeterminate?: boolean;
+  // Grayed, e.g. a choice that would match nothing; it still works.
+  muted?: boolean;
 };
 
-export function Checkbox({ checked, onChange, children, hint, indeterminate = false }: Props) {
+export function Checkbox({
+  checked,
+  onChange,
+  children,
+  hint,
+  indeterminate = false,
+  muted = false,
+}: Props) {
   return (
-    <label className={styles.label}>
+    <label className={muted ? `${styles.label} ${styles.muted}` : styles.label}>
       <BaseCheckbox.Root
         className={styles.box}
         checked={checked}
@@ -27,7 +36,12 @@ export function Checkbox({ checked, onChange, children, hint, indeterminate = fa
         </BaseCheckbox.Indicator>
       </BaseCheckbox.Root>
       <span>{children}</span>
-      {hint && <span className={styles.hint}>{hint}</span>}
+      {/* data-hint lets a container dim the counts while new ones load. */}
+      {hint && (
+        <span className={styles.hint} data-hint>
+          {hint}
+        </span>
+      )}
     </label>
   );
 }

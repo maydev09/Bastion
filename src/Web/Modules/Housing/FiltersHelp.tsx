@@ -12,6 +12,7 @@ const rules = [
   "choices",
   "districts",
   "features",
+  "more",
   "ranges",
   "history",
   "counts",

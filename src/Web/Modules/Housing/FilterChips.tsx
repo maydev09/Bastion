@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@shared/ui/Button";
 import { Tag } from "@shared/ui/Tag";
 import styles from "./Housing.module.css";
-import { noFilter, type OfferFilter } from "./offerView";
+import { noFilter, type DetailField, type OfferFilter } from "./offerView";
 import { useDistricts } from "./useDistricts";
 import { usePlaces } from "./usePlaces";
 import { useFormat } from "./useFormat";
@@ -122,21 +122,55 @@ export function FilterChips({ filter, onChange }: Props) {
       remove: { rooms: [], roomsMin: null },
     });
   }
-  if (filter.furnished) {
-    chips.push({
-      key: "furnished",
-      label: t("filters.chipValue", {
-        what: t("field.furnished"),
-        value: t(`answer.${filter.furnished}`),
-      }),
-      remove: { furnished: null },
-    });
-  }
+  // "Stan: do remontu"; the attribute's name tells the values of different lists apart.
+  const value = (what: string, shown: string) => t("filters.chipValue", { what, value: shown });
   chips.push(
     ...filter.buildingType.map((type) => ({
       key: `buildingType-${type}`,
-      label: t(`buildingTypeName.${type}`),
+      label: value(t("field.buildingType"), t(`detail.buildingType.${type}`)),
       remove: { buildingType: filter.buildingType.filter((b) => b !== type) },
+    })),
+    ...filter.buildingMaterial.map((material) => ({
+      key: `buildingMaterial-${material}`,
+      label: value(t("field.buildingMaterial"), t(`detail.buildingMaterial.${material}`)),
+      remove: { buildingMaterial: filter.buildingMaterial.filter((m) => m !== material) },
+    })),
+    ...filter.condition.map((condition) => ({
+      key: `condition-${condition}`,
+      label: value(t("field.condition"), t(`detail.condition.${condition}`)),
+      remove: { condition: filter.condition.filter((c) => c !== condition) },
+    })),
+    ...filter.windowFrame.map((frame) => ({
+      key: `windowFrame-${frame}`,
+      label: value(t("field.windowFrame"), t(`detail.windowFrame.${frame}`)),
+      remove: { windowFrame: filter.windowFrame.filter((w) => w !== frame) },
+    })),
+    ...filter.energyCertificate.map((certificate) => ({
+      key: `energyCertificate-${certificate}`,
+      label: value(t("field.energyCertificate"), t(`detail.energyCertificate.${certificate}`)),
+      remove: { energyCertificate: filter.energyCertificate.filter((e) => e !== certificate) },
+    })),
+    ...filter.notStated.map((field) => ({
+      key: `notStated-${field}`,
+      label: value(t(fieldNames[field]), t("filters.notStated")),
+      remove: { notStated: filter.notStated.filter((f) => f !== field) },
+    })),
+    ...filter.sellerType.map((seller) => ({
+      key: `sellerType-${seller}`,
+      label: t(`detail.sellerType.${seller}`),
+      remove: { sellerType: filter.sellerType.filter((s) => s !== seller) },
+    })),
+  );
+  chips.push(
+    ...filter.furnished.map((answer) => ({
+      key: `furnished-${answer}`,
+      label: value(t("field.furnished"), t(`answer.${answer}`)),
+      remove: { furnished: filter.furnished.filter((a) => a !== answer) },
+    })),
+    ...filter.rentToStudents.map((answer) => ({
+      key: `rentToStudents-${answer}`,
+      label: value(t("field.rentToStudents"), t(`answer.${answer}`)),
+      remove: { rentToStudents: filter.rentToStudents.filter((a) => a !== answer) },
     })),
   );
   if (filter.buildYearMin != null || filter.buildYearMax != null) {
@@ -153,11 +187,19 @@ export function FilterChips({ filter, onChange }: Props) {
       remove: { floorMin: null, floorMax: null },
     });
   }
+  if (filter.attic) {
+    chips.push({ key: "attic", label: t("filters.attic"), remove: { attic: false } });
+  }
   chips.push(
     ...filter.feature.map((feature) => ({
       key: `feature-${feature}`,
       label: t(`detail.feature.${feature}`),
       remove: { feature: filter.feature.filter((f) => f !== feature) },
+    })),
+    ...filter.withoutFeature.map((feature) => ({
+      key: `withoutFeature-${feature}`,
+      label: t("filters.chipWithout", { name: t(`detail.feature.${feature}`) }),
+      remove: { withoutFeature: filter.withoutFeature.filter((f) => f !== feature) },
     })),
   );
   if (filter.addedSince) {
@@ -180,6 +222,13 @@ export function FilterChips({ filter, onChange }: Props) {
   if (filter.priceCut) {
     chips.push({ key: "priceCut", label: t("filters.priceCut"), remove: { priceCut: false } });
   }
+  if (filter.priceRaised) {
+    chips.push({
+      key: "priceRaised",
+      label: t("filters.priceRaised"),
+      remove: { priceRaised: false },
+    });
+  }
   if (filter.detailsFetched != null) {
     chips.push({
       key: "detailsFetched",
@@ -187,13 +236,34 @@ export function FilterChips({ filter, onChange }: Props) {
       remove: { detailsFetched: null },
     });
   }
-  if (filter.excludedFromStatistics != null) {
+  if (filter.exactLocation != null) {
     chips.push({
-      key: "excludedFromStatistics",
-      label: t(filter.excludedFromStatistics ? "filters.excludedYes" : "filters.excludedNo"),
-      remove: { excludedFromStatistics: null },
+      key: "exactLocation",
+      label: t(filter.exactLocation ? "filters.locationExact" : "filters.locationApproximate"),
+      remove: { exactLocation: null },
     });
   }
+  chips.push(
+    ...filter.rentSource.map((source) => ({
+      key: `rentSource-${source}`,
+      label: value(t("filters.rentSourceTitle"), t(`filters.rentSource.${source}`)),
+      remove: { rentSource: filter.rentSource.filter((r) => r !== source) },
+    })),
+  );
+  if (filter.countedInStatistics) {
+    chips.push({
+      key: "countedInStatistics",
+      label: t("filters.counted"),
+      remove: { countedInStatistics: false },
+    });
+  }
+  chips.push(
+    ...filter.exclusionReason.map((reason) => ({
+      key: `exclusionReason-${reason}`,
+      label: t("filters.excludedFor", { reason: t(`exclusion.reason.${reason}`) }),
+      remove: { exclusionReason: filter.exclusionReason.filter((r) => r !== reason) },
+    })),
+  );
 
   if (chips.length === 0) {
     return null;
@@ -217,3 +287,12 @@ export function FilterChips({ filter, onChange }: Props) {
     </div>
   );
 }
+
+// The name of each attribute a list filter can also match as "not stated".
+const fieldNames = {
+  BuildingType: "field.buildingType",
+  Condition: "field.condition",
+  WindowFrame: "field.windowFrame",
+  BuildingMaterial: "field.buildingMaterial",
+  EnergyCertificate: "field.energyCertificate",
+} as const satisfies Record<DetailField, string>;

@@ -18,6 +18,7 @@ const groups = [
       { keys: ["←", "→"], action: "shortcuts.page" },
       { keys: ["/"], action: "shortcuts.search" },
       { keys: ["f"], action: "shortcuts.filters" },
+      { keys: ["Shift+F"], action: "shortcuts.moreFilters" },
     ],
   },
   {

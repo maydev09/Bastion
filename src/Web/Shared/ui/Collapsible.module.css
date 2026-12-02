@@ -4,8 +4,23 @@
   background: var(--color-surface);
 }
 
+.header {
+  display: flex;
+  align-items: center;
+}
+
+.actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-1);
+  padding-right: var(--space-2);
+}
+
 .trigger {
   display: flex;
+  flex: 1;
+  min-width: 0;
   align-items: center;
   gap: var(--space-2);
   width: 100%;
@@ -56,7 +71,7 @@
   }
 
   /* Room to breathe: around the header, between it and the fields, and under the fields. */
-  & > .trigger {
+  & > .header > .trigger {
     padding: var(--space-3);
     border-radius: 0;
   }
