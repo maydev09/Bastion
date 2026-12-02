@@ -3258,6 +3258,7 @@
           "rentSources",
           "exactLocation",
           "approximateLocation",
+          "unknownLocation",
           "countedInStatistics",
           "exclusionReasons",
           "addedSince"
@@ -3417,6 +3418,10 @@
             "format": "int32"
           },
           "approximateLocation": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "unknownLocation": {
             "type": "integer",
             "format": "int32"
           },

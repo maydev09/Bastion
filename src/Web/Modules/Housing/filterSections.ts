@@ -154,13 +154,15 @@ export function useMoreSections(
     onChange: (on) => set({ notStated: toggle(filter.notStated, field, on) }),
     count: countOf(facets?.notStated, field),
   });
-  // A yes/no filter as one choice of three: any (no filter, counting both), yes or no.
+  // A yes/no filter as one choice of three: any (no filter), yes or no. "Any" counts both and the offers that are
+  // neither (e.g. a pin whose radius is not known yet), as it lists them too.
   const yesNoRadio = (
     title: string,
     value: boolean | null,
     pick: (value: boolean | null) => void,
     labels: [string, string],
     counts: [number | undefined, number | undefined],
+    neither: number | undefined = 0,
   ): FilterGroup => ({
     kind: "radio",
     title,
@@ -170,7 +172,7 @@ export function useMoreSections(
       {
         value: "any",
         label: t("filters.any"),
-        count: facets ? (counts[0] ?? 0) + (counts[1] ?? 0) : undefined,
+        count: facets ? (counts[0] ?? 0) + (counts[1] ?? 0) + (neither ?? 0) : undefined,
       },
       { value: "true", label: labels[0], count: facets ? (counts[0] ?? 0) : undefined },
       { value: "false", label: labels[1], count: facets ? (counts[1] ?? 0) : undefined },
@@ -541,6 +543,7 @@ export function useMoreSections(
           (exactLocation) => set({ exactLocation }),
           [t("filters.locationExact"), t("filters.locationApproximate")],
           [facets?.exactLocation, facets?.approximateLocation],
+          facets?.unknownLocation,
         ),
         {
           kind: "choices",

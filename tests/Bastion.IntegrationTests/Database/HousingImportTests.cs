@@ -792,6 +792,7 @@ public class HousingImportTests
         var attic = await ListedTitles(client, "?attic=true");
         var statedRent = await ListedTitles(client, "?rentSource=Stated");
         var facets = await Facets(client, "?condition=ReadyToUse");
+        var allFacets = await Facets(client, "");
 
         Assert.Multiple(() =>
         {
@@ -815,6 +816,8 @@ public class HousingImportTests
             Assert.That(facets.RentToStudents, Is.EquivalentTo(new Dictionary<Answer, int> { [Answer.Yes] = 1 }));
             Assert.That((facets.Features[Feature.Balcony], facets.WithoutFeatures[Feature.Balcony], facets.WithoutFeatures[Feature.Lift]), Is.EqualTo((1, 0, 1)));
             Assert.That((facets.ExactLocation, facets.ApproximateLocation, facets.Attic), Is.EqualTo((1, 0, 1)));
+            // Large has no detail page, so no pin radius yet: "any pin" lists all three.
+            Assert.That((allFacets.ExactLocation, allFacets.ApproximateLocation, allFacets.UnknownLocation), Is.EqualTo((1, 1, 1)));
         });
     }
 

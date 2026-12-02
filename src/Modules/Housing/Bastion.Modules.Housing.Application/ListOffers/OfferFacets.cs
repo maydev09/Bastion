@@ -65,10 +65,13 @@ public sealed record OfferFacets
 
     public required IReadOnlyDictionary<RentSource, int> RentSources { get; init; }
 
-    // Offers pinned at the flat's exact point, and those pinned within a radius.
+    // Offers pinned at the flat's exact point, those pinned within a radius, and those whose radius is not known yet (no
+    // detail page); all three together are what the filter shows without a choice of pin.
     public required int ExactLocation { get; init; }
 
     public required int ApproximateLocation { get; init; }
+
+    public required int UnknownLocation { get; init; }
 
     // Offers the statistics count, and those they leave out by reason (see OfferListItem.StatisticsExclusion).
     public required int CountedInStatistics { get; init; }

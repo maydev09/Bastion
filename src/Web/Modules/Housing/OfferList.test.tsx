@@ -288,6 +288,36 @@ describe("OfferList", () => {
     expect(query.get("priceMax")).toBe("3000");
   });
 
+  it("keeps one answer per amenity and per single-choice filter", async () => {
+    const requests = stubApi({
+      "/api/housing/offers": longList,
+      "/api/housing/features": { status: 200, body: [{ feature: "Lift", category: "Building" }] },
+    });
+    renderList("/housing/offers");
+    await userEvent.click(
+      await screen.findByRole("button", { name: new RegExp(t("filters.more")) }),
+    );
+    const more = within(await screen.findByRole("dialog"));
+    const lift = t("detail.feature.Lift");
+
+    // "Not stated" first, then "has": only "has" stays.
+    await userEvent.click(
+      await more.findByRole("button", { name: t("filters.excludeFeature", { name: lift }) }),
+    );
+    await userEvent.click(
+      more.getByRole("button", { name: t("filters.featureHas", { name: lift }) }),
+    );
+    // An exact pin, then an approximate one: the second replaces the first.
+    await userEvent.click(more.getByRole("radio", { name: t("filters.locationExact") }));
+    await userEvent.click(more.getByRole("radio", { name: t("filters.locationApproximate") }));
+    await userEvent.click(more.getByRole("button", { name: t("filters.showOffersAny") }));
+
+    const query = requests.filter((r) => r.pathname === "/api/housing/offers").at(-1)!.searchParams;
+    expect(query.getAll("feature")).toEqual(["Lift"]);
+    expect(query.getAll("withoutFeature")).toEqual([]);
+    expect(query.getAll("exactLocation")).toEqual(["false"]);
+  });
+
   it("picks any of the room counts, the last one with more", async () => {
     const requests = stubApi({ "/api/housing/offers": longList });
     renderList("/housing/offers");

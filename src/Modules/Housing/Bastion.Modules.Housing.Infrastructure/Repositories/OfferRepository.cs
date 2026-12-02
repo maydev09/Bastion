@@ -762,9 +762,10 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
             WHERE {{withoutRentSource}}
             GROUP BY mc.rent_source;
 
+            -- A null: no radius known yet (no detail page).
             SELECT o.location_radius_m = 0 AS exact, count(*)::int
             FROM housing.offer o
-            WHERE {{withoutExactLocation}} AND o.location_radius_m IS NOT NULL
+            WHERE {{withoutExactLocation}}
             GROUP BY 1;
 
             -- A null reason: the statistics count the offer.
@@ -825,7 +826,7 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
         var priceRaised = await results.ReadSingleAsync<int>();
         var fetched = (await results.ReadAsync<(bool Fetched, int Count)>()).ToDictionary(r => r.Fetched, r => r.Count);
         var rentSources = (await results.ReadAsync<(int Value, int Count)>()).ToDictionary(r => (RentSource)r.Value, r => r.Count);
-        var exact = (await results.ReadAsync<(bool Exact, int Count)>()).ToDictionary(r => r.Exact, r => r.Count);
+        var pins = (await results.ReadAsync<(bool? Exact, int Count)>()).ToList();
         var statistics = (await results.ReadAsync<(int? Reason, int Count)>()).ToList();
         return new OfferFacets
         {
@@ -855,8 +856,9 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
             DetailsFetched = fetched.GetValueOrDefault(true),
             WithoutDetails = fetched.GetValueOrDefault(false),
             RentSources = rentSources,
-            ExactLocation = exact.GetValueOrDefault(true),
-            ApproximateLocation = exact.GetValueOrDefault(false),
+            ExactLocation = pins.Where(r => r.Exact == true).Sum(r => r.Count),
+            ApproximateLocation = pins.Where(r => r.Exact == false).Sum(r => r.Count),
+            UnknownLocation = pins.Where(r => r.Exact is null).Sum(r => r.Count),
             CountedInStatistics = statistics.Where(r => r.Reason is null).Sum(r => r.Count),
             ExclusionReasons = statistics.Where(r => r.Reason is not null)
                 .ToDictionary(r => (StatisticsExclusionReason)r.Reason!.Value, r => r.Count),

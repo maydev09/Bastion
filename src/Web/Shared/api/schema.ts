@@ -698,6 +698,8 @@ export interface components {
             /** Format: int32 */
             approximateLocation: number;
             /** Format: int32 */
+            unknownLocation: number;
+            /** Format: int32 */
             countedInStatistics: number;
             exclusionReasons: {
                 [key: string]: number;
