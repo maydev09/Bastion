@@ -196,8 +196,8 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
     private const string TotalCost =
         "(SELECT mc.total FROM housing.monthly_cost mc WHERE mc.offer_id = o.id AND mc.currency = @PriceCurrency)";
 
-    // A condition on another table picks its offers once per query (o.id IN ...), not row by row: the facets run the filter
-    // some twenty times, and per row an amenity filter took about five times as long on 26 000 offers.
+    // A condition on another table picks its offers once per query (o.id IN ...), not row by row: per row an amenity filter
+    // took about five times as long on 26 000 offers.
     private const string AllFeaturesCondition = """
         o.id IN (SELECT offer_id FROM housing.offer_feature WHERE feature = ANY(@Features) GROUP BY offer_id HAVING count(*) = @FeatureCount)
         """;
@@ -241,35 +241,43 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
         AND o.id NOT IN (SELECT offer_id FROM housing.offer_feature WHERE feature = ANY(@WithoutFeatures))
         """;
 
-    // housing.offer_change keeps a price change as [old, new]; a price removed (new is null) is no cut.
-    private const string PriceCutCondition = """
-        o.id IN (SELECT offer_id FROM housing.offer_change WHERE (changes -> 'price' ->> 1)::numeric < (changes -> 'price' ->> 0)::numeric)
+    // housing.offer_change keeps a price change as [old, new] (price below); a price removed (new is null) is no cut.
+    private const string IsPriceCut = "(price ->> 1)::numeric < (price ->> 0)::numeric";
+
+    private const string IsPriceRaise = "(price ->> 1)::numeric > (price ->> 0)::numeric";
+
+    private const string PriceCutCondition = $"""
+        o.id IN (SELECT offer_id FROM housing.offer_change, LATERAL (SELECT changes -> 'price' AS price) change WHERE {IsPriceCut})
         """;
 
-    private const string PriceRaisedCondition = """
-        o.id IN (SELECT offer_id FROM housing.offer_change WHERE (changes -> 'price' ->> 1)::numeric > (changes -> 'price' ->> 0)::numeric)
+    private const string PriceRaisedCondition = $"""
+        o.id IN (SELECT offer_id FROM housing.offer_change, LATERAL (SELECT changes -> 'price' AS price) change WHERE {IsPriceRaise})
         """;
 
-    // The column of an attribute that a filter can also match when the page does not state it, and its picked values.
-    private static (string Column, string Values) GetColumn(DetailField field) => field switch
+    private const string AtticCondition = "o.floor_position = @AtticPosition";
+
+    // The column of an attribute that a filter can also match when the page does not state it, its picked values and
+    // the flag of its condition.
+    private static (string Column, string Values, string Flag) GetColumn(DetailField field) => field switch
     {
-        DetailField.BuildingType => ("o.building_type", "@BuildingTypes"),
-        DetailField.Condition => ("o.condition", "@Conditions"),
-        DetailField.WindowFrame => ("o.window_frame", "@WindowFrames"),
-        DetailField.BuildingMaterial => ("o.building_material", "@BuildingMaterials"),
-        DetailField.EnergyCertificate => ("o.energy_certificate", "@EnergyCertificates"),
+        DetailField.BuildingType => ("o.building_type", "@BuildingTypes", Flag.BuildingType),
+        DetailField.Condition => ("o.condition", "@Conditions", Flag.Condition),
+        DetailField.WindowFrame => ("o.window_frame", "@WindowFrames", Flag.WindowFrame),
+        DetailField.BuildingMaterial => ("o.building_material", "@BuildingMaterials", Flag.BuildingMaterial),
+        DetailField.EnergyCertificate => ("o.energy_certificate", "@EnergyCertificates", Flag.EnergyCertificate),
         _ => throw new ArgumentOutOfRangeException(nameof(field), field, null),
     };
 
     // A null column means "not stated" only once the detail page was fetched; before that the value is not known yet.
     private static string BuildNotStatedCondition(string column) => $"({column} IS NULL AND {DetailsFetchedCondition})";
 
-    // The offers per value of a column, a null value for the fetched pages that do not state it.
-    private static string BuildStatedCountSql(string column, string where) => $"""
-        SELECT {column} AS value, count(*)::int
-        FROM housing.offer o
-        WHERE {where} AND ({column} IS NOT NULL OR {DetailsFetchedCondition})
-        GROUP BY 1;
+    // The offers of a group per value of a column of "counted" (CountFacetsAsync), as facet rows named after the column;
+    // a null value for the fetched pages that do not state it.
+    private static string BuildStatedCountSql(string column, string group) => $"""
+        SELECT '{column}', {column}, count(*)::int
+        FROM counted
+        WHERE {group} AND ({column} IS NOT NULL OR details_fetched)
+        GROUP BY {column}
         """;
 
     // A removed offer is still shown, e.g. from an old link.
@@ -636,6 +644,10 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
     }
 
     // Each group is counted under the filter without its own choices where they join with OR (see OfferFacets).
+    // One pass over the listed offers (disjunctive faceting): "listed" reads each offer once with a flag per filter
+    // condition in use and the columns the groups count by; "counted" marks, for each group, the offers that match every
+    // flag but the group's own and are not an older listing of their flat under those same flags (as BuildOlderListings:
+    // here a window counts the flat's newer listings that match them). The counts and histograms then only read "counted".
     public async Task<OfferFacets> CountFacetsAsync(
         OfferFilter filter,
         IReadOnlyList<PopulationRange> placeSizes,
@@ -643,147 +655,210 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
         IReadOnlyList<DateTimeOffset> countAddedSince,
         CancellationToken cancellationToken)
     {
-        var withoutLocation = BuildWhere(filter with { Voivodeships = [], PlaceIds = [], DistrictIds = [], NeighborhoodIds = [], WithoutPlace = false }, placeSizes);
-        var withoutSize = BuildWhere(filter, []);
-        var withoutRole = BuildWhere(filter with { PlaceRoles = [] }, placeSizes);
-        var withoutFurnished = BuildWhere(filter with { Furnished = [] }, placeSizes);
-        // An attribute counts its values and its "not stated" without its own choices of either.
-        string BuildWhereWithout(OfferFilter without, DetailField field) =>
-            BuildWhere(without with { NotStated = filter.NotStated.Where(f => f != field).ToList() }, placeSizes);
-        var withoutBuildingType = BuildWhereWithout(filter with { BuildingTypes = [] }, DetailField.BuildingType);
-        var withoutCondition = BuildWhereWithout(filter with { Conditions = [] }, DetailField.Condition);
-        var withoutWindowFrame = BuildWhereWithout(filter with { WindowFrames = [] }, DetailField.WindowFrame);
-        var withoutBuildingMaterial = BuildWhereWithout(filter with { BuildingMaterials = [] }, DetailField.BuildingMaterial);
-        var withoutEnergyCertificate = BuildWhereWithout(filter with { EnergyCertificates = [] }, DetailField.EnergyCertificate);
-        var withoutRentToStudents = BuildWhere(filter with { RentToStudents = [] }, placeSizes);
-        var withoutSellerType = BuildWhere(filter with { SellerTypes = [] }, placeSizes);
-        var withAttic = BuildWhere(filter with { Attic = true }, placeSizes);
-        var forFeatures = BuildWhere(filter.FeatureMatch == FeatureMatch.Any ? filter with { Features = [] } : filter, placeSizes);
-        var withoutChanged = BuildWhere(filter with { Changed = null }, placeSizes);
-        var withPriceCut = BuildWhere(filter with { PriceCut = true }, placeSizes);
-        var withPriceRaised = BuildWhere(filter with { PriceRaised = true }, placeSizes);
-        var withoutStatistics = BuildWhere(filter with { CountedInStatistics = false, ExclusionReasons = [] }, placeSizes);
-        var withoutDetailsFetched = BuildWhere(filter with { DetailsFetched = null }, placeSizes);
-        var withoutRentSource = BuildWhere(filter with { RentSources = [] }, placeSizes);
-        var withoutExactLocation = BuildWhere(filter with { ExactLocation = null }, placeSizes);
-        var withoutPrice = BuildWhere(filter with { PriceMin = null, PriceMax = null }, placeSizes);
-        var withoutPricePerM2 = BuildWhere(filter with { PricePerM2Min = null, PricePerM2Max = null }, placeSizes);
-        var withoutArea = BuildWhere(filter with { AreaMin = null, AreaMax = null }, placeSizes);
-        var withoutTotalCost = BuildWhere(filter with { TotalCostMin = null, TotalCostMax = null }, placeSizes);
-        var withoutAddedSince = BuildWhere(filter with { AddedSince = null }, placeSizes);
+        var flags = BuildConditions(filter, placeSizes)
+            .GroupBy(c => c.Flag)
+            .ToDictionary(g => g.Key, g => string.Join(" AND ", g.Select(c => c.Sql)));
+
+        // The flags an offer must match to be counted in a group: all but the group's own, plus the group's extra condition.
+        string BuildMatch(string? without = null, string? with = null)
+        {
+            var match = flags.Keys.Where(flag => flag != without).ToList();
+            if (with is not null)
+            {
+                match.Add(with);
+            }
+
+            return match.Count == 0 ? "true" : string.Join(" AND ", match);
+        }
+
+        (string Column, string Match)[] groups =
+        [
+            ("in_total", BuildMatch()),
+            ("in_location", BuildMatch(without: Flag.Location)),
+            ("in_place_size", BuildMatch(without: Flag.PlaceSize)),
+            ("in_place_role", BuildMatch(without: Flag.PlaceRole)),
+            ("in_furnished", BuildMatch(without: Flag.Furnished)),
+            ("in_building_type", BuildMatch(without: Flag.BuildingType)),
+            ("in_condition", BuildMatch(without: Flag.Condition)),
+            ("in_window_frame", BuildMatch(without: Flag.WindowFrame)),
+            ("in_building_material", BuildMatch(without: Flag.BuildingMaterial)),
+            ("in_energy_certificate", BuildMatch(without: Flag.EnergyCertificate)),
+            ("in_rent_to_students", BuildMatch(without: Flag.RentToStudents)),
+            ("in_seller_type", BuildMatch(without: Flag.SellerType)),
+            ("in_attic", BuildMatch(with: "is_attic")),
+            // All the amenities: each one counts on top of the picked ones; any of them: each one counts on its own.
+            ("in_features", filter.FeatureMatch == FeatureMatch.Any ? BuildMatch(without: Flag.Features) : BuildMatch()),
+            ("in_changed", BuildMatch(without: Flag.Changed)),
+            ("in_price_cut", BuildMatch(with: "price_cut")),
+            ("in_price_raised", BuildMatch(with: "price_raised")),
+            ("in_details_fetched", BuildMatch(without: Flag.DetailsFetched)),
+            ("in_rent_source", BuildMatch(without: Flag.RentSource)),
+            ("in_exact_location", BuildMatch(without: Flag.ExactLocation)),
+            ("in_statistics", BuildMatch(without: Flag.Statistics)),
+            ("in_price", BuildMatch(without: Flag.Price)),
+            ("in_price_per_m2", BuildMatch(without: Flag.PricePerM2)),
+            ("in_area", BuildMatch(without: Flag.Area)),
+            ("in_total_cost", BuildMatch(without: Flag.TotalCost)),
+            ("in_added_since", BuildMatch(without: Flag.AddedSince)),
+        ];
+
+        // The price of each change is read once: a change may hold a long description, and every read unpacks it again.
+        // The total cost is the one in the joined monthly cost when it is in PLN, as TotalCost reads it.
         var sql = $$"""
-            SELECT count(*)::int FROM housing.offer o WHERE {{BuildWhere(filter, placeSizes)}};
+            WITH price_change AS MATERIALIZED (
+                SELECT offer_id, changes -> 'price' AS price FROM housing.offer_change
+            ), listed AS MATERIALIZED (
+                SELECT o.id, coalesce(dup.first_offer_id, o.id) AS flat, dup.offer_id IS NOT NULL AS is_later_listing, o.created_at,
+                    o.place_id, o.district_id, p.voivodeship, p.kind AS place_kind, p.population, p.role AS place_role,
+                    o.furnished, o.building_type, o.condition, o.window_frame, o.building_material, o.energy_certificate,
+                    o.rent_to_students, o.seller_type, {{AtticCondition}} AS is_attic, {{DetailsFetchedCondition}} AS details_fetched,
+                    change.offer_id IS NOT NULL AS changed, change.price_cut, change.price_raised,
+                    mc.rent_source, o.location_radius_m = 0 AS exact_location, ex.reason AS exclusion_reason,
+                    {{PricePln}} AS price_pln, {{PricePerM2Pln}} AS price_per_m2_pln, o.area_m2,
+                    CASE WHEN mc.currency = @PriceCurrency THEN mc.total END AS total_cost{{string.Concat(flags.Select(f => $",\n        ({f.Value}) AS {f.Key}"))}}
+                FROM housing.offer o
+                LEFT JOIN housing.offer_duplicate dup ON dup.offer_id = o.id
+                LEFT JOIN housing.place p ON p.id = o.place_id
+                LEFT JOIN housing.monthly_cost mc ON mc.offer_id = o.id
+                LEFT JOIN housing.statistics_exclusion ex ON ex.offer_id = o.id
+                LEFT JOIN (
+                    SELECT offer_id, bool_or({{IsPriceCut}}) AS price_cut, bool_or({{IsPriceRaise}}) AS price_raised
+                    FROM price_change
+                    GROUP BY offer_id
+                ) change ON change.offer_id = o.id
+                WHERE o.removed_at IS NULL
+            ), counted AS MATERIALIZED (
+                SELECT listed.*{{string.Concat(groups.Select(g => $",\n        {g.Match} AND count(*) FILTER (WHERE is_later_listing AND {g.Match}) OVER newer = 0 AS {g.Column}"))}}
+                FROM listed
+                WINDOW newer AS (PARTITION BY flat ORDER BY created_at, id ROWS BETWEEN 1 FOLLOWING AND UNBOUNDED FOLLOWING)
+            ), feature_count AS (
+                SELECT listed_feature.feature, count(*)::int AS listed, count(*) FILTER (WHERE details_fetched)::int AS listed_on_fetched
+                FROM counted
+                JOIN housing.offer_feature listed_feature ON listed_feature.offer_id = counted.id
+                WHERE in_features
+                GROUP BY listed_feature.feature
+            ), counts AS (
+                SELECT 'total' AS facet, NULL::int AS value, count(*)::int AS count FROM counted WHERE in_total
 
-            SELECT p.voivodeship, count(*)::int
-            FROM housing.offer o
-            JOIN housing.place p ON p.id = o.place_id
-            WHERE {{withoutLocation}} AND p.voivodeship IS NOT NULL
-            GROUP BY p.voivodeship;
+                UNION ALL
+                SELECT 'voivodeship', voivodeship, count(*)::int
+                FROM counted
+                WHERE in_location AND voivodeship IS NOT NULL
+                GROUP BY voivodeship
 
-            SELECT count(*)::int FROM housing.offer o WHERE {{withoutLocation}} AND o.place_id IS NULL;
+                UNION ALL
+                SELECT 'without_place', NULL, count(*)::int FROM counted WHERE in_location AND place_id IS NULL
 
-            SELECT counted.id, count(*)::int
-            FROM housing.offer o
-            JOIN housing.district d ON d.id = o.district_id
-            CROSS JOIN LATERAL (VALUES (d.id), (d.parent_id)) AS counted (id)
-            WHERE {{withoutLocation}} AND d.place_id = ANY(@PlaceIds) AND counted.id IS NOT NULL
-            GROUP BY counted.id;
+                UNION ALL
+                SELECT 'district', district.id, count(*)::int
+                FROM counted
+                JOIN housing.district d ON d.id = counted.district_id
+                CROSS JOIN LATERAL (VALUES (d.id), (d.parent_id)) AS district (id)
+                WHERE in_location AND d.place_id = ANY(@PlaceIds) AND district.id IS NOT NULL
+                GROUP BY district.id
 
-            SELECT s.size, count(*)::int
-            FROM housing.offer o
-            JOIN housing.place p ON p.id = o.place_id
-            JOIN unnest(@AllSizes, @AllSizeKinds, @AllSizeMins, @AllSizeMaxes) AS s (size, kind, min, max)
-                ON p.kind = s.kind AND p.population >= s.min AND (s.max IS NULL OR p.population < s.max)
-            WHERE {{withoutSize}}
-            GROUP BY s.size;
+                UNION ALL
+                SELECT 'place_size', s.size, count(*)::int
+                FROM counted
+                JOIN unnest(@AllSizes, @AllSizeKinds, @AllSizeMins, @AllSizeMaxes) AS s (size, kind, min, max)
+                    ON place_kind = s.kind AND population >= s.min AND (s.max IS NULL OR population < s.max)
+                WHERE in_place_size
+                GROUP BY s.size
 
-            SELECT p.role, count(*)::int
-            FROM housing.offer o
-            JOIN housing.place p ON p.id = o.place_id
-            WHERE {{withoutRole}} AND p.role IS NOT NULL
-            GROUP BY p.role;
+                UNION ALL
+                SELECT 'place_role', place_role, count(*)::int
+                FROM counted
+                WHERE in_place_role AND place_role IS NOT NULL
+                GROUP BY place_role
 
-            SELECT o.furnished, count(*)::int
-            FROM housing.offer o
-            WHERE {{withoutFurnished}} AND o.furnished IS NOT NULL
-            GROUP BY o.furnished;
+                UNION ALL
+                SELECT 'furnished', furnished, count(*)::int
+                FROM counted
+                WHERE in_furnished AND furnished IS NOT NULL
+                GROUP BY furnished
 
-            {{BuildStatedCountSql("o.building_type", withoutBuildingType)}}
+                UNION ALL
+                {{BuildStatedCountSql("building_type", "in_building_type")}}
 
-            {{BuildStatedCountSql("o.condition", withoutCondition)}}
+                UNION ALL
+                {{BuildStatedCountSql("condition", "in_condition")}}
 
-            {{BuildStatedCountSql("o.window_frame", withoutWindowFrame)}}
+                UNION ALL
+                {{BuildStatedCountSql("window_frame", "in_window_frame")}}
 
-            {{BuildStatedCountSql("o.building_material", withoutBuildingMaterial)}}
+                UNION ALL
+                {{BuildStatedCountSql("building_material", "in_building_material")}}
 
-            {{BuildStatedCountSql("o.energy_certificate", withoutEnergyCertificate)}}
+                UNION ALL
+                {{BuildStatedCountSql("energy_certificate", "in_energy_certificate")}}
 
-            {{BuildStatedCountSql("o.rent_to_students", withoutRentToStudents)}}
+                UNION ALL
+                {{BuildStatedCountSql("rent_to_students", "in_rent_to_students")}}
 
-            SELECT o.seller_type, count(*)::int
-            FROM housing.offer o
-            WHERE {{withoutSellerType}} AND o.seller_type IS NOT NULL
-            GROUP BY o.seller_type;
+                UNION ALL
+                SELECT 'seller_type', seller_type, count(*)::int
+                FROM counted
+                WHERE in_seller_type AND seller_type IS NOT NULL
+                GROUP BY seller_type
 
-            SELECT count(*)::int FROM housing.offer o WHERE {{withAttic}};
+                UNION ALL
+                SELECT 'attic', NULL, count(*)::int FROM counted WHERE in_attic
 
-            SELECT listed.feature, count(*)::int
-            FROM housing.offer o
-            JOIN housing.offer_feature listed ON listed.offer_id = o.id
-            WHERE {{forFeatures}}
-            GROUP BY listed.feature;
+                UNION ALL
+                SELECT 'feature', feature, listed FROM feature_count
 
-            -- The fetched pages, and the amenities they list: an amenity not listed is not mentioned.
-            SELECT count(*)::int FROM housing.offer o WHERE {{forFeatures}} AND {{DetailsFetchedCondition}};
+                -- The fetched pages, and the amenities they list: an amenity not listed is not mentioned.
+                UNION ALL
+                SELECT 'fetched_for_features', NULL, count(*)::int FROM counted WHERE in_features AND details_fetched
 
-            SELECT listed.feature, count(*)::int
-            FROM housing.offer o
-            JOIN housing.offer_feature listed ON listed.offer_id = o.id
-            WHERE {{forFeatures}} AND {{DetailsFetchedCondition}}
-            GROUP BY listed.feature;
+                UNION ALL
+                SELECT 'feature_on_fetched', feature, listed_on_fetched FROM feature_count
 
-            SELECT {{ChangedCondition}} AS changed, count(*)::int
-            FROM housing.offer o
-            WHERE {{withoutChanged}}
-            GROUP BY 1;
+                UNION ALL
+                SELECT 'changed', changed::int, count(*)::int FROM counted WHERE in_changed GROUP BY changed
 
-            SELECT count(*)::int FROM housing.offer o WHERE {{withPriceCut}};
+                UNION ALL
+                SELECT 'price_cut', NULL, count(*)::int FROM counted WHERE in_price_cut
 
-            SELECT count(*)::int FROM housing.offer o WHERE {{withPriceRaised}};
+                UNION ALL
+                SELECT 'price_raised', NULL, count(*)::int FROM counted WHERE in_price_raised
 
-            SELECT {{DetailsFetchedCondition}} AS fetched, count(*)::int
-            FROM housing.offer o
-            WHERE {{withoutDetailsFetched}}
-            GROUP BY 1;
+                UNION ALL
+                SELECT 'details_fetched', details_fetched::int, count(*)::int FROM counted WHERE in_details_fetched GROUP BY details_fetched
 
-            SELECT mc.rent_source, count(*)::int
-            FROM housing.offer o
-            JOIN housing.monthly_cost mc ON mc.offer_id = o.id
-            WHERE {{withoutRentSource}}
-            GROUP BY mc.rent_source;
+                UNION ALL
+                SELECT 'rent_source', rent_source, count(*)::int
+                FROM counted
+                WHERE in_rent_source AND rent_source IS NOT NULL
+                GROUP BY rent_source
 
-            -- A null: no radius known yet (no detail page).
-            SELECT o.location_radius_m = 0 AS exact, count(*)::int
-            FROM housing.offer o
-            WHERE {{withoutExactLocation}}
-            GROUP BY 1;
+                -- A null: no radius known yet (no detail page).
+                UNION ALL
+                SELECT 'exact_location', exact_location::int, count(*)::int FROM counted WHERE in_exact_location GROUP BY exact_location
 
-            -- A null reason: the statistics count the offer.
-            SELECT ex.reason, count(*)::int
-            FROM housing.offer o
-            LEFT JOIN housing.statistics_exclusion ex ON ex.offer_id = o.id
-            WHERE {{withoutStatistics}}
-            GROUP BY ex.reason;
+                -- A null reason: the statistics count the offer.
+                UNION ALL
+                SELECT 'statistics', exclusion_reason, count(*)::int FROM counted WHERE in_statistics GROUP BY exclusion_reason
 
-            {{BuildHistogramSql(PricePln, withoutPrice)}}
+                {{string.Concat(countAddedSince.Select((_, i) => $"""
 
-            {{BuildHistogramSql(PricePerM2Pln, withoutPricePerM2)}}
+                    UNION ALL
+                    SELECT 'added_since', {i}, count(*)::int FROM counted WHERE in_added_since AND created_at >= @CountAddedSince{i}
+                    """))}}
+            )
+            SELECT facet, value, count, NULL::numeric AS start, NULL::numeric AS width, NULL::numeric AS stop FROM counts
 
-            {{BuildHistogramSql("o.area_m2", withoutArea)}}
+            UNION ALL
+            {{BuildHistogramSql("price_pln", "in_price")}}
 
-            {{BuildHistogramSql(TotalCost, withoutTotalCost)}}
+            UNION ALL
+            {{BuildHistogramSql("price_per_m2_pln", "in_price_per_m2")}}
 
-            {{string.Concat(countAddedSince.Select((_, i) => $"SELECT count(*)::int FROM housing.offer o WHERE {withoutAddedSince} AND o.created_at >= @CountAddedSince{i};\n"))}}
+            UNION ALL
+            {{BuildHistogramSql("area_m2", "in_area")}}
+
+            UNION ALL
+            {{BuildHistogramSql("total_cost", "in_total_cost")}}
             """;
         var parameters = BuildParameters(filter, placeSizes);
         parameters.Add("AllSizes", allSizes.Keys.Select(s => (int)s).ToArray());
@@ -792,81 +867,74 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
         parameters.Add("AllSizeMaxes", allSizes.Values.Select(s => s.Max).ToArray());
         parameters.Add("Widths", HistogramWidths);
         parameters.Add("MinBars", HistogramMinBars);
+        parameters.Add("MaxBars", HistogramMaxBars);
         for (var i = 0; i < countAddedSince.Count; i++)
         {
             parameters.Add($"CountAddedSince{i}", countAddedSince[i]);
         }
 
-        parameters.Add("MaxBars", HistogramMaxBars);
         await using var connection = await db.OpenConnectionAsync(cancellationToken);
-        await using var results = await connection.QueryMultipleAsync(new CommandDefinition(sql, parameters, cancellationToken: cancellationToken));
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+        // The query is one large plan whose estimate passes jit_above_cost, and compiling it took longer (about 250 ms)
+        // than running it.
+        await connection.ExecuteAsync(new CommandDefinition("SET LOCAL jit = off", transaction: transaction, cancellationToken: cancellationToken));
+        var rows = (await connection.QueryAsync<FacetRow>(new CommandDefinition(sql, parameters, transaction, cancellationToken: cancellationToken)))
+            .ToLookup(r => r.Facet);
 
-        var total = await results.ReadSingleAsync<int>();
-        var voivodeships = (await results.ReadAsync<(int Value, int Count)>()).ToDictionary(r => (Voivodeship)r.Value, r => r.Count);
-        var withoutPlace = await results.ReadSingleAsync<int>();
-        var districts = (await results.ReadAsync<(int Id, int Count)>()).ToDictionary(r => r.Id, r => r.Count);
-        var sizes = (await results.ReadAsync<(int Value, int Count)>()).ToDictionary(r => (PlaceSize)r.Value, r => r.Count);
-        var roles = (await results.ReadAsync<(int Value, int Count)>()).ToDictionary(r => (PlaceRole)r.Value, r => r.Count);
-        var furnished = (await results.ReadAsync<(int Value, int Count)>()).ToDictionary(r => (Answer)r.Value, r => r.Count);
-        var notStated = new Dictionary<DetailField, int>();
-        var buildingTypes = await ReadStatedCountsAsync(results, v => (BuildingType)v, notStated, DetailField.BuildingType);
-        var conditions = await ReadStatedCountsAsync(results, v => (Condition)v, notStated, DetailField.Condition);
-        var windowFrames = await ReadStatedCountsAsync(results, v => (OfferWindowFrame)v, notStated, DetailField.WindowFrame);
-        var buildingMaterials = await ReadStatedCountsAsync(results, v => (OfferBuildingMaterial)v, notStated, DetailField.BuildingMaterial);
-        var energyCertificates = await ReadStatedCountsAsync(results, v => (OfferEnergyCertificate)v, notStated, DetailField.EnergyCertificate);
-        var rentToStudents = (await results.ReadAsync<(int? Value, int Count)>())
-            .ToDictionary(r => r.Value is { } answer ? (Answer)answer : Answer.NotStated, r => r.Count);
-        var sellerTypes = (await results.ReadAsync<(int Value, int Count)>()).ToDictionary(r => (OfferSellerType)r.Value, r => r.Count);
-        var attic = await results.ReadSingleAsync<int>();
-        var features = (await results.ReadAsync<(int Value, int Count)>()).ToDictionary(r => (Feature)r.Value, r => r.Count);
-        var fetchedForFeatures = await results.ReadSingleAsync<int>();
-        var listedOnFetched = (await results.ReadAsync<(int Value, int Count)>()).ToDictionary(r => (Feature)r.Value, r => r.Count);
-        var changed = (await results.ReadAsync<(bool Changed, int Count)>()).ToDictionary(r => r.Changed, r => r.Count);
-        var priceCut = await results.ReadSingleAsync<int>();
-        var priceRaised = await results.ReadSingleAsync<int>();
-        var fetched = (await results.ReadAsync<(bool Fetched, int Count)>()).ToDictionary(r => r.Fetched, r => r.Count);
-        var rentSources = (await results.ReadAsync<(int Value, int Count)>()).ToDictionary(r => (RentSource)r.Value, r => r.Count);
-        var pins = (await results.ReadAsync<(bool? Exact, int Count)>()).ToList();
-        var statistics = (await results.ReadAsync<(int? Reason, int Count)>()).ToList();
+        // A row with a null value is a count without a value (e.g. the total) or the group's "not stated" (e.g. no reason).
+        int ReadCount(string facet, int? value = null) => rows[facet].Where(r => r.Value == value).Sum(r => r.Count);
+        Dictionary<T, int> ReadCounts<T>(string facet, Func<int, T> toValue)
+            where T : notnull =>
+            rows[facet].Where(r => r.Value is not null).ToDictionary(r => toValue(r.Value!.Value), r => r.Count);
+
+        var fetchedForFeatures = ReadCount("fetched_for_features");
+        var listedOnFetched = ReadCounts("feature_on_fetched", v => (Feature)v);
         return new OfferFacets
         {
-            Total = total,
-            Voivodeships = voivodeships,
-            WithoutPlace = withoutPlace,
-            Districts = districts,
-            PlaceSizes = sizes,
-            PlaceRoles = roles,
-            Furnished = furnished,
-            BuildingTypes = buildingTypes,
-            Conditions = conditions,
-            WindowFrames = windowFrames,
-            BuildingMaterials = buildingMaterials,
-            EnergyCertificates = energyCertificates,
-            NotStated = notStated,
-            RentToStudents = rentToStudents,
-            SellerTypes = sellerTypes,
-            Attic = attic,
-            Features = features,
+            Total = ReadCount("total"),
+            Voivodeships = ReadCounts("voivodeship", v => (Voivodeship)v),
+            WithoutPlace = ReadCount("without_place"),
+            Districts = ReadCounts("district", v => v),
+            PlaceSizes = ReadCounts("place_size", v => (PlaceSize)v),
+            PlaceRoles = ReadCounts("place_role", v => (PlaceRole)v),
+            Furnished = ReadCounts("furnished", v => (Answer)v),
+            BuildingTypes = ReadCounts("building_type", v => (BuildingType)v),
+            Conditions = ReadCounts("condition", v => (Condition)v),
+            WindowFrames = ReadCounts("window_frame", v => (OfferWindowFrame)v),
+            BuildingMaterials = ReadCounts("building_material", v => (OfferBuildingMaterial)v),
+            EnergyCertificates = ReadCounts("energy_certificate", v => (OfferEnergyCertificate)v),
+            NotStated = new Dictionary<DetailField, int>
+            {
+                [DetailField.BuildingType] = ReadCount("building_type"),
+                [DetailField.Condition] = ReadCount("condition"),
+                [DetailField.WindowFrame] = ReadCount("window_frame"),
+                [DetailField.BuildingMaterial] = ReadCount("building_material"),
+                [DetailField.EnergyCertificate] = ReadCount("energy_certificate"),
+            },
+            RentToStudents = rows["rent_to_students"]
+                .ToDictionary(r => r.Value is { } answer ? (Answer)answer : Answer.NotStated, r => r.Count),
+            SellerTypes = ReadCounts("seller_type", v => (OfferSellerType)v),
+            Attic = ReadCount("attic"),
+            Features = ReadCounts("feature", v => (Feature)v),
             WithoutFeatures = Enum.GetValues<Feature>()
                 .ToDictionary(f => f, f => fetchedForFeatures - listedOnFetched.GetValueOrDefault(f)),
-            Changed = changed.GetValueOrDefault(true),
-            Unchanged = changed.GetValueOrDefault(false),
-            PriceCut = priceCut,
-            PriceRaised = priceRaised,
-            DetailsFetched = fetched.GetValueOrDefault(true),
-            WithoutDetails = fetched.GetValueOrDefault(false),
-            RentSources = rentSources,
-            ExactLocation = pins.Where(r => r.Exact == true).Sum(r => r.Count),
-            ApproximateLocation = pins.Where(r => r.Exact == false).Sum(r => r.Count),
-            UnknownLocation = pins.Where(r => r.Exact is null).Sum(r => r.Count),
-            CountedInStatistics = statistics.Where(r => r.Reason is null).Sum(r => r.Count),
-            ExclusionReasons = statistics.Where(r => r.Reason is not null)
-                .ToDictionary(r => (StatisticsExclusionReason)r.Reason!.Value, r => r.Count),
-            Price = ReadHistogram(await results.ReadAsync<HistogramRow>()),
-            PricePerM2 = ReadHistogram(await results.ReadAsync<HistogramRow>()),
-            AreaM2 = ReadHistogram(await results.ReadAsync<HistogramRow>()),
-            TotalCost = ReadHistogram(await results.ReadAsync<HistogramRow>()),
-            AddedSince = await ReadCountsAsync(results, countAddedSince.Count),
+            Changed = ReadCount("changed", 1),
+            Unchanged = ReadCount("changed", 0),
+            PriceCut = ReadCount("price_cut"),
+            PriceRaised = ReadCount("price_raised"),
+            DetailsFetched = ReadCount("details_fetched", 1),
+            WithoutDetails = ReadCount("details_fetched", 0),
+            RentSources = ReadCounts("rent_source", v => (RentSource)v),
+            ExactLocation = ReadCount("exact_location", 1),
+            ApproximateLocation = ReadCount("exact_location", 0),
+            UnknownLocation = ReadCount("exact_location"),
+            CountedInStatistics = ReadCount("statistics"),
+            ExclusionReasons = ReadCounts("statistics", v => (StatisticsExclusionReason)v),
+            Price = ReadHistogram(rows["price_pln"]),
+            PricePerM2 = ReadHistogram(rows["price_per_m2_pln"]),
+            AreaM2 = ReadHistogram(rows["area_m2"]),
+            TotalCost = ReadHistogram(rows["total_cost"]),
+            AddedSince = countAddedSince.Select((_, i) => ReadCount("added_since", i)).ToList(),
         };
     }
 
@@ -879,41 +947,46 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
 
     private const int HistogramMaxBars = 30;
 
+    // The buckets of a column of "counted" (CountFacetsAsync) for the offers of a group, as facet rows named after the column.
     // The scale spans the usual values (Tukey's fences: from Q1 - 1.5 * IQR to Q3 + 1.5 * IQR, within the lowest
     // and the highest value), so a few extreme offers do not squeeze the rest into one bar; the values beyond the
     // fences fall into the first and the last bar. The width is the narrowest round one that fits in the bars.
-    private static string BuildHistogramSql(string value, string where) => $$"""
-        WITH v AS (
-            SELECT {{value}} AS value FROM housing.offer o WHERE {{where}} AND {{value}} IS NOT NULL
-        ), q AS (
-            SELECT percentile_cont(0.25) WITHIN GROUP (ORDER BY value)::numeric AS q1,
-                percentile_cont(0.75) WITHIN GROUP (ORDER BY value)::numeric AS q3,
-                min(value) AS lowest, max(value) AS highest,
-                least(@MaxBars, greatest(@MinBars, ceil(2 * cbrt(count(*))))) AS bars
-            FROM v
-        ), r AS (
-            SELECT greatest(q.lowest, q.q1 - 1.5 * (q.q3 - q.q1)) AS low,
-                least(q.highest, q.q3 + 1.5 * (q.q3 - q.q1)) AS high,
-                q.bars
-            FROM q
-        ), s AS (
-            SELECT floor(r.low / w.width) * w.width AS start, w.width,
-                greatest(ceil(r.high / w.width), floor(r.low / w.width) + 1) * w.width AS stop
-            -- A range too wide for every round width (e.g. a price typed in millions) gets a plain one.
-            FROM r, LATERAL (
-                SELECT coalesce(min(c), ceil((r.high - r.low) / r.bars::numeric)) AS width
-                FROM unnest(@Widths) AS c
-                WHERE (r.high - r.low) / c <= r.bars) w
-        )
-        SELECT s.start, s.width, s.stop,
-            least(greatest(floor((v.value - s.start) / s.width), 0), (s.stop - s.start) / s.width - 1)::int AS bucket,
-            count(*)::int AS count
-        FROM v, s
-        GROUP BY s.start, s.width, s.stop, bucket
-        ORDER BY bucket;
+    private static string BuildHistogramSql(string column, string group) => $$"""
+        SELECT '{{column}}', bucket, count, start, width, stop
+        FROM (
+            WITH v AS (
+                SELECT {{column}} AS value FROM counted WHERE {{group}} AND {{column}} IS NOT NULL
+            ), q AS (
+                SELECT percentile_cont(0.25) WITHIN GROUP (ORDER BY value)::numeric AS q1,
+                    percentile_cont(0.75) WITHIN GROUP (ORDER BY value)::numeric AS q3,
+                    min(value) AS lowest, max(value) AS highest,
+                    least(@MaxBars, greatest(@MinBars, ceil(2 * cbrt(count(*))))) AS bars
+                FROM v
+            ), r AS (
+                SELECT greatest(q.lowest, q.q1 - 1.5 * (q.q3 - q.q1)) AS low,
+                    least(q.highest, q.q3 + 1.5 * (q.q3 - q.q1)) AS high,
+                    q.bars
+                FROM q
+            ), s AS MATERIALIZED (
+                -- Materialized, so the scale is worked out once and not again for every value.
+                SELECT floor(r.low / w.width) * w.width AS start, w.width,
+                    greatest(ceil(r.high / w.width), floor(r.low / w.width) + 1) * w.width AS stop
+                -- A range too wide for every round width (e.g. a price typed in millions) gets a plain one.
+                FROM r, LATERAL (
+                    SELECT coalesce(min(c), ceil((r.high - r.low) / r.bars::numeric)) AS width
+                    FROM unnest(@Widths) AS c
+                    WHERE (r.high - r.low) / c <= r.bars) w
+            )
+            SELECT s.start, s.width, s.stop,
+                least(greatest(floor((v.value - s.start) / s.width), 0), (s.stop - s.start) / s.width - 1)::int AS bucket,
+                count(*)::int AS count
+            FROM v, s
+            GROUP BY s.start, s.width, s.stop, bucket
+        ) histogram
         """;
 
-    private static Histogram? ReadHistogram(IEnumerable<HistogramRow> rows)
+    // The rows of BuildHistogramSql: the value is the bucket.
+    private static Histogram? ReadHistogram(IEnumerable<FacetRow> rows)
     {
         var buckets = rows.ToList();
         if (buckets.Count == 0)
@@ -921,38 +994,18 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
             return null;
         }
 
-        var (start, width, stop) = (buckets[0].Start, buckets[0].Width, buckets[0].Stop);
+        var (start, width, stop) = (buckets[0].Start!.Value, buckets[0].Width!.Value, buckets[0].Stop!.Value);
         var counts = new int[(int)((stop - start) / width)];
         foreach (var bucket in buckets)
         {
-            counts[bucket.Bucket] = bucket.Count;
+            counts[bucket.Value!.Value] = bucket.Count;
         }
 
         return new Histogram(start, width, counts);
     }
 
-    // The counts of BuildStatedCountSql: by value, and the "not stated" ones (a null value) into notStated.
-    private static async Task<Dictionary<T, int>> ReadStatedCountsAsync<T>(
-        SqlMapper.GridReader results, Func<int, T> toValue, Dictionary<DetailField, int> notStated, DetailField attribute)
-        where T : notnull
-    {
-        var rows = (await results.ReadAsync<(int? Value, int Count)>()).ToList();
-        notStated[attribute] = rows.Where(r => r.Value is null).Sum(r => r.Count);
-        return rows.Where(r => r.Value is not null).ToDictionary(r => toValue(r.Value!.Value), r => r.Count);
-    }
-
-    private static async Task<List<int>> ReadCountsAsync(SqlMapper.GridReader results, int count)
-    {
-        var counts = new List<int>(count);
-        for (var i = 0; i < count; i++)
-        {
-            counts.Add(await results.ReadSingleAsync<int>());
-        }
-
-        return counts;
-    }
-
-    private sealed record HistogramRow(decimal Start, decimal Width, decimal Stop, int Bucket, int Count);
+    // A row of CountFacetsAsync: a count of a group, by value; a histogram bucket also has its histogram's scale.
+    private sealed record FacetRow(string Facet, int? Value, int Count, decimal? Start, decimal? Width, decimal? Stop);
 
     public async Task<IReadOnlyList<StatisticsRow>> ListStatisticsRowsAsync(
         OfferFilter filter, IReadOnlyList<PopulationRange> placeSizes, CancellationToken cancellationToken)
@@ -1044,90 +1097,95 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
     }
 
     // Only the filters in use become conditions, so the plain list stays a plain query.
-    private static string BuildFilterWhere(OfferFilter filter, IReadOnlyList<PopulationRange> placeSizes)
+    private static string BuildFilterWhere(OfferFilter filter, IReadOnlyList<PopulationRange> placeSizes) =>
+        string.Join(" AND ", BuildConditions(filter, placeSizes).Select(c => c.Sql).Prepend("o.removed_at IS NULL"));
+
+    // The filter's conditions, each with the flag the facet counts know it by (see CountFacetsAsync).
+    private static List<FilterCondition> BuildConditions(OfferFilter filter, IReadOnlyList<PopulationRange> placeSizes)
     {
-        var conditions = new List<string> { "o.removed_at IS NULL" };
+        var conditions = new List<FilterCondition>();
+        void Add(string flag, string sql) => conditions.Add(new FilterCondition(flag, sql.Trim()));
 
         var byPlace = filter.Voivodeships.Count > 0 || filter.PlaceIds.Count > 0 || filter.DistrictIds.Count > 0 || filter.NeighborhoodIds.Count > 0;
         if (byPlace && filter.WithoutPlace)
         {
-            conditions.Add($"({LocationCondition.Trim()} OR o.place_id IS NULL)");
+            Add(Flag.Location, $"({LocationCondition.Trim()} OR o.place_id IS NULL)");
         }
         else if (byPlace)
         {
-            conditions.Add(LocationCondition);
+            Add(Flag.Location, LocationCondition);
         }
         else if (filter.WithoutPlace)
         {
-            conditions.Add("o.place_id IS NULL");
+            Add(Flag.Location, "o.place_id IS NULL");
         }
 
         if (placeSizes.Count > 0)
         {
-            conditions.Add(PlaceSizeCondition);
+            Add(Flag.PlaceSize, PlaceSizeCondition);
         }
 
         if (filter.PlaceRoles.Count > 0)
         {
-            conditions.Add(PlaceRoleCondition);
+            Add(Flag.PlaceRole, PlaceRoleCondition);
         }
 
         if (filter.PriceMin is not null)
         {
-            conditions.Add($"{PricePln} >= @PriceMin");
+            Add(Flag.Price, $"{PricePln} >= @PriceMin");
         }
 
         if (filter.PriceMax is not null)
         {
-            conditions.Add($"{PricePln} <= @PriceMax");
+            Add(Flag.Price, $"{PricePln} <= @PriceMax");
         }
 
         if (filter.PricePerM2Min is not null)
         {
-            conditions.Add($"round({PricePerM2Pln}, 2) >= @PricePerM2Min");
+            Add(Flag.PricePerM2, $"round({PricePerM2Pln}, 2) >= @PricePerM2Min");
         }
 
         if (filter.PricePerM2Max is not null)
         {
-            conditions.Add($"round({PricePerM2Pln}, 2) <= @PricePerM2Max");
+            Add(Flag.PricePerM2, $"round({PricePerM2Pln}, 2) <= @PricePerM2Max");
         }
 
         if (filter.TotalCostMin is not null)
         {
-            conditions.Add($"{TotalCost} >= @TotalCostMin");
+            Add(Flag.TotalCost, $"{TotalCost} >= @TotalCostMin");
         }
 
         if (filter.TotalCostMax is not null)
         {
-            conditions.Add($"{TotalCost} <= @TotalCostMax");
+            Add(Flag.TotalCost, $"{TotalCost} <= @TotalCostMax");
         }
 
         if (filter.AreaMin is not null)
         {
-            conditions.Add("o.area_m2 >= @AreaMin");
+            Add(Flag.Area, "o.area_m2 >= @AreaMin");
         }
 
         if (filter.AreaMax is not null)
         {
-            conditions.Add("o.area_m2 <= @AreaMax");
+            Add(Flag.Area, "o.area_m2 <= @AreaMax");
         }
 
         if (filter.Rooms.Count > 0 && filter.RoomsMin is not null)
         {
-            conditions.Add("(o.rooms = ANY(@Rooms) OR o.rooms >= @RoomsMin)");
+            Add(Flag.Rooms, "(o.rooms = ANY(@Rooms) OR o.rooms >= @RoomsMin)");
         }
         else if (filter.Rooms.Count > 0)
         {
-            conditions.Add("o.rooms = ANY(@Rooms)");
+            Add(Flag.Rooms, "o.rooms = ANY(@Rooms)");
         }
         else if (filter.RoomsMin is not null)
         {
-            conditions.Add("o.rooms >= @RoomsMin");
+            Add(Flag.Rooms, "o.rooms >= @RoomsMin");
         }
 
         if (filter.Furnished.Count > 0)
         {
-            conditions.Add("o.furnished = ANY(@Furnished)");
+            Add(Flag.Furnished, "o.furnished = ANY(@Furnished)");
         }
 
         AddDetailFieldCondition(conditions, filter, DetailField.BuildingType, filter.BuildingTypes.Count);
@@ -1141,130 +1199,167 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
         var studentsNotStated = filter.RentToStudents.Contains(Answer.NotStated);
         if (studentsStated && studentsNotStated)
         {
-            conditions.Add($"(o.rent_to_students = ANY(@RentToStudents) OR {BuildNotStatedCondition("o.rent_to_students")})");
+            Add(Flag.RentToStudents, $"(o.rent_to_students = ANY(@RentToStudents) OR {BuildNotStatedCondition("o.rent_to_students")})");
         }
         else if (studentsStated)
         {
-            conditions.Add("o.rent_to_students = ANY(@RentToStudents)");
+            Add(Flag.RentToStudents, "o.rent_to_students = ANY(@RentToStudents)");
         }
         else if (studentsNotStated)
         {
-            conditions.Add(BuildNotStatedCondition("o.rent_to_students"));
+            Add(Flag.RentToStudents, BuildNotStatedCondition("o.rent_to_students"));
         }
 
         if (filter.SellerTypes.Count > 0)
         {
-            conditions.Add("o.seller_type = ANY(@SellerTypes)");
+            Add(Flag.SellerType, "o.seller_type = ANY(@SellerTypes)");
         }
 
         if (filter.BuildYearMin is not null)
         {
-            conditions.Add("o.build_year >= @BuildYearMin");
+            Add(Flag.BuildYear, "o.build_year >= @BuildYearMin");
         }
 
         if (filter.BuildYearMax is not null)
         {
-            conditions.Add("o.build_year <= @BuildYearMax");
+            Add(Flag.BuildYear, "o.build_year <= @BuildYearMax");
         }
 
         if (filter.FloorMin is not null)
         {
-            conditions.Add($"{FloorNumber} >= @FloorMin");
+            Add(Flag.Floor, $"{FloorNumber} >= @FloorMin");
         }
 
         if (filter.FloorMax is not null)
         {
-            conditions.Add($"{FloorNumber} <= @FloorMax");
+            Add(Flag.Floor, $"{FloorNumber} <= @FloorMax");
         }
 
         if (filter.Attic)
         {
-            conditions.Add("o.floor_position = @AtticPosition");
+            Add(Flag.Attic, AtticCondition);
         }
 
         if (filter.Features.Count > 0)
         {
-            conditions.Add(filter.FeatureMatch == FeatureMatch.Any ? AnyFeatureCondition : AllFeaturesCondition);
+            Add(Flag.Features, filter.FeatureMatch == FeatureMatch.Any ? AnyFeatureCondition : AllFeaturesCondition);
         }
 
         if (filter.WithoutFeatures.Count > 0)
         {
-            conditions.Add(WithoutFeaturesCondition);
+            Add(Flag.WithoutFeatures, WithoutFeaturesCondition);
         }
 
         if (filter.AddedSince is not null)
         {
-            conditions.Add("o.created_at >= @AddedSince");
+            Add(Flag.AddedSince, "o.created_at >= @AddedSince");
         }
 
         if (filter.ExcludeOffer is not null)
         {
-            conditions.Add("o.id <> @ExcludeOffer");
+            Add(Flag.ExcludeOffer, "o.id <> @ExcludeOffer");
         }
 
         if (filter.Changed is { } changed)
         {
-            conditions.Add(changed ? ChangedCondition : $"NOT {ChangedCondition}");
+            Add(Flag.Changed, changed ? ChangedCondition : $"NOT {ChangedCondition}");
         }
 
         if (filter.PriceCut)
         {
-            conditions.Add(PriceCutCondition);
+            Add(Flag.PriceCut, PriceCutCondition);
         }
 
         if (filter.PriceRaised)
         {
-            conditions.Add(PriceRaisedCondition);
+            Add(Flag.PriceRaised, PriceRaisedCondition);
         }
 
         if (filter.DetailsFetched is { } detailsFetched)
         {
-            conditions.Add(detailsFetched ? DetailsFetchedCondition : $"NOT {DetailsFetchedCondition}");
+            Add(Flag.DetailsFetched, detailsFetched ? DetailsFetchedCondition : $"NOT {DetailsFetchedCondition}");
         }
 
         if (filter.RentSources.Count > 0)
         {
-            conditions.Add(RentSourceCondition);
+            Add(Flag.RentSource, RentSourceCondition);
         }
 
         if (filter.ExactLocation is { } exact)
         {
-            conditions.Add(exact ? "o.location_radius_m = 0" : "o.location_radius_m > 0");
+            Add(Flag.ExactLocation, exact ? "o.location_radius_m = 0" : "o.location_radius_m > 0");
         }
 
         if (filter.CountedInStatistics && filter.ExclusionReasons.Count > 0)
         {
-            conditions.Add($"(NOT {ExcludedCondition} OR {ExclusionReasonCondition.Trim()})");
+            Add(Flag.Statistics, $"(NOT {ExcludedCondition} OR {ExclusionReasonCondition.Trim()})");
         }
         else if (filter.CountedInStatistics)
         {
-            conditions.Add($"NOT {ExcludedCondition}");
+            Add(Flag.Statistics, $"NOT {ExcludedCondition}");
         }
         else if (filter.ExclusionReasons.Count > 0)
         {
-            conditions.Add(ExclusionReasonCondition);
+            Add(Flag.Statistics, ExclusionReasonCondition);
         }
 
-        return string.Join(" AND ", conditions.Select(c => c.Trim()));
+        return conditions;
     }
 
     // Offers with any of the picked values, or, with the attribute in NotStated, a fetched page that does not state it.
-    private static void AddDetailFieldCondition(List<string> conditions, OfferFilter filter, DetailField field, int pickedValues)
+    private static void AddDetailFieldCondition(List<FilterCondition> conditions, OfferFilter filter, DetailField field, int pickedValues)
     {
-        var (column, values) = GetColumn(field);
+        var (column, values, flag) = GetColumn(field);
         var notStated = filter.NotStated.Contains(field);
         if (pickedValues > 0 && notStated)
         {
-            conditions.Add($"({column} = ANY({values}) OR {BuildNotStatedCondition(column)})");
+            conditions.Add(new FilterCondition(flag, $"({column} = ANY({values}) OR {BuildNotStatedCondition(column)})"));
         }
         else if (pickedValues > 0)
         {
-            conditions.Add($"{column} = ANY({values})");
+            conditions.Add(new FilterCondition(flag, $"{column} = ANY({values})"));
         }
         else if (notStated)
         {
-            conditions.Add(BuildNotStatedCondition(column));
+            conditions.Add(new FilterCondition(flag, BuildNotStatedCondition(column)));
         }
+    }
+
+    private sealed record FilterCondition(string Flag, string Sql);
+
+    // The SQL names of the filter's flags: the facet groups leave out their own flag by this name (CountFacetsAsync).
+    private static class Flag
+    {
+        public const string Location = "matches_location";
+        public const string PlaceSize = "matches_place_size";
+        public const string PlaceRole = "matches_place_role";
+        public const string Price = "matches_price";
+        public const string PricePerM2 = "matches_price_per_m2";
+        public const string TotalCost = "matches_total_cost";
+        public const string Area = "matches_area";
+        public const string Rooms = "matches_rooms";
+        public const string Furnished = "matches_furnished";
+        public const string BuildingType = "matches_building_type";
+        public const string Condition = "matches_condition";
+        public const string WindowFrame = "matches_window_frame";
+        public const string BuildingMaterial = "matches_building_material";
+        public const string EnergyCertificate = "matches_energy_certificate";
+        public const string RentToStudents = "matches_rent_to_students";
+        public const string SellerType = "matches_seller_type";
+        public const string BuildYear = "matches_build_year";
+        public const string Floor = "matches_floor";
+        public const string Attic = "matches_attic";
+        public const string Features = "matches_features";
+        public const string WithoutFeatures = "matches_without_features";
+        public const string AddedSince = "matches_added_since";
+        public const string ExcludeOffer = "matches_exclude_offer";
+        public const string Changed = "matches_changed";
+        public const string PriceCut = "matches_price_cut";
+        public const string PriceRaised = "matches_price_raised";
+        public const string DetailsFetched = "matches_details_fetched";
+        public const string RentSource = "matches_rent_source";
+        public const string ExactLocation = "matches_exact_location";
+        public const string Statistics = "matches_statistics";
     }
 
     public async Task<OfferListItem?> GetAsync(int id, CancellationToken cancellationToken)
