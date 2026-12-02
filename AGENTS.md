@@ -223,6 +223,8 @@ Update the matching file in the same change that makes it outdated:
   The `master` ruleset requires the CI jobs `backend`, `frontend` and `api-types` to pass
   and the branch to be up to date with `master`.
 - Unfinished functionality is merged behind a feature flag, never left on a long-lived branch.
+- Break glass: while GitHub is down, the local `master` is the trunk and changes are squashed into it locally;
+  only the maintainer decides to break the glass (ADR 0001, docs/disaster-recovery.md D).
 - Rationale: docs/adr/0001-use-trunk-based-development.md.
 - Keep changes small and focused; one concern per commit.
 - Use Conventional Commits (`feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`).
@@ -308,9 +310,13 @@ Update the matching file in the same change that makes it outdated:
   (`ghcr.io/maydev09/bastion:<commit>`): deploy = `sudo deploy/update.sh` (waits for the CI image of the newest
   `master`, backs up, fast-forwards, runs `server-setup.sh`, waits until the app answers), rollback =
   `git checkout <commit>` + restart. Run Compose there only through `deploy/compose.sh`.
+  Break glass, only while GitHub is down: `scripts/break-glass.sh deploy <user@server>` deploys the local `master`
+  without GitHub (CI's checks and image on this machine, sent over SSH, `deploy/update.sh --local <commit>`), and
+  `scripts/break-glass.sh push` pushes it to GitHub once it works (docs/disaster-recovery.md, D).
 - Backups (ADR 0020): `deploy/backup.sh` dumps the database nightly (`bastion-backup.timer`) and on
   demand (`systemctl start bastion-backup`); `scripts/backup-pull.sh <user@server>` copies the dumps to another machine.
 - Image: `docker build -t bastion .` (frontend, backend and Playwright Firefox in one image, ADR 0011).
+- CI's checks: `scripts/check.sh backend|frontend|api-types` (what each CI job runs; also used by break glass).
 - CI (`.github/workflows/ci.yml`) runs the backend build, migrations on a fresh database and tests, frontend lint, tests and
   build, and fails when the committed OpenAPI document or `schema.ts` is out of date.
   The `image` job builds the Docker image on pull requests and publishes it on master.

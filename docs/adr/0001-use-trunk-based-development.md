@@ -22,6 +22,11 @@ We use trunk-based development with `master` as the trunk.
 - Unfinished functionality is merged early and hidden behind a feature flag
   instead of being kept on a long-lived branch.
 - Releases are cut from `master`.
+- **Break glass** (added 2026-12-02): when GitHub is down and a change cannot wait, the local
+  `master` of the maintainer's machine is the trunk. Changes are squashed into it as pull requests
+  would be, checked and deployed by `scripts/break-glass.sh deploy` (the same checks and image as CI),
+  and pushed to GitHub's `master` by `scripts/break-glass.sh push`, which switches the branch
+  protection off only for that push. Procedure: `docs/disaster-recovery.md`, section D.
 
 ## Alternatives considered
 
@@ -39,3 +44,6 @@ We use trunk-based development with `master` as the trunk.
 - `master` must be protected: pull requests and a green CI build are required.
 - We need a feature flag mechanism early, so that half-finished work can be merged safely.
 - Every pull request must keep `master` releasable, so CI (build + tests) is a prerequisite.
+- GitHub is a single point of failure for merging and deploying; break glass covers its outages
+  without a second forge. Changes shipped that way have no pull request, only their commits, and are
+  reviewed locally before they are squashed.

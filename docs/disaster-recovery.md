@@ -2,7 +2,7 @@
 
 How to get the production data back from a dump, and how to test that a dump can be restored
 (ADR 0020). Sections A and B run on the server, from `/opt/bastion`, as the admin who set it up;
-do not start an import while you restore. Section C runs on any other machine.
+do not start an import while you restore. Sections C and D run on another machine.
 
 ## Which dump
 
@@ -89,3 +89,30 @@ Imports fail there: the machine has no VPN container.
 
 Clean up: stop the app (`Ctrl+C`), then `docker compose -p bastion-restore down --volumes`.
 Always with `-p bastion-restore`: without it the command deletes the local development database.
+
+## D. Break glass: GitHub is down and a change cannot wait
+
+The normal way needs GitHub: a pull request, CI's checks and image, the registry. When GitHub
+Actions or the registry is down (check https://www.githubstatus.com) and a change cannot wait,
+break the glass (ADR 0001). Otherwise wait and use the normal way.
+
+On your machine, with Docker, the .NET SDK and Node:
+
+1. Bring the local `master` up to date while GitHub still answers: `git switch master && git merge origin/master`.
+2. Make each change on its own branch as usual, review it locally, then squash it into the local
+   `master` with a Conventional Commits message, as a pull request would:
+   `git switch master && git merge --squash fix-<name> && git commit`.
+3. Deploy the local `master`: `scripts/break-glass.sh deploy <user>@<server>`. It runs CI's checks
+   and builds CI's image on this machine, then runs the normal update on the server (backup
+   included) with that image. Repeat 2 and 3 for every further change.
+4. Once GitHub works again (Actions included): `scripts/break-glass.sh push`. It switches the
+   ruleset `protect-master` off, pushes the local `master` to GitHub and switches the ruleset on
+   again, also when the push fails. CI then checks the same commits and publishes the image of the
+   commit the server already runs, so there is nothing to deploy. Check that CI is green.
+
+Until step 4, `deploy/update.sh` without `--local` refuses to run: the server runs a commit that is
+not on GitHub's `master`, and updating would drop it. To drop it on purpose, roll back as the
+refusal says. The deployed commit is kept on the server as `refs/deploy/<commit>` in `/opt/bastion`.
+
+If `push` ends with "Could not switch protect-master on again", switch it on by hand at the link it
+prints: GitHub, repository settings, Rules, Rulesets, `protect-master`, Enforcement status Active.
