@@ -355,8 +355,7 @@
     "notStatedHint": "„Nie podano” to oferty z pobranymi szczegółami, w których ogłoszeniodawca tego nie wpisał.",
     "attic": "Poddasze (bez numeru piętra)",
     "priceRaised": "Cena podniesiona",
-    "featureWithout": "bez wzmianki",
-    "chipWithout": "bez wzmianki: {{name}}",
+    "chipWithout": "{{name}}: nie podano",
     "locationExact": "Dokładny punkt",
     "locationApproximate": "Przybliżona lokalizacja",
     "rentSourceTitle": "Skąd czynsz",
@@ -389,12 +388,18 @@
     "showOffersAny": "Pokaż oferty",
     "showAll": "Pokaż wszystkie ({{count}})",
     "showFewer": "Pokaż mniej",
-    "excludeFeature": "Strona nie wspomina: {{name}}",
+    "excludeFeature": "Nie podano: {{name}}",
     "placeSection": "Miejscowość",
     "placeInfo": "Wielkość według liczby mieszkańców i progów z ustawień. Funkcja to najwyższa siedziba, jaką miejscowość pełni.",
-    "featuresInfo": "Pole: oferta ma udogodnienie. Przycisk obok: strona oferty o nim nie wspomina. Portal wymienia tylko to, co mieszkanie ma, więc to nie znaczy „nie ma”.",
+    "featuresInfo": "✓ zostawia oferty, które mają udogodnienie. ? zostawia te, które go nie podają: portal wymienia tylko to, co mieszkanie ma, więc „nie podano” nie znaczy „nie ma”.",
     "sellerInfo": "Kto wystawia: typ konta ogłoszeniodawcy na portalu. „Nie podano” przy studentach to oferty ze szczegółami, które o tym milczą.",
-    "sellerType": "Kto wystawia"
+    "sellerType": "Kto wystawia",
+    "featureHas": "Ma: {{name}}",
+    "pickAll": "wszystkie",
+    "pickNone": "odznacz",
+    "pickAllIn": "Zaznacz wszystkie: {{category}}",
+    "pickNoneIn": "Odznacz wszystkie: {{category}}",
+    "priceChange": "Zmiana ceny"
   },
   "detail": {
     "back": "Wszystkie oferty",
@@ -760,7 +765,8 @@
     "filters": "pokaż / ukryj filtry",
     "neighbor": "poprzednia / następna oferta z listy",
     "back": "wróć do listy",
-    "help": "ta ściąga"
+    "help": "ta ściąga",
+    "moreFilters": "otwórz więcej filtrów"
   },
   "market": {
     "title": "Na tle rynku",
@@ -797,10 +803,11 @@
     "sections": "Oferta musi pasować do wszystkich sekcji, w których coś ustawisz: np. do lokalizacji i do ceny, i do liczby pokoi.",
     "choices": "W jednej grupie opcji wystarczy jedna z zaznaczonych: Gdańsk lub Gdynia, 2 lub 3 pokoje, do zamieszkania lub „nie podano”. W Lokalizacji dotyczy to miejscowości, województw i ofert bez przypisanej miejscowości; w Statystykach ofert liczonych i pominiętych. Różne grupy jednej sekcji (np. Stan i Okna) muszą pasować naraz.",
     "districts": "Dzielnica zawęża swoją miejscowość: Warszawa z Mokotowem to tylko Mokotów, a inna zaznaczona miejscowość zostaje w całości. Osiedle tak samo zawęża swoją dzielnicę. Lista osiedli pokazuje osiedla zaznaczonych dzielnic, a bez dzielnicy wszystkie. Nazwy dzielnic i osiedli pochodzą z portalu, a wiele miejscowości ich nie ma.",
-    "features": "Udogodnienia z ptaszkiem muszą być wszystkie naraz; przełącznikiem „dowolne” wystarczy jedno z nich. Krzyżyk (drugie kliknięcie) zostawia tylko oferty, których strona o tym udogodnieniu nie wspomina; każdy krzyżyk musi być spełniony.",
+    "features": "Udogodnienia z ✓ muszą być wszystkie naraz; przełącznikiem „dowolne” wystarczy jedno z nich. ? przy udogodnieniu zostawia tylko oferty, które go nie podają; każdy taki wybór musi być spełniony.",
     "ranges": "Cena, razem z czynszem, cena za m² i metraż to zakres od–do; kliknięcie słupka na wykresie ustawia jego zakres, a drugie kliknięcie innego słupka go rozszerza.",
     "history": "W Historii zmian „Zmiany oferty”, „Cena obniżona” i „Cena podniesiona” muszą być spełnione naraz.",
-    "counts": "Liczba przy opcji mówi, ile ofert pokaże lista po jej zaznaczeniu, przy pozostałych filtrach bez zmian."
+    "counts": "Liczba przy opcji mówi, ile ofert pokaże lista po jej zaznaczeniu, przy pozostałych filtrach bez zmian.",
+    "more": "Rzadsze filtry są w oknie „Więcej filtrów”: zmiany w nim działają po kliknięciu „Pokaż”. Pinezka przenosi sekcję do panelu, gdzie działa od razu, jak reszta panelu."
   },
   "viewSwitch": {
     "label": "Widok",

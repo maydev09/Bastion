@@ -49,8 +49,15 @@ export type Choice = {
   checked: boolean;
   onChange: (checked: boolean) => void;
   count?: number;
-  // An amenity: the button beside the box asks for offers whose page does not mention it; count is theirs.
-  exclude?: { pressed: boolean; onChange: (pressed: boolean) => void; count?: number };
+};
+
+// An amenity: offers that have it, or offers whose page does not state it (a page lists only what a flat has). At most
+// one of the two is picked; each carries its count.
+export type AmenityRow = {
+  key: string;
+  label: string;
+  has: { picked: boolean; onChange: (picked: boolean) => void; count?: number };
+  notStated: { picked: boolean; onChange: (picked: boolean) => void; count?: number };
 };
 
 export type FilterGroup =
@@ -58,8 +65,21 @@ export type FilterGroup =
       kind: "choices";
       title?: string;
       choices: Choice[];
-      // Ticks or unticks all the group's boxes, e.g. an amenity category.
-      pickAll?: { checked: boolean; indeterminate: boolean; onChange: () => void };
+    }
+  // An amenity category; pickAll asks for every amenity of it, or takes them all back.
+  | {
+      kind: "amenities";
+      title: string;
+      rows: AmenityRow[];
+      pickAll: { allPicked: boolean; onChange: () => void };
+    }
+  // One choice of a few, "any" included, e.g. an exact or an approximate pin.
+  | {
+      kind: "radio";
+      title: string;
+      options: { value: string; label: string; count?: number }[];
+      value: string;
+      onChange: (value: string) => void;
     }
   // An ordered scale shown whole as joined buttons, e.g. energy classes from A+ to G.
   | { kind: "scale"; title: string; choices: Choice[] }
@@ -90,8 +110,8 @@ export type FilterSection = {
   // How many of its filters are set.
   count: number;
   groups: FilterGroup[];
-  // The filter without this section's choices.
-  cleared: Partial<OfferFilter>;
+  // The given filter without this section's choices; several sections clear one after another.
+  clear: (filter: OfferFilter) => OfferFilter;
 };
 
 // The sections of "more filters" for this filter; set changes it (the dialog's draft, or the list itself for a pinned
@@ -134,20 +154,28 @@ export function useMoreSections(
     onChange: (on) => set({ notStated: toggle(filter.notStated, field, on) }),
     count: countOf(facets?.notStated, field),
   });
-  // A yes/no filter as two boxes; ticking one unticks the other, as both together would mean no filter.
-  const yesNoChoices = (
+  // A yes/no filter as one choice of three: any (no filter, counting both), yes or no.
+  const yesNoRadio = (
+    title: string,
     value: boolean | null,
     pick: (value: boolean | null) => void,
     labels: [string, string],
     counts: [number | undefined, number | undefined],
-  ): Choice[] =>
-    ([true, false] as const).map((option, index) => ({
-      key: String(option),
-      label: labels[index],
-      checked: value === option,
-      onChange: (on) => pick(on ? option : null),
-      count: facets ? (counts[index] ?? 0) : undefined,
-    }));
+  ): FilterGroup => ({
+    kind: "radio",
+    title,
+    value: value == null ? "any" : String(value),
+    onChange: (picked) => pick(picked === "any" ? null : picked === "true"),
+    options: [
+      {
+        value: "any",
+        label: t("filters.any"),
+        count: facets ? (counts[0] ?? 0) + (counts[1] ?? 0) : undefined,
+      },
+      { value: "true", label: labels[0], count: facets ? (counts[0] ?? 0) : undefined },
+      { value: "false", label: labels[1], count: facets ? (counts[1] ?? 0) : undefined },
+    ],
+  });
 
   // "5 000–20 000": from the lower threshold up to, but not including, the upper one, as on the histograms.
   const populationOf = (size: PlaceSize) => {
@@ -174,19 +202,21 @@ export function useMoreSections(
     ).map((choice, index) => ({ ...choice, detail: populationOf(sizes[index]) }));
 
   const flatFields: DetailField[] = ["Condition", "WindowFrame", "EnergyCertificate"];
-  const featureChoice = (feature: Feature): Choice => ({
+  const amenityRow = (feature: Feature): AmenityRow => ({
     key: feature,
     label: t(`detail.feature.${feature}`),
-    checked: filter.feature.includes(feature),
-    // Asking for an amenity takes back "does not mention it", and the other way round.
-    onChange: (on) =>
-      set({
-        feature: toggle(filter.feature, feature, on),
-        withoutFeature: filter.withoutFeature.filter((f) => f !== feature),
-      }),
-    count: countOf(facets?.features, feature),
-    exclude: {
-      pressed: filter.withoutFeature.includes(feature),
+    // Asking for "has" takes back "not stated", and the other way round.
+    has: {
+      picked: filter.feature.includes(feature),
+      onChange: (on) =>
+        set({
+          feature: toggle(filter.feature, feature, on),
+          withoutFeature: filter.withoutFeature.filter((f) => f !== feature),
+        }),
+      count: countOf(facets?.features, feature),
+    },
+    notStated: {
+      picked: filter.withoutFeature.includes(feature),
       onChange: (on) =>
         set({
           withoutFeature: toggle(filter.withoutFeature, feature, on),
@@ -202,7 +232,7 @@ export function useMoreSections(
       title: t("filters.placeSection"),
       info: t("filters.placeInfo"),
       count: filter.size.length + filter.role.length,
-      cleared: { size: [], role: [] },
+      clear: (f) => ({ ...f, size: [], role: [] }),
       groups: [
         { kind: "choices", title: t("filters.towns"), choices: sizeChoices(townSizes) },
         { kind: "choices", title: t("filters.villages"), choices: sizeChoices(villageSizes) },
@@ -228,12 +258,13 @@ export function useMoreSections(
         filter.windowFrame.length +
         filter.energyCertificate.length +
         filter.notStated.filter((f) => flatFields.includes(f)).length,
-      cleared: {
+      clear: (f) => ({
+        ...f,
         condition: [],
         windowFrame: [],
         energyCertificate: [],
-        notStated: filter.notStated.filter((f) => !flatFields.includes(f)),
-      },
+        notStated: f.notStated.filter((field) => !flatFields.includes(field)),
+      }),
       groups: [
         {
           kind: "choices",
@@ -301,16 +332,17 @@ export function useMoreSections(
           (v) => v != null,
         ).length +
         (filter.attic ? 1 : 0),
-      cleared: {
+      clear: (f) => ({
+        ...f,
         buildingType: [],
         buildingMaterial: [],
-        notStated: filter.notStated.filter((f) => flatFields.includes(f)),
+        notStated: f.notStated.filter((field) => flatFields.includes(field)),
         buildYearMin: null,
         buildYearMax: null,
         floorMin: null,
         floorMax: null,
         attic: false,
-      },
+      }),
       groups: [
         {
           kind: "choices",
@@ -373,17 +405,16 @@ export function useMoreSections(
       title: t("filters.features"),
       info: t("filters.featuresInfo"),
       count: filter.feature.length + filter.withoutFeature.length,
-      cleared: { feature: [], withoutFeature: [], featureMatch: "All" },
+      clear: (f) => ({ ...f, feature: [], withoutFeature: [], featureMatch: "All" }),
       groups: [
         ...featureGroups.map((group): FilterGroup => {
           const allPicked = group.features.every((f) => filter.feature.includes(f));
           return {
-            kind: "choices",
+            kind: "amenities",
             title: t(`featureCategory.${group.category}`),
-            choices: group.features.map(featureChoice),
+            rows: group.features.map(amenityRow),
             pickAll: {
-              checked: allPicked,
-              indeterminate: !allPicked && group.features.some((f) => filter.feature.includes(f)),
+              allPicked,
               onChange: () =>
                 set({
                   feature: allPicked
@@ -416,17 +447,19 @@ export function useMoreSections(
       info: t("filters.priceCutHint"),
       count:
         (filter.changed != null ? 1 : 0) + (filter.priceCut ? 1 : 0) + (filter.priceRaised ? 1 : 0),
-      cleared: { changed: null, priceCut: false, priceRaised: false },
+      clear: (f) => ({ ...f, changed: null, priceCut: false, priceRaised: false }),
       groups: [
+        yesNoRadio(
+          t("filters.changed"),
+          filter.changed,
+          (changed) => set({ changed }),
+          [t("filters.changedYes"), t("filters.changedNo")],
+          [facets?.changed, facets?.unchanged],
+        ),
         {
           kind: "choices",
+          title: t("filters.priceChange"),
           choices: [
-            ...yesNoChoices(
-              filter.changed,
-              (changed) => set({ changed }),
-              [t("filters.changedYes"), t("filters.changedNo")],
-              [facets?.changed, facets?.unchanged],
-            ),
             {
               key: "priceCut",
               label: t("filters.priceCut"),
@@ -450,7 +483,7 @@ export function useMoreSections(
       title: t("filters.seller"),
       info: t("filters.sellerInfo"),
       count: filter.sellerType.length + filter.rentToStudents.length,
-      cleared: { sellerType: [], rentToStudents: [] },
+      clear: (f) => ({ ...f, sellerType: [], rentToStudents: [] }),
       groups: [
         {
           kind: "choices",
@@ -486,34 +519,29 @@ export function useMoreSections(
         filter.rentSource.length +
         (filter.countedInStatistics ? 1 : 0) +
         filter.exclusionReason.length,
-      cleared: {
+      clear: (f) => ({
+        ...f,
         detailsFetched: null,
         exactLocation: null,
         rentSource: [],
         countedInStatistics: false,
         exclusionReason: [],
-      },
+      }),
       groups: [
-        {
-          kind: "choices",
-          title: t("filters.detailsFetched"),
-          choices: yesNoChoices(
-            filter.detailsFetched,
-            (detailsFetched) => set({ detailsFetched }),
-            [t("filters.detailsYes"), t("filters.detailsNo")],
-            [facets?.detailsFetched, facets?.withoutDetails],
-          ),
-        },
-        {
-          kind: "choices",
-          title: t("detail.point"),
-          choices: yesNoChoices(
-            filter.exactLocation,
-            (exactLocation) => set({ exactLocation }),
-            [t("filters.locationExact"), t("filters.locationApproximate")],
-            [facets?.exactLocation, facets?.approximateLocation],
-          ),
-        },
+        yesNoRadio(
+          t("filters.detailsFetched"),
+          filter.detailsFetched,
+          (detailsFetched) => set({ detailsFetched }),
+          [t("filters.detailsYes"), t("filters.detailsNo")],
+          [facets?.detailsFetched, facets?.withoutDetails],
+        ),
+        yesNoRadio(
+          t("detail.point"),
+          filter.exactLocation,
+          (exactLocation) => set({ exactLocation }),
+          [t("filters.locationExact"), t("filters.locationApproximate")],
+          [facets?.exactLocation, facets?.approximateLocation],
+        ),
         {
           kind: "choices",
           title: t("filters.rentSourceTitle"),
@@ -570,6 +598,14 @@ export function searchSections(sections: FilterSection[], query: string): Filter
           }
           if (group.kind === "match") {
             return null;
+          }
+          // A radio group stays whole: its "any" choice is what takes a pick back.
+          if (group.kind === "radio") {
+            return group.options.some((o) => matches(o.label)) ? group : null;
+          }
+          if (group.kind === "amenities") {
+            const rows = group.rows.filter((row) => matches(row.label));
+            return rows.length > 0 ? { ...group, rows } : null;
           }
           const choices = group.choices.filter((c) => matches(c.label) || matches(c.detail));
           return choices.length > 0 ? { ...group, choices } : null;

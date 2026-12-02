@@ -251,14 +251,14 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
         """;
 
     // The column of an attribute that a filter can also match when the page does not state it, and its picked values.
-    private static (string Column, string Values) ColumnOf(DetailField attribute) => attribute switch
+    private static (string Column, string Values) GetColumn(DetailField field) => field switch
     {
         DetailField.BuildingType => ("o.building_type", "@BuildingTypes"),
         DetailField.Condition => ("o.condition", "@Conditions"),
         DetailField.WindowFrame => ("o.window_frame", "@WindowFrames"),
         DetailField.BuildingMaterial => ("o.building_material", "@BuildingMaterials"),
         DetailField.EnergyCertificate => ("o.energy_certificate", "@EnergyCertificates"),
-        _ => throw new ArgumentOutOfRangeException(nameof(attribute), attribute, null),
+        _ => throw new ArgumentOutOfRangeException(nameof(field), field, null),
     };
 
     // A null column means "not stated" only once the detail page was fetched; before that the value is not known yet.
@@ -648,13 +648,13 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
         var withoutRole = BuildWhere(filter with { PlaceRoles = [] }, placeSizes);
         var withoutFurnished = BuildWhere(filter with { Furnished = [] }, placeSizes);
         // An attribute counts its values and its "not stated" without its own choices of either.
-        string WithoutAttribute(OfferFilter without, DetailField attribute) =>
-            BuildWhere(without with { NotStated = filter.NotStated.Where(a => a != attribute).ToList() }, placeSizes);
-        var withoutBuildingType = WithoutAttribute(filter with { BuildingTypes = [] }, DetailField.BuildingType);
-        var withoutCondition = WithoutAttribute(filter with { Conditions = [] }, DetailField.Condition);
-        var withoutWindowFrame = WithoutAttribute(filter with { WindowFrames = [] }, DetailField.WindowFrame);
-        var withoutBuildingMaterial = WithoutAttribute(filter with { BuildingMaterials = [] }, DetailField.BuildingMaterial);
-        var withoutEnergyCertificate = WithoutAttribute(filter with { EnergyCertificates = [] }, DetailField.EnergyCertificate);
+        string BuildWhereWithout(OfferFilter without, DetailField field) =>
+            BuildWhere(without with { NotStated = filter.NotStated.Where(f => f != field).ToList() }, placeSizes);
+        var withoutBuildingType = BuildWhereWithout(filter with { BuildingTypes = [] }, DetailField.BuildingType);
+        var withoutCondition = BuildWhereWithout(filter with { Conditions = [] }, DetailField.Condition);
+        var withoutWindowFrame = BuildWhereWithout(filter with { WindowFrames = [] }, DetailField.WindowFrame);
+        var withoutBuildingMaterial = BuildWhereWithout(filter with { BuildingMaterials = [] }, DetailField.BuildingMaterial);
+        var withoutEnergyCertificate = BuildWhereWithout(filter with { EnergyCertificates = [] }, DetailField.EnergyCertificate);
         var withoutRentToStudents = BuildWhere(filter with { RentToStudents = [] }, placeSizes);
         var withoutSellerType = BuildWhere(filter with { SellerTypes = [] }, placeSizes);
         var withAttic = BuildWhere(filter with { Attic = true }, placeSizes);
@@ -1128,11 +1128,11 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
             conditions.Add("o.furnished = ANY(@Furnished)");
         }
 
-        AddAttributeCondition(conditions, filter, DetailField.BuildingType, filter.BuildingTypes.Count);
-        AddAttributeCondition(conditions, filter, DetailField.Condition, filter.Conditions.Count);
-        AddAttributeCondition(conditions, filter, DetailField.WindowFrame, filter.WindowFrames.Count);
-        AddAttributeCondition(conditions, filter, DetailField.BuildingMaterial, filter.BuildingMaterials.Count);
-        AddAttributeCondition(conditions, filter, DetailField.EnergyCertificate, filter.EnergyCertificates.Count);
+        AddDetailFieldCondition(conditions, filter, DetailField.BuildingType, filter.BuildingTypes.Count);
+        AddDetailFieldCondition(conditions, filter, DetailField.Condition, filter.Conditions.Count);
+        AddDetailFieldCondition(conditions, filter, DetailField.WindowFrame, filter.WindowFrames.Count);
+        AddDetailFieldCondition(conditions, filter, DetailField.BuildingMaterial, filter.BuildingMaterials.Count);
+        AddDetailFieldCondition(conditions, filter, DetailField.EnergyCertificate, filter.EnergyCertificates.Count);
 
         // Yes and No are stored; "not stated" is a fetched page without the value.
         var studentsStated = filter.RentToStudents.Any(a => a != Answer.NotStated);
@@ -1247,10 +1247,10 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
     }
 
     // Offers with any of the picked values, or, with the attribute in NotStated, a fetched page that does not state it.
-    private static void AddAttributeCondition(List<string> conditions, OfferFilter filter, DetailField attribute, int pickedValues)
+    private static void AddDetailFieldCondition(List<string> conditions, OfferFilter filter, DetailField field, int pickedValues)
     {
-        var (column, values) = ColumnOf(attribute);
-        var notStated = filter.NotStated.Contains(attribute);
+        var (column, values) = GetColumn(field);
+        var notStated = filter.NotStated.Contains(field);
         if (pickedValues > 0 && notStated)
         {
             conditions.Add($"({column} = ANY({values}) OR {BuildNotStatedCondition(column)})");

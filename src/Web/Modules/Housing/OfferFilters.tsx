@@ -152,7 +152,7 @@ export function OfferFilters({ filter, onChange, onHide, previousVisit, searchRe
         <div className={styles.header}>
           <IconButton icon="filter" label={t("filters.hide")} aria-expanded onClick={onHide} />
           <h2 className={styles.title}>{t("filters.title")}</h2>
-          {loading && <Spinner label={t("filters.counting")} />}
+          {loading && <Spinner compact label={t("filters.counting")} />}
           {/* How the filters join is explained on demand, not with words between the fields. */}
           <IconButton icon="info" label={t("filtersHelp.show")} onClick={() => setHelpOpen(true)} />
           <FiltersHelp open={helpOpen} onOpenChange={setHelpOpen} />

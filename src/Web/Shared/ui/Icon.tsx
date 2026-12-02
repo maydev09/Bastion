@@ -40,8 +40,8 @@ const paths = {
   pin: "M8 14.5s4.5-4 4.5-8a4.5 4.5 0 0 0-9 0c0 4 4.5 8 4.5 8ZM8 8.25a1.75 1.75 0 1 0 0-3.5 1.75 1.75 0 0 0 0 3.5Z",
   // A push pin: keeps something in its place.
   pushPin: "M6 2.5h4l-.5 4 2 2v1h-7v-1l2-2ZM8 9.5V14",
-  // A ring with a bar: leaves something out.
-  exclude: "M8 14a6 6 0 1 0 0-12 6 6 0 0 0 0 12ZM5 8h6",
+  // Not known: the source does not say.
+  question: "M6 6.25a2 2 0 1 1 2.75 1.85c-.45.2-.75.6-.75 1.1v.55M8 12.25h.01",
   sliders: "M2.5 4h11M2.5 8h11M2.5 12h11M5.5 2.5v3M10.5 6.5v3M7 10.5v3",
   calculator:
     "M3.5 1.5h9v13h-9ZM5.5 4h5v2.5h-5ZM5.5 9h.01M8 9h.01M10.5 9h.01M5.5 11.5h.01M8 11.5h.01M10.5 11.5h.01",

@@ -343,8 +343,7 @@
     "notStatedHint": "“Not stated” means offers with fetched details whose advertiser did not fill it in.",
     "attic": "Attic (no floor number)",
     "priceRaised": "Price raised",
-    "featureWithout": "not mentioned",
-    "chipWithout": "not mentioned: {{name}}",
+    "chipWithout": "{{name}}: not stated",
     "locationExact": "Exact point",
     "locationApproximate": "Approximate location",
     "rentSourceTitle": "Fees from",
@@ -375,12 +374,18 @@
     "showOffersAny": "Show offers",
     "showAll": "Show all ({{count}})",
     "showFewer": "Show fewer",
-    "excludeFeature": "The page does not mention: {{name}}",
+    "excludeFeature": "Not stated: {{name}}",
     "placeSection": "Place",
     "placeInfo": "Size by the number of residents and the configured thresholds. Role is the highest seat the place holds.",
-    "featuresInfo": "Box: the offer has the amenity. The button beside it: the offer page does not mention it. The portal lists only what a flat has, so this does not mean “no”.",
+    "featuresInfo": "✓ keeps offers that have the amenity. ? keeps those that do not state it: the portal lists only what a flat has, so “not stated” does not mean “no”.",
     "sellerInfo": "Listed by: the type of the advertiser’s account on the portal. “Not stated” for students means offers with details that say nothing about it.",
-    "sellerType": "Listed by"
+    "sellerType": "Listed by",
+    "featureHas": "Has: {{name}}",
+    "pickAll": "all",
+    "pickNone": "unpick",
+    "pickAllIn": "Pick all: {{category}}",
+    "pickNoneIn": "Unpick all: {{category}}",
+    "priceChange": "Price change"
   },
   "detail": {
     "back": "All offers",
@@ -730,7 +735,8 @@
     "filters": "show / hide the filters",
     "neighbor": "previous / next offer of the list",
     "back": "back to the list",
-    "help": "this list"
+    "help": "this list",
+    "moreFilters": "open more filters"
   },
   "market": {
     "title": "Against the market",
@@ -759,10 +765,11 @@
     "sections": "An offer must match every section where you set something: e.g. the location, and the price, and the room count.",
     "choices": "Within one group of choices any of the ticked ones is enough: Gdańsk or Gdynia, 2 or 3 rooms, ready to move in or “not stated”. In Location this covers places, voivodeships and offers without a matched place; in Statistics the counted and the left-out offers. Different groups of one section (e.g. Condition and Windows) must all match.",
     "districts": "A district narrows its own place: Warsaw with Mokotów is only Mokotów, while another ticked place stays whole. A neighborhood narrows its district the same way. The neighborhood list shows the neighborhoods of the ticked districts, or all of them when no district is ticked. District and neighborhood names come from the portal, and many places have none.",
-    "features": "Ticked amenities must all be there; with the “any” switch one of them is enough. A cross (the second click) keeps only offers whose page does not mention that amenity; every cross must hold.",
+    "features": "Amenities with ✓ must all be there; with the “any” switch one of them is enough. ? beside an amenity keeps only offers that do not state it; every such choice must hold.",
     "ranges": "Price, total with fees, price per m² and area are a from–to range; a click on a bar of the chart sets its range, a click on another bar widens it.",
     "history": "In Change history, “Offer changes”, “Price cut” and “Price raised” must all hold.",
-    "counts": "The number next to a choice says how many offers the list shows once it is ticked, with the other filters as they are."
+    "counts": "The number next to a choice says how many offers the list shows once it is ticked, with the other filters as they are.",
+    "more": "The rarer filters sit in the “More filters” window: changes there apply once you click “Show”. The pin moves a section to the panel, where it applies at once like the rest of the panel."
   },
   "viewSwitch": {
     "label": "View",

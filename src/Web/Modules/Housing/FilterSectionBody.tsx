@@ -2,8 +2,10 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@shared/ui/Button";
 import { Checkbox } from "@shared/ui/Checkbox";
-import { ExcludeToggle } from "@shared/ui/ExcludeToggle";
+import { Icon } from "@shared/ui/Icon";
+import { RadioGroup } from "@shared/ui/RadioGroup";
 import { ToggleGroup } from "@shared/ui/ToggleGroup";
+import { ToggleRow } from "@shared/ui/ToggleRow";
 import styles from "./OfferFilters.module.css";
 import type { Choice, FilterGroup, FilterSection } from "./filterSections";
 import { Range } from "./RangeFilter";
@@ -49,6 +51,23 @@ function Group({ group }: { group: FilterGroup }) {
           />
         </div>
       );
+    case "radio":
+      return (
+        <div className={styles.group}>
+          <span className={styles.groupTitle}>{group.title}</span>
+          <RadioGroup
+            label={group.title}
+            value={group.value}
+            onChange={group.onChange}
+            items={group.options.map((option) => ({
+              value: option.value,
+              label: option.label,
+              hint: option.count == null ? undefined : format.number(option.count),
+              muted: option.count === 0 && option.value !== group.value,
+            }))}
+          />
+        </div>
+      );
     case "range":
       return (
         <div className={styles.group}>
@@ -85,6 +104,55 @@ function Group({ group }: { group: FilterGroup }) {
           />
         </div>
       );
+    case "amenities":
+      return (
+        <div className={styles.group} role="group" aria-label={group.title}>
+          <div className={styles.groupHeader}>
+            <span className={styles.groupTitle}>{group.title}</span>
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label={t(group.pickAll.allPicked ? "filters.pickNoneIn" : "filters.pickAllIn", {
+                category: group.title,
+              })}
+              onClick={group.pickAll.onChange}
+            >
+              {!group.pickAll.allPicked && <Icon name="check" size={14} />}
+              {t(group.pickAll.allPicked ? "filters.pickNone" : "filters.pickAll")}
+            </Button>
+          </div>
+          {group.rows.map((row) => {
+            const shown = (count: number | undefined) =>
+              count == null ? undefined : format.number(count);
+            return (
+              <ToggleRow
+                key={row.key}
+                label={row.label}
+                toggles={[
+                  {
+                    icon: "check",
+                    label: t("filters.featureHas", { name: row.label }),
+                    hint: shown(row.has.count),
+                    pressed: row.has.picked,
+                    onChange: row.has.onChange,
+                    tone: "accent",
+                    muted: row.has.count === 0,
+                  },
+                  {
+                    icon: "question",
+                    label: t("filters.excludeFeature", { name: row.label }),
+                    hint: shown(row.notStated.count),
+                    pressed: row.notStated.picked,
+                    onChange: row.notStated.onChange,
+                    tone: "warning",
+                    muted: row.notStated.count === 0,
+                  },
+                ]}
+              />
+            );
+          })}
+        </div>
+      );
     case "choices": {
       const long = group.choices.length > longList;
       const shown =
@@ -93,17 +161,7 @@ function Group({ group }: { group: FilterGroup }) {
           : group.choices;
       return (
         <div className={styles.group} role="group" aria-label={group.title}>
-          {group.pickAll ? (
-            <Checkbox
-              checked={group.pickAll.checked}
-              indeterminate={group.pickAll.indeterminate}
-              onChange={group.pickAll.onChange}
-            >
-              <span className={styles.groupTitle}>{group.title}</span>
-            </Checkbox>
-          ) : (
-            group.title && <span className={styles.groupTitle}>{group.title}</span>
-          )}
+          {group.title && <span className={styles.groupTitle}>{group.title}</span>}
           {shown.map((choice) => (
             <ChoiceRow key={choice.key} choice={choice} />
           ))}
@@ -126,25 +184,15 @@ function Group({ group }: { group: FilterGroup }) {
 }
 
 function ChoiceRow({ choice }: { choice: Choice }) {
-  const { t } = useTranslation("housing");
   const format = useFormat();
-  const excluded = choice.exclude?.pressed ?? false;
-  // The count of what the row asks for now: offers without the amenity while it is excluded.
-  const count = excluded ? choice.exclude?.count : choice.count;
-  const box = (
+  return (
     <Checkbox
       checked={choice.checked}
       onChange={choice.onChange}
-      hint={count == null ? undefined : format.number(count)}
-      muted={count === 0 && !choice.checked && !excluded}
+      hint={choice.count == null ? undefined : format.number(choice.count)}
+      muted={choice.count === 0 && !choice.checked}
     >
       <span className={choice.notStated ? styles.notStated : undefined}>{choice.label}</span>
-      {excluded && (
-        <>
-          {" "}
-          <span className={styles.excluded}>{t("filters.featureWithout")}</span>
-        </>
-      )}
       {choice.detail && (
         <>
           {" "}
@@ -152,18 +200,5 @@ function ChoiceRow({ choice }: { choice: Choice }) {
         </>
       )}
     </Checkbox>
-  );
-  if (!choice.exclude) {
-    return box;
-  }
-  return (
-    <div className={styles.excludable}>
-      {box}
-      <ExcludeToggle
-        label={t("filters.excludeFeature", { name: choice.label })}
-        pressed={excluded}
-        onChange={choice.exclude.onChange}
-      />
-    </div>
   );
 }

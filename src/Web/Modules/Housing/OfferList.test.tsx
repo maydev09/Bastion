@@ -268,6 +268,26 @@ describe("OfferList", () => {
     expect(lastQuery(requests)).not.toHaveProperty("condition");
   });
 
+  it("clears every filter of the more filters window, not stated ones too", async () => {
+    const requests = stubApi({ "/api/housing/offers": longList });
+    renderList(
+      "/housing/offers?notStated=Condition&notStated=BuildingType&buildingType=Block&priceMax=3000",
+    );
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: new RegExp(t("filters.more")) }),
+    );
+    const more = within(await screen.findByRole("dialog"));
+    await userEvent.click(more.getByRole("button", { name: t("filters.clearMore") }));
+    await userEvent.click(more.getByRole("button", { name: t("filters.showOffersAny") }));
+
+    const query = requests.filter((r) => r.pathname === "/api/housing/offers").at(-1)!.searchParams;
+    expect(query.getAll("notStated")).toEqual([]);
+    expect(query.getAll("buildingType")).toEqual([]);
+    // The panel's own filters stay.
+    expect(query.get("priceMax")).toBe("3000");
+  });
+
   it("picks any of the room counts, the last one with more", async () => {
     const requests = stubApi({ "/api/housing/offers": longList });
     renderList("/housing/offers");
@@ -322,7 +342,9 @@ describe("OfferList", () => {
       await screen.findByRole("button", { name: new RegExp(t("filters.more")) }),
     );
     const more = within(await screen.findByRole("dialog"));
-    const category = await more.findByRole("checkbox", { name: t("featureCategory.Appliances") });
+    const category = await more.findByRole("button", {
+      name: t("filters.pickAllIn", { category: t("featureCategory.Appliances") }),
+    });
 
     await userEvent.click(category);
     await userEvent.click(more.getByRole("button", { name: t("filters.showOffersAny") }));

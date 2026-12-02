@@ -60,8 +60,7 @@ function MoreFiltersBody({
   const { facets, loading } = useFacets(draft, countAddedSince);
   const sections = useMoreSections(draft, (changes) => setDraft({ ...draft, ...changes }), facets);
   const shown = searchSections(sections, query);
-  const clearAll = () =>
-    setDraft(sections.reduce((next, section) => ({ ...next, ...section.cleared }), draft));
+  const clearAll = () => setDraft(sections.reduce((next, section) => section.clear(next), draft));
 
   return (
     <div className={styles.more} data-loading={loading}>
@@ -122,7 +121,10 @@ function MoreFiltersBody({
               onOpenChange(false);
             }}
           >
-            {facets ? t("filters.showOffers", { count: facets.total }) : t("filters.showOffersAny")}
+            {/* While new counts load, the old total would promise the wrong number. */}
+            {facets && !loading
+              ? t("filters.showOffers", { count: facets.total })
+              : t("filters.showOffersAny")}
           </Button>
         </span>
       </div>
