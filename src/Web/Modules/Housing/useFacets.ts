@@ -20,6 +20,9 @@ export function useFacets(filter: OfferFilter, countAddedSince: string[], enable
       return data;
     },
     placeholderData: keepPreviousData,
+    // The counts change only with a collecting run (every few minutes), and they take seconds: the "more filters" window
+    // and a remounted panel use the ones already counted for the same filter instead of counting again.
+    staleTime: 60_000,
     enabled,
   });
   return { facets: query.data, loading: query.isFetching };

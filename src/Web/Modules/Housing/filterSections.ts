@@ -354,7 +354,7 @@ export function useMoreSections(
               buildingTypes,
               filter.buildingType,
               (buildingType) => set({ buildingType }),
-              (b) => t(`buildingTypeName.${b}`),
+              (b) => t(`detail.buildingType.${b}`),
               facets?.buildingTypes,
             ),
             notStatedChoice("BuildingType"),

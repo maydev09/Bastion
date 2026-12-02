@@ -127,7 +127,7 @@ export function FilterChips({ filter, onChange }: Props) {
   chips.push(
     ...filter.buildingType.map((type) => ({
       key: `buildingType-${type}`,
-      label: t(`buildingTypeName.${type}`),
+      label: value(t("field.buildingType"), t(`detail.buildingType.${type}`)),
       remove: { buildingType: filter.buildingType.filter((b) => b !== type) },
     })),
     ...filter.buildingMaterial.map((material) => ({
