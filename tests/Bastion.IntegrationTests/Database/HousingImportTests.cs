@@ -1036,6 +1036,7 @@ public class HousingImportTests
         var summary = await client.GetFromJsonAsync<OfferSummary>("/api/housing/offers/summary", Json);
         // A filter the newest listing does not match still finds the flat by its older listing.
         var dearer = (await client.GetFromJsonAsync<PagedResult<OfferListItem>>("/api/housing/offers?priceMin=2950", Json))!;
+        var dearerFacets = await Facets(client, "?priceMin=2950");
 
         Assert.Multiple(() =>
         {
@@ -1060,6 +1061,9 @@ public class HousingImportTests
             {
                 "Same number, posted twice", "Another unit of the building", "Another agency",
             }));
+            // The counts take the flat once too: by its older listing under the filter, by its newest one in the price
+            // histogram, which leaves out the price bounds.
+            Assert.That((dearerFacets.Total, dearerFacets.Price!.Counts.Sum()), Is.EqualTo((3, 3)));
         });
     }
 

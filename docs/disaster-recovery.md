@@ -2,7 +2,7 @@
 
 How to get the production data back from a dump, and how to test that a dump can be restored
 (ADR 0020). Sections A and B run on the server, from `/opt/bastion`, as the admin who set it up;
-do not start an import while you restore. Section C runs on any other machine.
+do not start an import while you restore. Sections C and D run on another machine.
 
 ## Which dump
 
@@ -89,3 +89,48 @@ Imports fail there: the machine has no VPN container.
 
 Clean up: stop the app (`Ctrl+C`), then `docker compose -p bastion-restore down --volumes`.
 Always with `-p bastion-restore`: without it the command deletes the local development database.
+
+## D. Break glass: GitHub is down and a change cannot wait
+
+The normal way needs GitHub: a pull request, CI's checks and image, the registry. When GitHub
+Actions or the registry is down (check https://www.githubstatus.com) and a change cannot wait,
+break the glass (ADR 0001). Otherwise wait and use the normal way.
+
+On your machine, with Docker, the .NET SDK and Node:
+
+1. Bring the local `master` up to date while GitHub still answers: `git switch master && git merge origin/master`.
+2. Make each change on its own branch, cut from the local `master` as it is now (after the
+   previous squash), and review it locally. Then squash it into the local `master`, as "Squash and
+   merge" of a pull request would (see "The local squash" below).
+3. Deploy the local `master`: `scripts/break-glass.sh deploy <user>@<server>`. It runs CI's checks
+   and builds CI's image on this machine, then runs the normal update on the server (backup
+   included) with that image. Repeat 2 and 3 for every further change.
+4. Once GitHub works again (Actions included): `scripts/break-glass.sh push`. It switches the
+   ruleset `protect-master` off, pushes the local `master` to GitHub and switches the ruleset on
+   again, also when the push fails. CI then checks the same commits and publishes the image of the
+   commit the server already runs, so there is nothing to deploy. Check that CI is green.
+
+Until step 4, `deploy/update.sh` without `--local` refuses to run: the server runs a commit that is
+not on GitHub's `master`, and updating would drop it. To drop it on purpose, roll back as the
+refusal says. The deployed commit is kept on the server as `refs/deploy/<commit>` in `/opt/bastion`.
+
+If `push` ends with "Could not switch protect-master on again", switch it on by hand at the link it
+prints: GitHub, repository settings, Rules, Rulesets, `protect-master`, Enforcement status Active.
+
+### The local squash
+
+GitHub's "Squash and merge" turns all commits of a pull request into one new commit on `master`,
+titled with the pull request's title. Locally:
+
+```bash
+git switch master
+git merge --squash fix-<name>   # stages the sum of the branch's changes; no commit, no merge commit
+git commit                      # one commit; the editor lists the squashed commits
+git branch -D fix-<name>        # -D: after a squash, git does not see the branch as merged
+```
+
+The commit's title is what the pull request's title would be, in Conventional Commits
+(`fix(housing): show prices in euro`); the list of squashed commits may stay in its body, as GitHub
+keeps it. It has no `(#N)`, because there is no pull request, so the UI shows its version without
+one. A branch cut from the local `master` after the previous squash always squashes in without
+conflicts, as a pull request that is up to date with `master` does.
