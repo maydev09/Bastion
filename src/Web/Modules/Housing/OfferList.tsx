@@ -13,6 +13,7 @@ import { useErrorMessage } from "@shared/useErrorMessage";
 import { useShortcuts } from "@shared/useShortcuts";
 import { FilterChips } from "./FilterChips";
 import { MarketSummary } from "./MarketSummary";
+import { CostDifferenceCell } from "./CostComparison";
 import { RentCell, TotalCostCell } from "./MonthlyCost";
 import styles from "./Housing.module.css";
 import { ListingsMark } from "./ListingsMark";
@@ -155,6 +156,13 @@ export function OfferList() {
         align: "end",
         sortable: true,
         cell: (offer) => <TotalCostCell offer={offer} />,
+      },
+      {
+        id: "CostDifference",
+        header: t("list.costDifference"),
+        align: "end",
+        sortable: true,
+        cell: (offer) => <CostDifferenceCell offer={offer} />,
       },
       {
         id: "PricePerM2",

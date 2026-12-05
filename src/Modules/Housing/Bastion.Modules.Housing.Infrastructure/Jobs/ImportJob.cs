@@ -114,6 +114,7 @@ public abstract partial class ImportJob(
             summary["estimatedRents"] = derived.Costs.EstimatedRentCount;
             summary["excludedOffers"] = derived.Exclusions.Excluded.Values.Sum();
             summary["duplicateOffers"] = derived.Duplicates.Duplicates.Values.Sum();
+            summary["comparedOffers"] = derived.Comparisons.ComparedCount;
         }
 
         return new JobSummary(summary);

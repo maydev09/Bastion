@@ -47,7 +47,18 @@ type Props = {
 
 // The everyday sections; the others sit in "more filters" unless pinned here.
 type EverydayId =
-  "new" | "location" | "price" | "totalCost" | "pricePerM2" | "area" | "rooms" | "furnished";
+  | "new"
+  | "location"
+  | "price"
+  | "totalCost"
+  | "costDifference"
+  | "pricePerM2"
+  | "area"
+  | "rooms"
+  | "furnished";
+
+// The quick picks of the cost against similar offers: at least this many percent cheaper.
+const cheaperBy = [10, 20, 30];
 
 type SectionId = EverydayId | MoreSectionId;
 
@@ -107,6 +118,9 @@ export function OfferFilters({ filter, onChange, onHide, previousVisit, searchRe
       (filter.withoutPlace ? 1 : 0),
     price: [filter.priceMin, filter.priceMax].filter((v) => v != null).length,
     totalCost: [filter.totalCostMin, filter.totalCostMax].filter((v) => v != null).length,
+    costDifference: [filter.costDifferencePercentMin, filter.costDifferencePercentMax].filter(
+      (v) => v != null,
+    ).length,
     pricePerM2: [filter.pricePerM2Min, filter.pricePerM2Max].filter((v) => v != null).length,
     area: [filter.areaMin, filter.areaMax].filter((v) => v != null).length,
     rooms: filter.rooms.length + (filter.roomsMin != null ? 1 : 0),
@@ -271,6 +285,49 @@ export function OfferFilters({ filter, onChange, onHide, previousVisit, searchRe
           show={(value) => format.wholeMoney(value, "PLN")}
         />,
         { actions: info(t("filters.totalCost"), t("filters.totalCostHint")) },
+      )}
+
+      {section(
+        "costDifference",
+        t("filters.costDifference"),
+        counts.costDifference,
+        <>
+          <ToggleGroup
+            label={t("filters.cheaperBy")}
+            items={cheaperBy.map((percent) => ({
+              value: String(-percent),
+              label: format.signedPercent(-percent),
+            }))}
+            pressed={
+              filter.costDifferencePercentMin == null && filter.costDifferencePercentMax != null
+                ? [String(filter.costDifferencePercentMax)]
+                : []
+            }
+            onToggle={(value) =>
+              set({
+                costDifferencePercentMin: null,
+                costDifferencePercentMax:
+                  filter.costDifferencePercentMin == null &&
+                  filter.costDifferencePercentMax === Number(value)
+                    ? null
+                    : Number(value),
+              })
+            }
+          />
+          <Range
+            title={t("filters.costDifference")}
+            unit="%"
+            min={filter.costDifferencePercentMin}
+            max={filter.costDifferencePercentMax}
+            onChange={(costDifferencePercentMin, costDifferencePercentMax) =>
+              set({ costDifferencePercentMin, costDifferencePercentMax })
+            }
+            histogram={null}
+            show={format.signedPercent}
+            lowest={-100}
+          />
+        </>,
+        { actions: info(t("filters.costDifference"), t("filters.costDifferenceHint")) },
       )}
 
       {section(

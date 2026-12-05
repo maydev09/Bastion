@@ -65,7 +65,8 @@
         "detailsRetried": "Requests retried",
         "estimatedRents": "Fees estimated",
         "excludedOffers": "Left out of statistics",
-        "duplicateOffers": "Repeated listings"
+        "duplicateOffers": "Repeated listings",
+        "comparedOffers": "Compared with similar offers"
       }
     },
     "SyncAllOffers": {
@@ -85,7 +86,8 @@
         "detailsRetried": "Requests retried",
         "estimatedRents": "Fees estimated",
         "excludedOffers": "Left out of statistics",
-        "duplicateOffers": "Repeated listings"
+        "duplicateOffers": "Repeated listings",
+        "comparedOffers": "Compared with similar offers"
       }
     },
     "ReparseOffers": {
@@ -143,7 +145,9 @@
         "flatsWithDuplicates": "Flats with several listings",
         "duplicateOffers": "Repeated listings",
         "sameReference": "Same seller number",
-        "similarDescription": "Listed again"
+        "similarDescription": "Listed again",
+        "comparedOffers": "Compared with similar offers",
+        "withoutComparison": "Too few similar offers"
       }
     },
     "RawCaptureRetention": {
@@ -209,6 +213,7 @@
     "pageEmpty": "There are no more offers on this page. Go to the last page.",
     "rent": "Fees",
     "totalCost": "Total",
+    "costDifference": "vs similar",
     "furnished": "Furniture",
     "details": "Details",
     "previousPrice": "Before: {{price}}"
@@ -289,6 +294,10 @@
     "price": "Rent price (without fees)",
     "totalCost": "Total with fees",
     "totalCostHint": "The price plus the fees, stated or estimated from similar offers.",
+    "costDifference": "Compared with similar offers",
+    "costDifferenceHint": "How much the total cost with rent is below (−) or above (+) the typical cost of similar offers nearby: up to the 20 nearest with the same number of rooms and a similar area. −10% is 10% cheaper. Offers without a comparison (too few similar ones nearby) are left out.",
+    "cheaperBy": "At least this much cheaper than similar offers",
+    "comparableTo": "Similar to offer #{{id}}",
     "area": "Area",
     "rooms": "Rooms",
     "from": "{{what}}: from",
@@ -757,7 +766,15 @@
     "group_one": "Compared with others: {{group}} ({{count, number}} offer)",
     "group_other": "Compared with others: {{group}} ({{count, number}} offers)",
     "fewOffers_one": "Compared with others: {{group}}, only {{count}} offer – a rough guide",
-    "fewOffers_other": "Compared with others: {{group}}, only {{count}} offers – a rough guide"
+    "fewOffers_other": "Compared with others: {{group}}, only {{count}} offers – a rough guide",
+    "comparables_one": "Compared with {{count}} similar offer within {{km}} km: the same number of rooms, a similar area",
+    "comparables_other": "Compared with {{count}} similar offers within {{km}} km: the same number of rooms, a similar area",
+    "comparablesEstimated_one": "{{count}} of them has an estimated rent.",
+    "comparablesEstimated_other": "{{count}} of them have an estimated rent."
+  },
+  "comparison": {
+    "cellHint_one": "Typically {{typical}} with rent, from {{count}} similar offer nearby",
+    "cellHint_other": "Typically {{typical}} with rent, from {{count}} similar offers nearby"
   },
   "filtersHelp": {
     "show": "How the filters work",

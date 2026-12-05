@@ -137,9 +137,14 @@ Replaces the legacy flat offers scraper.
   the typical price, price per m², rent (known rents only: the field or the description), total monthly cost and area of
   the filtered offers (median and the middle half), and
   quick picks for offers found in the last 24 hours or since the last visit; the price, price per m² and area
-  filters show how the offers spread over the values. The offer card shows where the offer stands among similar ones
-  (the same room count in the same place, or in the voivodeship when the place has too few): price per m²,
-  rent, total monthly cost, area and days listed against their median and middle half.
+  filters show how the offers spread over the values. Every listed offer the statistics count is compared with its
+  comparables: the nearest offers the statistics count (up to 20 within 25 km, at least 10) with the same rooms (4 and
+  more together) and an area at most 1.25 times larger or smaller, each flat once. Their median total monthly cost per m²
+  times the offer's area is its typical cost, and the list shows, filters and sorts by how far the offer's total lies
+  above or below it ("−14%"); the comparables open as a list of their own. The offer card shows where the offer stands
+  among its comparables (without a comparison: the same room count in the same place, or in the voivodeship when the
+  place has too few): price per m², rent, total monthly cost, area and days listed against their median and middle half,
+  and how many comparables have an estimated rent.
   Offers that are no flat for a monthly rent or whose numbers cannot be right are excluded from the statistics with a
   reason: left out of every statistic (each summary says how many and why), while they stay on the list with a mark, the
   card explains the reason, and a filter picks the counted offers and the left-out ones by reason (joined with OR). The market view ("Rynek") is a second view of

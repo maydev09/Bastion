@@ -121,12 +121,18 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
         pf.currency, ex.calculated_at
         """;
 
-    private const string CostSplit = "total,rate_per_m2,reason";
+    // The offer's cost against similar offers nearby, last: read as its own object from typical_total on, null without one.
+    private const string ComparisonColumns = """
+        cc.typical_total, cc.currency, cc.difference_percent, cardinality(cc.comparable_offer_ids) AS comparable_count,
+        cc.cheaper_comparable_count, cc.estimated_rent_count, cc.farthest_km, cc.calculated_at
+        """;
+
+    private const string CostSplit = "total,rate_per_m2,reason,typical_total";
 
     // The page is cut first and only its offers are joined with their places.
     // The WHERE conditions from BuildWhere pick the offers; the ORDER BY list from BuildOrderBy picks the page and orders its rows.
     private static string BuildListSql(string where, string orderBy) => $$"""
-        SELECT {{OfferColumns}}, df.fetched_at AS details_fetched_at, {{CostColumns}}, {{ExclusionColumns}}
+        SELECT {{OfferColumns}}, df.fetched_at AS details_fetched_at, {{CostColumns}}, {{ExclusionColumns}}, {{ComparisonColumns}}
         FROM (
             SELECT *
             FROM housing.offer o
@@ -142,6 +148,7 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
         LEFT JOIN housing.rent_estimate re ON re.offer_id = o.id
         LEFT JOIN housing.statistics_exclusion ex ON ex.offer_id = o.id
         LEFT JOIN housing.price_fence pf ON pf.id = ex.price_fence_id
+        LEFT JOIN housing.cost_comparison cc ON cc.offer_id = o.id
         ORDER BY {{orderBy}};
 
         SELECT count(*)::int FROM housing.offer o WHERE {{where}};
@@ -195,6 +202,13 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
     // The total monthly cost in the filter's currency; an offer without one has none.
     private const string TotalCost =
         "(SELECT mc.total FROM housing.monthly_cost mc WHERE mc.offer_id = o.id AND mc.currency = @PriceCurrency)";
+
+    // The monthly cost against similar offers nearby in percent; an offer without a comparison has none.
+    private const string CostDifference =
+        "(SELECT cc.difference_percent FROM housing.cost_comparison cc WHERE cc.offer_id = o.id)";
+
+    private const string ComparableToCondition =
+        "o.id IN (SELECT unnest(comparable_offer_ids) FROM housing.cost_comparison WHERE offer_id = @ComparableTo)";
 
     // A condition on another table picks its offers once per query (o.id IN ...), not row by row: the facets run the filter
     // some twenty times, and per row an amenity filter took about five times as long on 26 000 offers.
@@ -278,7 +292,7 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
             o.deposit, o.deposit_currency, o.available_from, o.floor, o.building_floors,
             o.build_year, o.building_type, o.heating, o.condition, o.latitude, o.longitude, o.location_radius_m,
             o.description, o.seller_type, o.floor_position, o.window_frame, o.building_material, o.energy_certificate,
-            o.rent_to_students, f.fetched_at AS details_fetched_at, {CostColumns}, {ExclusionColumns}
+            o.rent_to_students, f.fetched_at AS details_fetched_at, {CostColumns}, {ExclusionColumns}, {ComparisonColumns}
         FROM housing.offer o
         LEFT JOIN housing.place p ON p.id = o.place_id
         LEFT JOIN housing.district d ON d.id = o.district_id
@@ -287,6 +301,7 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
         LEFT JOIN housing.rent_estimate re ON re.offer_id = o.id
         LEFT JOIN housing.statistics_exclusion ex ON ex.offer_id = o.id
         LEFT JOIN housing.price_fence pf ON pf.id = ex.price_fence_id
+        LEFT JOIN housing.cost_comparison cc ON cc.offer_id = o.id
         LEFT JOIN housing.offer_detail_fetch f ON f.offer_id = o.id
         WHERE o.id = @Id;
 
@@ -630,7 +645,8 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
         await using var connection = await db.OpenConnectionAsync(cancellationToken);
         await using var results = await connection.QueryMultipleAsync(new CommandDefinition(sql, parameters, cancellationToken: cancellationToken));
 
-        var items = results.Read<OfferListItem, MonthlyCostItem, RentEstimateItem, StatisticsExclusionItem, OfferListItem>(AddCostAndExclusion, CostSplit).ToList();
+        var items = results.Read<OfferListItem, MonthlyCostItem, RentEstimateItem, StatisticsExclusionItem, CostComparisonItem, OfferListItem>(
+            AddCostAndExclusion, CostSplit).ToList();
         var total = await results.ReadSingleAsync<int>();
         return new PagedResult<OfferListItem>(await WithNearbyAsync(connection, items, cancellationToken), page.Page, page.PageSize, total);
     }
@@ -1009,6 +1025,9 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
             filter.PricePerM2Max,
             filter.TotalCostMin,
             filter.TotalCostMax,
+            filter.CostDifferencePercentMin,
+            filter.CostDifferencePercentMax,
+            filter.ComparableTo,
             filter.AreaMin,
             filter.AreaMax,
             Rooms = filter.Rooms.ToArray(),
@@ -1100,6 +1119,21 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
         if (filter.TotalCostMax is not null)
         {
             conditions.Add($"{TotalCost} <= @TotalCostMax");
+        }
+
+        if (filter.CostDifferencePercentMin is not null)
+        {
+            conditions.Add("o.id IN (SELECT offer_id FROM housing.cost_comparison WHERE difference_percent >= @CostDifferencePercentMin)");
+        }
+
+        if (filter.CostDifferencePercentMax is not null)
+        {
+            conditions.Add("o.id IN (SELECT offer_id FROM housing.cost_comparison WHERE difference_percent <= @CostDifferencePercentMax)");
+        }
+
+        if (filter.ComparableTo is not null)
+        {
+            conditions.Add(ComparableToCondition);
         }
 
         if (filter.AreaMin is not null)
@@ -1271,7 +1305,8 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
     {
         await using var connection = await db.OpenConnectionAsync(cancellationToken);
         await using var results = await connection.QueryMultipleAsync(new CommandDefinition(GetSql, new { Id = id }, cancellationToken: cancellationToken));
-        var offer = results.Read<OfferListItem, MonthlyCostItem, RentEstimateItem, StatisticsExclusionItem, OfferListItem>(AddCostAndExclusion, CostSplit).SingleOrDefault();
+        var offer = results.Read<OfferListItem, MonthlyCostItem, RentEstimateItem, StatisticsExclusionItem, CostComparisonItem, OfferListItem>(
+            AddCostAndExclusion, CostSplit).SingleOrDefault();
         if (offer is null)
         {
             return null;
@@ -1286,8 +1321,13 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
     }
 
     private static OfferListItem AddCostAndExclusion(
-        OfferListItem offer, MonthlyCostItem? cost, RentEstimateItem? estimate, StatisticsExclusionItem? exclusion) =>
-        offer with { MonthlyCost = cost is null ? null : cost with { Estimate = estimate }, StatisticsExclusion = exclusion };
+        OfferListItem offer, MonthlyCostItem? cost, RentEstimateItem? estimate, StatisticsExclusionItem? exclusion, CostComparisonItem? comparison) =>
+        offer with
+        {
+            MonthlyCost = cost is null ? null : cost with { Estimate = estimate },
+            StatisticsExclusion = exclusion,
+            CostComparison = comparison,
+        };
 
     // The newest offer first breaks ties, so a page always has the same offers.
     private static string BuildOrderBy(OfferSort sort, SortDirection direction)
@@ -1301,6 +1341,7 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
             OfferSort.Rooms => "o.rooms",
             OfferSort.Rent => RentShown,
             OfferSort.TotalCost => TotalCost,
+            OfferSort.CostDifference => CostDifference,
             _ => throw new ArgumentOutOfRangeException(nameof(sort), sort, null),
         };
         var order = direction == SortDirection.Ascending ? "ASC" : "DESC";

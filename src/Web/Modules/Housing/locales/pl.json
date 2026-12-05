@@ -69,7 +69,8 @@
         "detailsRetried": "Ponowione zapytania",
         "estimatedRents": "Czynsz szacowany",
         "excludedOffers": "Poza statystykami",
-        "duplicateOffers": "Powtórzone ogłoszenia"
+        "duplicateOffers": "Powtórzone ogłoszenia",
+        "comparedOffers": "Porównane z podobnymi"
       }
     },
     "SyncAllOffers": {
@@ -89,7 +90,8 @@
         "detailsRetried": "Ponowione zapytania",
         "estimatedRents": "Czynsz szacowany",
         "excludedOffers": "Poza statystykami",
-        "duplicateOffers": "Powtórzone ogłoszenia"
+        "duplicateOffers": "Powtórzone ogłoszenia",
+        "comparedOffers": "Porównane z podobnymi"
       }
     },
     "ReparseOffers": {
@@ -147,7 +149,9 @@
         "flatsWithDuplicates": "Mieszkania z kilkoma ogłoszeniami",
         "duplicateOffers": "Powtórzone ogłoszenia",
         "sameReference": "Ten sam numer sprzedawcy",
-        "similarDescription": "Wystawione ponownie"
+        "similarDescription": "Wystawione ponownie",
+        "comparedOffers": "Porównane z podobnymi",
+        "withoutComparison": "Za mało podobnych"
       }
     },
     "RawCaptureRetention": {
@@ -215,6 +219,7 @@
     "pageEmpty": "Na tej stronie nie ma już ofert. Przejdź do ostatniej strony.",
     "rent": "Czynsz",
     "totalCost": "Razem",
+    "costDifference": "Na tle podobnych",
     "furnished": "Meble",
     "details": "Szczegóły",
     "previousPrice": "Wcześniej {{price}}"
@@ -301,6 +306,10 @@
     "price": "Cena najmu (bez czynszu)",
     "totalCost": "Razem z czynszem",
     "totalCostHint": "Cena plus czynsz, podany albo szacowany z podobnych ofert.",
+    "costDifference": "Na tle podobnych ofert",
+    "costDifferenceHint": "O ile koszt razem z czynszem jest niższy (−) albo wyższy (+) niż typowy koszt podobnych ofert w okolicy: do 20 najbliższych z tą samą liczbą pokoi i podobnym metrażem. −10% to 10% taniej. Oferty bez porównania (za mało podobnych w pobliżu) nie są pokazywane.",
+    "cheaperBy": "Co najmniej tyle taniej niż podobne",
+    "comparableTo": "Podobne do oferty #{{id}}",
     "area": "Powierzchnia",
     "rooms": "Pokoje",
     "from": "{{what}}: od",
@@ -795,7 +804,21 @@
     "fewOffers_one": "Porównanie z innymi: {{group}}, tylko {{count}} oferta – to orientacyjnie",
     "fewOffers_few": "Porównanie z innymi: {{group}}, tylko {{count}} oferty – to orientacyjnie",
     "fewOffers_many": "Porównanie z innymi: {{group}}, tylko {{count}} ofert – to orientacyjnie",
-    "fewOffers_other": "Porównanie z innymi: {{group}}, tylko {{count}} oferty – to orientacyjnie"
+    "fewOffers_other": "Porównanie z innymi: {{group}}, tylko {{count}} oferty – to orientacyjnie",
+    "comparables_one": "Porównanie z {{count}} podobną ofertą w promieniu {{km}} km: ta sama liczba pokoi, podobny metraż",
+    "comparables_few": "Porównanie z {{count}} podobnymi ofertami w promieniu {{km}} km: ta sama liczba pokoi, podobny metraż",
+    "comparables_many": "Porównanie z {{count}} podobnymi ofertami w promieniu {{km}} km: ta sama liczba pokoi, podobny metraż",
+    "comparables_other": "Porównanie z {{count}} podobnymi ofertami w promieniu {{km}} km: ta sama liczba pokoi, podobny metraż",
+    "comparablesEstimated_one": "{{count}} z nich ma szacowany czynsz.",
+    "comparablesEstimated_few": "{{count}} z nich mają szacowany czynsz.",
+    "comparablesEstimated_many": "{{count}} z nich ma szacowany czynsz.",
+    "comparablesEstimated_other": "{{count}} z nich ma szacowany czynsz."
+  },
+  "comparison": {
+    "cellHint_one": "Typowo {{typical}} razem z czynszem, z {{count}} podobnej oferty w pobliżu",
+    "cellHint_few": "Typowo {{typical}} razem z czynszem, z {{count}} podobnych ofert w pobliżu",
+    "cellHint_many": "Typowo {{typical}} razem z czynszem, z {{count}} podobnych ofert w pobliżu",
+    "cellHint_other": "Typowo {{typical}} razem z czynszem, z {{count}} podobnych ofert w pobliżu"
   },
   "filtersHelp": {
     "show": "Jak działają filtry",

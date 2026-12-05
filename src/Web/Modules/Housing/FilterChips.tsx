@@ -95,6 +95,25 @@ export function FilterChips({ filter, onChange }: Props) {
       remove: { totalCostMin: null, totalCostMax: null },
     });
   }
+  if (filter.costDifferencePercentMin != null || filter.costDifferencePercentMax != null) {
+    chips.push({
+      key: "costDifference",
+      label: range(
+        t("filters.costDifference"),
+        filter.costDifferencePercentMin,
+        filter.costDifferencePercentMax,
+        format.signedPercent,
+      ),
+      remove: { costDifferencePercentMin: null, costDifferencePercentMax: null },
+    });
+  }
+  if (filter.comparableTo != null) {
+    chips.push({
+      key: "comparableTo",
+      label: t("filters.comparableTo", { id: filter.comparableTo }),
+      remove: { comparableTo: null },
+    });
+  }
   if (filter.pricePerM2Min != null || filter.pricePerM2Max != null) {
     chips.push({
       key: "pricePerM2",

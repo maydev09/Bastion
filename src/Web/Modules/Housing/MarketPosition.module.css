@@ -121,3 +121,10 @@
 .muted {
   color: var(--color-muted);
 }
+
+/* What the comparison of the costs rests on, e.g. how many similar offers have an estimated rent. */
+.note {
+  margin: var(--space-1) 0 0;
+  color: var(--color-muted);
+  font-size: var(--font-size-sm);
+}
