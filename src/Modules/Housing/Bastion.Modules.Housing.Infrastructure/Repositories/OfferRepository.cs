@@ -121,13 +121,13 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
         pf.currency, ex.calculated_at
         """;
 
-    // The offer's cost against similar offers nearby, last: read as its own object from typical_total on, null without one.
+    // The offer's cost against similar offers nearby, last: read as its own object from expected_total on, null without one.
     private const string ComparisonColumns = """
-        cc.typical_total, cc.currency, cc.difference_percent, cc.score, cardinality(cc.comparable_offer_ids) AS comparable_count,
+        cc.expected_total, cc.currency, cc.difference_percent, cc.score, cardinality(cc.comparable_offer_ids) AS comparable_count,
         cc.cheaper_comparable_count, cc.estimated_rent_count, cc.farthest_km, cc.calculated_at
         """;
 
-    private const string CostSplit = "total,rate_per_m2,reason,typical_total";
+    private const string CostSplit = "total,rate_per_m2,reason,expected_total";
 
     // The page is cut first and only its offers are joined with their places.
     // The WHERE conditions from BuildWhere pick the offers; the ORDER BY list from BuildOrderBy picks the page and orders its rows.

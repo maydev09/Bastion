@@ -29,7 +29,7 @@ export function ScoreCell({ offer: o }: { offer: Offer }) {
       score={comparison.score}
       hint={t("comparison.cellHint", {
         band: t(`comparison.band.${findScoreBand(comparison.score)}`),
-        typical: format.wholeMoney(comparison.typicalTotal, currency),
+        typical: format.wholeMoney(comparison.expectedTotal, currency),
         own: format.wholeMoney(o.monthlyCost.total, currency),
       })}
     />

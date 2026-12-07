@@ -44,7 +44,7 @@ public sealed class HousingTools(MarketStatisticsHandler market, ListOffersHandl
     [McpServerTool(Name = "housing_list_offers", ReadOnly = true, Idempotent = true, OpenWorld = false, Destructive = false)]
     [Description("Returns listed rental offers that match the filter, with their price (PLN), area (m²), rooms, place, "
         + "monthly cost (price plus admin rent, with where the rent comes from), why the statistics leave an offer out "
-        + "(statisticsExclusion), the value for money (costComparison: typicalTotal the expected monthly cost, differencePercent "
+        + "(statisticsExclusion), the value for money (costComparison: expectedTotal the expected monthly cost, differencePercent "
         + "against it, -10 is 10% cheaper, score 0 to 100 with 50 typical and more better value; scoreMin=81 keeps the best fifth; "
         + "the filter comparableTo=<offer id> lists the offers an offer is compared with) "
         + "and the link to the offer on its portal (url). A flat one seller listed more than once is one "
@@ -61,11 +61,11 @@ public sealed class HousingTools(MarketStatisticsHandler market, ListOffersHandl
     [McpServerTool(Name = "housing_get_offer", ReadOnly = true, Idempotent = true, OpenWorld = false, Destructive = false)]
     [Description("Returns one offer by id with everything stored about it: details from its page, description, amenities, "
         + "change history, monthly cost and the nearest big cities; also a removed offer. costComparison is its value for money: "
-        + "typicalTotal the expected monthly cost (PLN) from a pricing model of all counted offers (median regression of ln(monthly "
+        + "expectedTotal the expected monthly cost (PLN) from a pricing model of all counted offers (median regression of ln(monthly "
         + "cost) on area, rooms, build year, floor, building type, condition, furnished, seller type and amenities, plus location "
         + "effects), moved by its comparables, the nearest offers the statistics count (at most 20, within farthestKm, up to 25 km) "
         + "with the same rooms (4 and more together) and an area at most 1.25 times larger or smaller, each flat once; "
-        + "differencePercent this offer against typicalTotal (-14.2 is 14.2% cheaper); score its place among all compared offers "
+        + "differencePercent this offer against expectedTotal (-14.2 is 14.2% cheaper); score its place among the compared flats "
         + "by expected / own cost, 0 to 100 (50 typical, more is better value; the model misses by about 9%, so a few points mean "
         + "nothing); cheaperComparableCount how many comparables cost less per m², estimatedRentCount how many have an estimated "
         + "rent; asking prices, not rents paid; null when the statistics leave the offer out or it has fewer than 10 comparables; "

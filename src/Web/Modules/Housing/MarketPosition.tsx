@@ -103,16 +103,11 @@ export function MarketPosition({ offer: o }: { offer: Offer }) {
     {
       label: t("market.totalCost"),
       value: o.monthlyCost?.currency === "PLN" ? o.monthlyCost.total : null,
-      // Against the comparables: their cost per m² for this offer's area, so a bigger flat is not "dearer" for its size;
-      // the typical value is the one the comparison stored.
+      // Against the comparables: how their cost per m² spreads, around this offer's expected cost, so a bigger flat is
+      // not "dearer" for its size and the typical value is the one its score rests on.
       spread:
-        comparison && summary.totalCostPerM2 && o.areaM2 != null
-          ? {
-              ...summary.totalCostPerM2,
-              low: summary.totalCostPerM2.low * o.areaM2,
-              median: comparison.typicalTotal,
-              high: summary.totalCostPerM2.high * o.areaM2,
-            }
+        comparison && summary.totalCostPerM2 && summary.totalCostPerM2.median > 0
+          ? centerSpread(summary.totalCostPerM2, comparison.expectedTotal)
           : summary.totalCost,
       show: estimate,
       better: "lower",
@@ -152,7 +147,7 @@ export function MarketPosition({ offer: o }: { offer: Offer }) {
           <span>
             {t("market.score", {
               band: t(`comparison.band.${findScoreBand(comparison.score)}`),
-              typical: format.wholeMoney(comparison.typicalTotal, comparison.currency ?? "PLN"),
+              typical: format.wholeMoney(comparison.expectedTotal, comparison.currency ?? "PLN"),
               own: format.wholeMoney(o.monthlyCost.total, comparison.currency ?? "PLN"),
             })}
           </span>
@@ -207,6 +202,21 @@ export function MarketPosition({ offer: o }: { offer: Offer }) {
       )}
     </Panel>
   );
+}
+
+// The same spread scaled so its median is the given value: each value keeps its ratio to the median.
+function centerSpread(spread: Spread, median: number): Spread {
+  const scale = (value: number) => (value * median) / spread.median;
+  return {
+    ...spread,
+    p10: scale(spread.p10),
+    low: scale(spread.low),
+    median,
+    high: scale(spread.high),
+    p90: scale(spread.p90),
+    medianLow: spread.medianLow == null ? spread.medianLow : scale(spread.medianLow),
+    medianHigh: spread.medianHigh == null ? spread.medianHigh : scale(spread.medianHigh),
+  };
 }
 
 // For the renter: "better" (e.g. a lower price per m², a bigger apartment), "worse", or "same" within the band.

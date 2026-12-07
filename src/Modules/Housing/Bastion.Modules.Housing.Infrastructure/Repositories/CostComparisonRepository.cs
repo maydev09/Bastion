@@ -14,18 +14,18 @@ public sealed class CostComparisonRepository(NpgsqlDataSource db) : ICostCompari
         USING housing.offer o
         WHERE o.id = c.offer_id AND o.removed_at IS NULL AND NOT c.offer_id = ANY(@OfferIds);
         INSERT INTO housing.cost_comparison AS c (
-            offer_id, typical_total, currency, difference_percent, score, comparable_offer_ids, cheaper_comparable_count,
+            offer_id, expected_total, currency, difference_percent, score, comparable_offer_ids, cheaper_comparable_count,
             estimated_rent_count, farthest_km, calculated_at)
-        SELECT u.offer_id, u.typical_total, u.currency, u.difference_percent, u.score, u.comparable_offer_ids::integer[],
+        SELECT u.offer_id, u.expected_total, u.currency, u.difference_percent, u.score, u.comparable_offer_ids::integer[],
             u.cheaper_comparable_count, u.estimated_rent_count, u.farthest_km, u.calculated_at
-        FROM unnest(@OfferIds, @TypicalTotals, @Currencies, @DifferencePercents, @Scores, @ComparableOfferIds,
+        FROM unnest(@OfferIds, @ExpectedTotals, @Currencies, @DifferencePercents, @Scores, @ComparableOfferIds,
             @CheaperComparableCounts, @EstimatedRentCounts, @FarthestKms, @CalculatedAts)
-            AS u (offer_id, typical_total, currency, difference_percent, score, comparable_offer_ids, cheaper_comparable_count,
+            AS u (offer_id, expected_total, currency, difference_percent, score, comparable_offer_ids, cheaper_comparable_count,
                 estimated_rent_count, farthest_km, calculated_at)
         -- An offer deleted meanwhile gets no row.
         WHERE EXISTS (SELECT 1 FROM housing.offer o WHERE o.id = u.offer_id)
         ON CONFLICT (offer_id) DO UPDATE SET
-            typical_total = excluded.typical_total,
+            expected_total = excluded.expected_total,
             currency = excluded.currency,
             difference_percent = excluded.difference_percent,
             score = excluded.score,
@@ -34,9 +34,9 @@ public sealed class CostComparisonRepository(NpgsqlDataSource db) : ICostCompari
             estimated_rent_count = excluded.estimated_rent_count,
             farthest_km = excluded.farthest_km,
             calculated_at = excluded.calculated_at
-        WHERE (c.typical_total, c.currency, c.difference_percent, c.score, c.comparable_offer_ids, c.cheaper_comparable_count,
+        WHERE (c.expected_total, c.currency, c.difference_percent, c.score, c.comparable_offer_ids, c.cheaper_comparable_count,
                 c.estimated_rent_count, c.farthest_km)
-            IS DISTINCT FROM (excluded.typical_total, excluded.currency, excluded.difference_percent, excluded.score,
+            IS DISTINCT FROM (excluded.expected_total, excluded.currency, excluded.difference_percent, excluded.score,
                 excluded.comparable_offer_ids, excluded.cheaper_comparable_count, excluded.estimated_rent_count, excluded.farthest_km);
         """;
 
@@ -78,7 +78,7 @@ public sealed class CostComparisonRepository(NpgsqlDataSource db) : ICostCompari
         await connection.ExecuteAsync(new CommandDefinition(ReplaceSql, new
         {
             OfferIds = comparisons.Select(c => c.OfferId).ToArray(),
-            TypicalTotals = comparisons.Select(c => c.TypicalTotal).ToArray(),
+            ExpectedTotals = comparisons.Select(c => c.ExpectedTotal).ToArray(),
             Currencies = comparisons.Select(c => (int)c.Currency).ToArray(),
             DifferencePercents = comparisons.Select(c => c.DifferencePercent).ToArray(),
             Scores = comparisons.Select(c => c.Score).ToArray(),

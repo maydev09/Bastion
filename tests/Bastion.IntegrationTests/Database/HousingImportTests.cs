@@ -1200,7 +1200,7 @@ public class HousingImportTests
         Assert.Multiple(() =>
         {
             // The same flat costs 3 000 to 4 000 zł a month next door; "Cheap" costs 2 500 zł, the best value of all.
-            Assert.That(cheap.CostComparison!.TypicalTotal, Is.InRange(3000m, 4000m));
+            Assert.That(cheap.CostComparison!.ExpectedTotal, Is.InRange(3000m, 4000m));
             Assert.That(cheap.CostComparison.DifferencePercent, Is.LessThan(-15m));
             Assert.That(cheap.CostComparison.Score, Is.EqualTo(100));
             Assert.That((cheap.CostComparison.ComparableCount, cheap.CostComparison.CheaperComparableCount), Is.EqualTo((11, 0)));

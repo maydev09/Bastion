@@ -9,8 +9,9 @@ namespace Bastion.Modules.Housing.Application.CostComparisons;
 // (4 and more together) and an area at most MaxAreaRatio times larger or smaller. The expected cost is the PricingModel's for
 // its attributes and location, moved by the median of how far its comparables lie from their own expected costs (pulled
 // toward none by NeighborPull comparables): what the districts miss within a few hundred meters. The score is the offer's
-// place among all compared offers by expected / own cost: 0 the dearest for what it is, 50 typical, 100 the best value.
-// Each flat counts once, with its newest listing, as in the statistics, and never as a comparable of its own listings.
+// place among the compared flats by expected / own cost: 0 the dearest for what it is, 50 typical, 100 the best value.
+// Each flat counts once, with its newest listing, as in the statistics: in the model, in the score's scale (an older
+// listing is placed on the same scale) and never as a comparable of its own listings.
 // Tested on the stored offers (2026-12-07, 24 367 counted, each flat priced without itself): the expected cost misses the
 // offer's own by 8.9% (median); the comparables' median cost per m² alone by 10.5%, the median price per m² of the same
 // rooms in the offer's place by 18%. 94% of the offers have at least MinComparables comparables.
@@ -40,6 +41,12 @@ public sealed class CostComparisonService(ICostComparisonRepository repository, 
         }
 
         var model = PricingModel.Fit(newest);
+        if (!model.IsSolved())
+        {
+            // A sample the model cannot be solved on: the last scores stay, and the run's count of compared offers says 0.
+            return new CostComparisonResult(offers.Count, 0);
+        }
+
         // How far each flat's cost lies from its expected cost (ln), for the offers it is a comparable of.
         var residuals = newest.ToDictionary(o => o.OfferId, o => Math.Log((double)o.Total) - model.PredictLogCost(o));
         // The comparables of each room count, by latitude, so the ones near a point are looked for in a narrow band.
@@ -59,14 +66,27 @@ public sealed class CostComparisonService(ICostComparisonRepository repository, 
             }
         }
 
-        // The score: the offer's place among all compared offers by expected / own cost, the dearest for what it is 0.
-        var ranked = compared.OrderBy(c => c.Value).ThenBy(c => c.Offer.OfferId).ToList();
-        var comparisons = ranked
-            .Select((c, rank) => ToComparison(c, ranked.Count == 1 ? 50 : (int)Math.Round(100.0 * rank / (ranked.Count - 1)), calculatedAt))
+        // The score: how many compared flats (each by its newest listing) have a lower expected / own cost, out of 100.
+        var newestIds = newest.Select(o => o.OfferId).ToHashSet();
+        var flatValues = compared.Where(c => newestIds.Contains(c.Offer.OfferId)).Select(c => c.Value).Order().ToArray();
+        var comparisons = compared
+            .Select(c => ToComparison(c, CalculateScore(flatValues, c.Value), calculatedAt))
             .ToList();
 
         await repository.ReplaceAsync(comparisons, cancellationToken);
         return new CostComparisonResult(offers.Count, comparisons.Count);
+    }
+
+    // 0 when no flat has a lower value, 100 when all others have; an older listing above every flat is 100 too.
+    private static int CalculateScore(double[] flatValues, double value)
+    {
+        if (flatValues.Length <= 1)
+        {
+            return 50;
+        }
+
+        var lower = FindFirstAtOrAbove(flatValues, value);
+        return Math.Min(100, (int)Math.Round(100.0 * lower / (flatValues.Length - 1)));
     }
 
     private static CostComparison ToComparison(Compared compared, int score, DateTimeOffset now)
@@ -163,6 +183,26 @@ public sealed class CostComparisonService(ICostComparisonRepository repository, 
         {
             var middle = (low + high) / 2;
             if (candidates[middle].Latitude < latitude)
+            {
+                low = middle + 1;
+            }
+            else
+            {
+                high = middle;
+            }
+        }
+
+        return low;
+    }
+
+    // Binary search in values ordered from the lowest.
+    private static int FindFirstAtOrAbove(double[] values, double value)
+    {
+        int low = 0, high = values.Length;
+        while (low < high)
+        {
+            var middle = (low + high) / 2;
+            if (values[middle] < value)
             {
                 low = middle + 1;
             }

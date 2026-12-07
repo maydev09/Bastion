@@ -10,7 +10,10 @@ namespace Bastion.Modules.Housing.Application.CostComparisons;
 // of what the attributes and the wider locations leave, pulled toward its parent by LocationPull offers, so a district of
 // three offers keeps nearly the effect of its place. Measured on the stored offers (2026-12-07, 24 367 counted, each flat
 // priced by a model fit without it, 10 folds): the expected cost misses the offer's own by 9.2% (median), the 20 nearest
-// comparables alone by 10.5%. These are asking prices, not rents paid.
+// comparables alone by 10.5%. The scores use one fit on all flats, the scored one included: its own price then counts in
+// its locations' medians (a neighborhood of 2 offers moves a fifth of the way toward them), so in small locations the
+// expected cost leans a little toward the offer's own and the score toward 50; with the comparables it then misses by 8.5%
+// instead of 8.9%. These are asking prices, not rents paid.
 public sealed class PricingModel
 {
     // A location's own offers count against this many offers at its parent's level; values from 3 to 20 changed nothing.
@@ -92,6 +95,10 @@ public sealed class PricingModel
 
         return new PricingModel(meanLogArea, coefficients, locationEffects);
     }
+
+    // False when the fit gave no usable numbers (an equation system it could not solve on this sample).
+    public bool IsSolved() =>
+        _coefficients.All(double.IsFinite) && _locationEffects.All(level => level.Values.All(double.IsFinite));
 
     // ln of the expected monthly cost in PLN; a location the model has not seen adds nothing (its parent's effect stands).
     public double PredictLogCost(ComparisonInput offer)
