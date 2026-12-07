@@ -952,8 +952,11 @@ public class HousingImportTests
             Offer("46", "Price with a zero too many", 25000m, 40m, 2),
             Offer("47", "Mieszkanie 2-pokojowe z garażem", 2400m, 40m, 2),
             Offer("48", "Without an area", 2500m, null, 2),
+            // Outside the fences, and only the description gives a price per person.
+            Offer("50", "Duże mieszkanie blisko centrum", 500m, 80m, 2),
         ]];
         _source.Details["44"] = new ParsedOfferDetails(Description: "<p>Minimalna kwota wierzytelności do licytacji: 14 000 zł</p>");
+        _source.Details["50"] = new ParsedOfferDetails(Description: "Cena 35 zł od osoby za dobę.");
 
         // The import ends with the derived data: the fences of the groups, and the exclusions found with them.
         var run = await JobRuns.Run(client, Import);
@@ -972,7 +975,7 @@ public class HousingImportTests
         Assert.Multiple(() =>
         {
             Assert.That(run.Status, Is.EqualTo(JobRunStatus.Succeeded), run.ErrorCode);
-            Assert.That((run.Summary!.Counts["added"], run.Summary.Counts["excludedOffers"]), Is.EqualTo((48, 6)));
+            Assert.That((run.Summary!.Counts["added"], run.Summary.Counts["excludedOffers"]), Is.EqualTo((49, 7)));
             Assert.That(excluded.Select(o => (o.Title, o.StatisticsExclusion!.Reason)), Is.EquivalentTo(new[]
             {
                 ("Pokój do wynajęcia blisko centrum", StatisticsExclusionReason.Room),
@@ -980,17 +983,18 @@ public class HousingImportTests
                 ("Area typed as the price", StatisticsExclusionReason.ImplausibleArea),
                 ("Auctioned flat", StatisticsExclusionReason.Auction),
                 ("Mieszkanie dla 8 pracowników", StatisticsExclusionReason.PerPerson),
+                ("Duże mieszkanie blisko centrum", StatisticsExclusionReason.PerPerson),
                 ("Price with a zero too many", StatisticsExclusionReason.UnusualPrice),
             }));
             // A flat that names its garage and an offer without an area stay in the statistics.
-            Assert.That(summary!.Count, Is.EqualTo(48));
-            Assert.That(summary.Excluded.Values.Sum(), Is.EqualTo(6));
+            Assert.That(summary!.Count, Is.EqualTo(49));
+            Assert.That(summary.Excluded.Values.Sum(), Is.EqualTo(7));
             Assert.That(summary.Excluded[StatisticsExclusionReason.Room], Is.EqualTo(1));
             Assert.That(summary.Price!.Count, Is.EqualTo(42));
             Assert.That(countedOrRooms, Has.Count.EqualTo(43).And.Contains("Pokój do wynajęcia blisko centrum"));
-            Assert.That((facets.ExclusionReasons.Values.Sum(), facets.ExclusionReasons[StatisticsExclusionReason.Parking], facets.CountedInStatistics), Is.EqualTo((6, 1, 42)));
-            // The usual prices of the 2-room offers with a price and an area: the 40 flats, the garage flat and the four outliers.
-            Assert.That((auction.StatisticsExclusion!.Basis, auction.StatisticsExclusion.SampleSize), Is.EqualTo(((PriceFenceBasis?)PriceFenceBasis.Country, (int?)45)));
+            Assert.That((facets.ExclusionReasons.Values.Sum(), facets.ExclusionReasons[StatisticsExclusionReason.Parking], facets.CountedInStatistics), Is.EqualTo((7, 1, 42)));
+            // The usual prices of the 2-room offers with a price and an area: the 40 flats, the garage flat, the workers' flat and the four outliers.
+            Assert.That((auction.StatisticsExclusion!.Basis, auction.StatisticsExclusion.SampleSize), Is.EqualTo(((PriceFenceBasis?)PriceFenceBasis.Country, (int?)46)));
             // The fences take in every ordinary flat.
             Assert.That(auction.StatisticsExclusion.FenceLowPerM2, Is.LessThan(50m));
             Assert.That(auction.StatisticsExclusion.FenceHighPerM2, Is.GreaterThan(69.5m));

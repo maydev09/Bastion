@@ -20,9 +20,11 @@ public static partial class OfferText
     public static bool IsAuction(string? description) => Auction().IsMatch(Clean(description));
 
     // Housing for workers by its title ("Kwatery pracownicze", "Mieszkanie dla 8 pracowników", "Noclegi", "18 miejsc", "do 12 os."):
-    // let per bed or to companies, another market than a flat for its tenant (2026-12-07: 68 of 26 022 listed offers, as many
-    // far below as far above the usual prices). Not a flat that also welcomes workers ("dla studentów lub pracowników"), one
-    // for up to 4 people ("dla 2 osób") or the street "Kwatery Głównej".
+    // let per bed or to companies, another market than a flat for its tenant (2026-12-07: 58 of 26 022 listed offers besides
+    // the rooms, as many far below as far above the usual prices). Not a flat that also welcomes workers ("dla studentów lub
+    // pracowników"), one for one worker ("dla pracownika") or up to 4 people ("dla 2 osób"), a family of five ("dla 5
+    // osobowej rodziny"), parking spaces ("do 10 miejsc parkingowych"), a council flat ("kwaterunkowe") or the street
+    // "Kwatery Głównej".
     public static bool IsWorkersHousing(string title) => WorkersHousing().IsMatch(title);
 
     // Workers' quarters, or a price per person or bed.
@@ -63,7 +65,7 @@ public static partial class OfferText
     private static partial Regex Auction();
 
     [GeneratedRegex(
-        @"\bkwater\w*\b(?!\s+główn)|pracownicz|\bnocleg|\bhostel|\b(?:dla|pod)\s+(?:(?:twoich|swoich|firm\w*|i|max\.?\s*\d+(?:\s*-\s*\d+)?)\s+)*pracownik|\b(?:dla|do|max\.?)\s*(?:[5-9]|\d{2})(?:\s*[-/]\s*\d+)?\s*(?:os|pracown|łóż|miejsc)|\b(?:[5-9]|\d{2})(?:\s*[-/]\s*\d+)?\s*(?:łóż|miejsc(?!\w*\s+(?:parking|postoj)))",
+        @"\bkwater(?!unk)\w*\b(?!\s+główn)|pracownicz|\bnocleg|\bhostel|\b(?:dla|pod)\s+(?:(?:twoich|swoich|firm\w*|i|max\.?\s*\d+(?:\s*-\s*\d+)?)\s+)*pracownik[oó]w|\b(?:dla|do|max\.?)\s*(?:[5-9]|\d{2})(?:\s*[-/]\s*\d+)?\s*(?:os(?:\.|\b|[oó]b\b|oby\b)|pracown|łóż|miejsc(?!\w*\s+(?:parking|postoj)))|\b(?:[5-9]|\d{2})(?:\s*[-/]\s*\d+)?\s*(?:łóż|miejsc(?!\w*\s+(?:parking|postoj)))",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex WorkersHousing();
 

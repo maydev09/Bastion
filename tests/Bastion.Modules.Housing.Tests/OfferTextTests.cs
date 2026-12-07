@@ -61,6 +61,10 @@ public class OfferTextTests
     [TestCase("Gdańsk Śródmieście I Mieszkanie dla firm")]
     [TestCase("2-pokojowe mieszkanie ul. Kwatery Głównej")]
     [TestCase("Mieszkanie z 5 miejscami parkingowymi")]
+    [TestCase("Apartament z garażem do 10 miejsc parkingowych")]
+    [TestCase("Mieszkanie 4 pokoje idealne dla 5 osobowej rodziny")]
+    [TestCase("Kawalerka idealna dla pracownika korporacji")]
+    [TestCase("Mieszkanie w kamienicy, dawniej kwaterunkowe")]
     public void A_flat_that_names_workers_or_people_is_no_housing_for_workers(string title) =>
         Assert.That(OfferText.IsWorkersHousing(title), Is.False);
 
