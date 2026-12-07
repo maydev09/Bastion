@@ -46,6 +46,28 @@ public class OfferTextTests
     public void Workers_quarters_or_a_price_per_person_is_per_person(string title, string? description) =>
         Assert.That(OfferText.IsPerPerson(title, description), Is.True);
 
+    [TestCase("Kwatery pracownicze w Nysie")]
+    [TestCase("Mieszkanie na wynajem pracowniczy- dla 9 osób.")]
+    [TestCase("Duże mieszkanie centrum dla max.5-7 pracowników")]
+    [TestCase("Wygodne mieszkanie dla Twoich pracowników")]
+    [TestCase("Mieszkania/Dom dla pracowników/firm | 8-17 miejsc")]
+    [TestCase("Mieszkanie/ Noclegi dla pracowników firm - 5/6 łóżek")]
+    [TestCase("Mieszkanie 80 m2 dla 7-10 osób")]
+    public void Housing_for_workers_is_told_by_its_title(string title) => Assert.That(OfferText.IsWorkersHousing(title), Is.True);
+
+    [TestCase("Mieszkanie 2 pokojowe, dla studentów lub pracowników")]
+    [TestCase("Kawalerka dla 1 osoby przy ul. Słowackiego")]
+    [TestCase("3 pokoje mieszkanie dla 3 osób!")]
+    [TestCase("Gdańsk Śródmieście I Mieszkanie dla firm")]
+    [TestCase("2-pokojowe mieszkanie ul. Kwatery Głównej")]
+    [TestCase("Mieszkanie z 5 miejscami parkingowymi")]
+    [TestCase("Apartament z garażem do 10 miejsc parkingowych")]
+    [TestCase("Mieszkanie 4 pokoje idealne dla 5 osobowej rodziny")]
+    [TestCase("Kawalerka idealna dla pracownika korporacji")]
+    [TestCase("Mieszkanie w kamienicy, dawniej kwaterunkowe")]
+    public void A_flat_that_names_workers_or_people_is_no_housing_for_workers(string title) =>
+        Assert.That(OfferText.IsWorkersHousing(title), Is.False);
+
     [Test]
     public void Utilities_per_person_alone_are_no_price_per_person() =>
         Assert.That(OfferText.IsPerPerson("Mieszkanie 2 pokoje", "Cena 2500 zł, media według zużycia."), Is.False);
