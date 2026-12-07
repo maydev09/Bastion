@@ -947,13 +947,13 @@ public class HousingImportTests
             Offer("42", "Miejsce postojowe w garażu podziemnym", 300m, 12m, 1),
             Offer("43", "Area typed as the price", 2400m, 2400m, 2),
             Offer("44", "Auctioned flat", 14000m, 40m, 2),
-            Offer("45", "Workers' quarters", 500m, 80m, 2),
+            // Inside the fences: housing for workers is left out by its title, at any price.
+            Offer("45", "Mieszkanie dla 8 pracowników", 2400m, 40m, 2),
             Offer("46", "Price with a zero too many", 25000m, 40m, 2),
             Offer("47", "Mieszkanie 2-pokojowe z garażem", 2400m, 40m, 2),
             Offer("48", "Without an area", 2500m, null, 2),
         ]];
         _source.Details["44"] = new ParsedOfferDetails(Description: "<p>Minimalna kwota wierzytelności do licytacji: 14 000 zł</p>");
-        _source.Details["45"] = new ParsedOfferDetails(Description: "Kwatery pracownicze, 35 zł od osoby za dobę.");
 
         // The import ends with the derived data: the fences of the groups, and the exclusions found with them.
         var run = await JobRuns.Run(client, Import);
@@ -979,7 +979,7 @@ public class HousingImportTests
                 ("Miejsce postojowe w garażu podziemnym", StatisticsExclusionReason.Parking),
                 ("Area typed as the price", StatisticsExclusionReason.ImplausibleArea),
                 ("Auctioned flat", StatisticsExclusionReason.Auction),
-                ("Workers' quarters", StatisticsExclusionReason.PerPerson),
+                ("Mieszkanie dla 8 pracowników", StatisticsExclusionReason.PerPerson),
                 ("Price with a zero too many", StatisticsExclusionReason.UnusualPrice),
             }));
             // A flat that names its garage and an offer without an area stay in the statistics.
