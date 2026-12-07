@@ -4,17 +4,23 @@ using Microsoft.Extensions.Options;
 
 namespace Bastion.Modules.Housing.Application.CostComparisons;
 
-// Compares the monthly cost of every listed offer the statistics count with its comparables: the nearest offers (up to
-// Comparables, within MaxDistanceKm) with the same rooms (4 and more together) and an area at most MaxAreaRatio times larger
-// or smaller. Their median monthly cost per m² times the offer's area is its typical cost. Each flat counts once, with its
-// newest listing, as in the statistics, and never as a comparable of its own listings.
-// Tested on the stored offers (2026-12-02, 25 481 counted, leave one out): the typical cost of the 20 nearest comparables
-// within 25 km misses the offer's own by 11% (median); on the asking price alone it missed by 13%, and the median price per
-// m² of the same rooms in the offer's place by 18%. 94% of the offers have at least 10 comparables.
+// Compares the monthly cost of every listed offer the statistics count with what it is expected to cost, and scores it
+// against all of them. Its comparables are the nearest offers (up to Comparables, within MaxDistanceKm) with the same rooms
+// (4 and more together) and an area at most MaxAreaRatio times larger or smaller. The expected cost is the PricingModel's for
+// its attributes and location, moved by the median of how far its comparables lie from their own expected costs (pulled
+// toward none by NeighborPull comparables): what the districts miss within a few hundred meters. The score is the offer's
+// place among all compared offers by expected / own cost: 0 the dearest for what it is, 50 typical, 100 the best value.
+// Each flat counts once, with its newest listing, as in the statistics, and never as a comparable of its own listings.
+// Tested on the stored offers (2026-12-07, 24 367 counted, each flat priced without itself): the expected cost misses the
+// offer's own by 8.9% (median); the comparables' median cost per m² alone by 10.5%, the median price per m² of the same
+// rooms in the offer's place by 18%. 94% of the offers have at least MinComparables comparables.
 public sealed class CostComparisonService(ICostComparisonRepository repository, IOptions<CostComparisonOptions> options, TimeProvider time)
 {
     private const int MaxRooms = 4;
     private const double KmPerDegree = 111.2;
+
+    // The comparables' median residual counts against this many comparables at zero.
+    private const double NeighborPull = 10;
 
     // Farther first, and of two at the same distance the higher id.
     private static readonly Comparer<(double Km, int OfferId)> FarthestFirst = Comparer<(double Km, int OfferId)>.Create((a, b) => b.CompareTo(a));
@@ -23,29 +29,66 @@ public sealed class CostComparisonService(ICostComparisonRepository repository, 
     {
         var calculatedAt = time.GetUtcNow();
         var offers = await repository.ListInputsAsync(cancellationToken);
-        // The comparables of each room count, by latitude, so the ones near a point are looked for in a narrow band.
-        var candidates = offers
+        var newest = offers
             .GroupBy(o => o.FlatId)
             .Select(flat => flat.OrderByDescending(o => o.CreatedAt).ThenByDescending(o => o.OfferId).First())
+            .ToList();
+        if (newest.Count == 0)
+        {
+            await repository.ReplaceAsync([], cancellationToken);
+            return new CostComparisonResult(offers.Count, 0);
+        }
+
+        var model = PricingModel.Fit(newest);
+        // How far each flat's cost lies from its expected cost (ln), for the offers it is a comparable of.
+        var residuals = newest.ToDictionary(o => o.OfferId, o => Math.Log((double)o.Total) - model.PredictLogCost(o));
+        // The comparables of each room count, by latitude, so the ones near a point are looked for in a narrow band.
+        var candidates = newest
             .GroupBy(o => GroupRooms(o.Rooms))
             .ToDictionary(g => g.Key, g => g.Select(o => new Candidate((double)o.Latitude, (double)o.Longitude, (double)o.AreaM2, o))
                 .OrderBy(c => c.Latitude).ToArray());
 
-        var comparisons = new List<CostComparison>();
+        var compared = new List<Compared>();
         foreach (var offer in offers)
         {
-            if (candidates.TryGetValue(GroupRooms(offer.Rooms), out var sameRooms) && Compare(offer, sameRooms, calculatedAt) is { } comparison)
+            if (candidates.TryGetValue(GroupRooms(offer.Rooms), out var sameRooms) && FindComparables(offer, sameRooms) is { } nearest)
             {
-                comparisons.Add(comparison);
+                var neighbors = nearest.Select(n => residuals[n.Offer.OfferId]).ToList();
+                var logExpected = model.PredictLogCost(offer) + CalculateMedian(neighbors) * neighbors.Count / (neighbors.Count + NeighborPull);
+                compared.Add(new Compared(offer, nearest, logExpected - Math.Log((double)offer.Total)));
             }
         }
+
+        // The score: the offer's place among all compared offers by expected / own cost, the dearest for what it is 0.
+        var ranked = compared.OrderBy(c => c.Value).ThenBy(c => c.Offer.OfferId).ToList();
+        var comparisons = ranked
+            .Select((c, rank) => ToComparison(c, ranked.Count == 1 ? 50 : (int)Math.Round(100.0 * rank / (ranked.Count - 1)), calculatedAt))
+            .ToList();
 
         await repository.ReplaceAsync(comparisons, cancellationToken);
         return new CostComparisonResult(offers.Count, comparisons.Count);
     }
 
-    // Null when the offer has fewer than MinComparables.
-    private CostComparison? Compare(ComparisonInput offer, Candidate[] sameRooms, DateTimeOffset now)
+    private static CostComparison ToComparison(Compared compared, int score, DateTimeOffset now)
+    {
+        var offer = compared.Offer;
+        var typical = Math.Round(offer.Total * (decimal)Math.Exp(compared.Value), 2, MidpointRounding.AwayFromZero);
+        var ownPerM2 = offer.Total / offer.AreaM2;
+        return new CostComparison(
+            offer.OfferId,
+            typical,
+            Currency.Pln,
+            Math.Round((offer.Total / typical - 1) * 100, 1, MidpointRounding.AwayFromZero),
+            score,
+            compared.Nearest.Select(n => n.Offer.OfferId).ToList(),
+            compared.Nearest.Count(n => n.Offer.Total / n.Offer.AreaM2 < ownPerM2),
+            compared.Nearest.Count(n => n.Offer.RentSource == RentSource.Estimated),
+            Math.Round((decimal)compared.Nearest[^1].Km, 2, MidpointRounding.AwayFromZero),
+            now);
+    }
+
+    // The nearest first; null when the offer has fewer than MinComparables.
+    private List<(double Km, ComparisonInput Offer)>? FindComparables(ComparisonInput offer, Candidate[] sameRooms)
     {
         var limits = options.Value;
         var lat = (double)offer.Latitude;
@@ -104,28 +147,10 @@ public sealed class CostComparisonService(ICostComparisonRepository repository, 
             return null;
         }
 
-        var nearest = nearestSoFar.UnorderedItems
+        return nearestSoFar.UnorderedItems
             .Select(item => (item.Priority.Km, Offer: item.Element))
             .OrderBy(n => n.Km).ThenBy(n => n.Offer.OfferId)
             .ToList();
-        var perM2 = nearest.Select(n => n.Offer.Total / n.Offer.AreaM2).ToList();
-        var typical = Math.Round(CalculateMedian(perM2) * offer.AreaM2, 2, MidpointRounding.AwayFromZero);
-        if (typical <= 0)
-        {
-            return null;
-        }
-
-        var ownPerM2 = offer.Total / offer.AreaM2;
-        return new CostComparison(
-            offer.OfferId,
-            typical,
-            Currency.Pln,
-            Math.Round((offer.Total / typical - 1) * 100, 1, MidpointRounding.AwayFromZero),
-            nearest.Select(n => n.Offer.OfferId).ToList(),
-            perM2.Count(value => value < ownPerM2),
-            nearest.Count(n => n.Offer.RentSource == RentSource.Estimated),
-            Math.Round((decimal)nearest[^1].Km, 2, MidpointRounding.AwayFromZero),
-            now);
     }
 
     private static int GroupRooms(int rooms) => Math.Min(rooms, MaxRooms);
@@ -150,7 +175,7 @@ public sealed class CostComparisonService(ICostComparisonRepository repository, 
         return low;
     }
 
-    private static decimal CalculateMedian(List<decimal> values)
+    private static double CalculateMedian(List<double> values)
     {
         values.Sort();
         var middle = values.Count / 2;
@@ -159,4 +184,7 @@ public sealed class CostComparisonService(ICostComparisonRepository repository, 
 
     // An offer that may be a comparable, with its point and area as doubles: the search compares them thousands of times per offer.
     private readonly record struct Candidate(double Latitude, double Longitude, double AreaM2, ComparisonInput Offer);
+
+    // An offer with its comparables (the nearest first) and ln(expected / own monthly cost): above 0 it costs less than expected.
+    private sealed record Compared(ComparisonInput Offer, List<(double Km, ComparisonInput Offer)> Nearest, double Value);
 }

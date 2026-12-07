@@ -74,13 +74,6 @@ function createFormat(t: TFunction<"housing">, language: string) {
     day: (iso: string) => dateOnly.format(new Date(`${iso}T00:00`)),
     area: (m2: number) => t("units.area", { value: number.format(m2) }),
     km: (km: number) => whole.format(km),
-    // "+12%", "−8%", "0%": a difference against a typical value.
-    signedPercent: (percent: number) =>
-      new Intl.NumberFormat(language, {
-        style: "percent",
-        maximumFractionDigits: 0,
-        signDisplay: "exceptZero",
-      }).format(percent / 100),
     floor: (floor: number) =>
       floor === 0 ? t("detail.groundFloor") : floor < 0 ? t("detail.basement") : String(floor),
   };

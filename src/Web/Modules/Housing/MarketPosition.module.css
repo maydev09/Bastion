@@ -128,3 +128,11 @@
   color: var(--color-muted);
   font-size: var(--font-size-sm);
 }
+
+/* The value for money above the rows: the score and what it rests on. */
+.score {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-4);
+}

@@ -1154,7 +1154,7 @@ public class HousingImportTests
     }
 
     [Test]
-    public async Task An_offer_is_compared_with_the_nearest_similar_offers_the_statistics_count()
+    public async Task An_offer_is_scored_against_what_it_is_expected_to_cost()
     {
         await using var factory = App(WithFakes);
         using var client = factory.CreateClient();
@@ -1188,8 +1188,9 @@ public class HousingImportTests
         var run = await JobRuns.Run(client, Import);
         var cheap = await CardOf(client, "Cheap");
         var comparables = await client.GetFromJsonAsync<PagedResult<OfferListItem>>($"/api/housing/offers?comparableTo={cheap.Id}&pageSize=100", Json);
-        var cheaper = await client.GetFromJsonAsync<PagedResult<OfferListItem>>("/api/housing/offers?costDifferencePercentMax=-20", Json);
-        var byDifference = await client.GetFromJsonAsync<PagedResult<OfferListItem>>("/api/housing/offers?sort=CostDifference&direction=Ascending&pageSize=3", Json);
+        var best = await client.GetFromJsonAsync<PagedResult<OfferListItem>>("/api/housing/offers?scoreMin=95", Json);
+        var byScore = await client.GetFromJsonAsync<PagedResult<OfferListItem>>("/api/housing/offers?sort=Score&direction=Descending&pageSize=3", Json);
+        var dearest = await CardOf(client, "Similar 11");
         var withoutComparison = new List<(string Title, CostComparisonItem? Comparison)>();
         foreach (var title in new[] { "Three rooms", "Much larger", "Far away", "Pokój do wynajęcia", "Alone" })
         {
@@ -1198,22 +1199,16 @@ public class HousingImportTests
 
         Assert.Multiple(() =>
         {
-            // The median of 60 to 80 zł/m² is 70 zł/m², 3 500 zł for 50 m²; "Cheap" costs 2 500 zł.
-            Assert.That(cheap.CostComparison, Is.EqualTo(new CostComparisonItem
-            {
-                TypicalTotal = 3500m,
-                Currency = Currency.Pln,
-                DifferencePercent = -28.6m,
-                ComparableCount = 11,
-                CheaperComparableCount = 0,
-                EstimatedRentCount = 0,
-                FarthestKm = cheap.CostComparison!.FarthestKm,
-                CalculatedAt = cheap.CostComparison.CalculatedAt,
-            }));
+            // The same flat costs 3 000 to 4 000 zł a month next door; "Cheap" costs 2 500 zł, the best value of all.
+            Assert.That(cheap.CostComparison!.TypicalTotal, Is.InRange(3000m, 4000m));
+            Assert.That(cheap.CostComparison.DifferencePercent, Is.LessThan(-15m));
+            Assert.That(cheap.CostComparison.Score, Is.EqualTo(100));
+            Assert.That((cheap.CostComparison.ComparableCount, cheap.CostComparison.CheaperComparableCount), Is.EqualTo((11, 0)));
+            Assert.That(dearest.CostComparison!.Score, Is.EqualTo(0), "the dearest of the same flats");
             Assert.That(comparables!.Items.Select(o => o.Title), Is.EquivalentTo(similar.Select(o => o.Title)),
                 "not the other rooms, a much larger area, a flat 33 km away or a room the statistics leave out");
-            Assert.That(cheaper!.Items.Select(o => o.Title), Is.EqualTo(new[] { "Cheap" }));
-            Assert.That(byDifference!.Items.Select(o => o.Title).First(), Is.EqualTo("Cheap"));
+            Assert.That(best!.Items.Select(o => o.Title), Is.EqualTo(new[] { "Cheap" }));
+            Assert.That(byScore!.Items.Select(o => o.Title).First(), Is.EqualTo("Cheap"));
             Assert.That(withoutComparison.Where(o => o.Comparison is not null).Select(o => o.Title), Is.Empty,
                 "too few similar offers, or left out of the statistics");
 

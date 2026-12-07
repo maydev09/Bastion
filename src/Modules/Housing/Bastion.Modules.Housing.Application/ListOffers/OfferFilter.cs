@@ -44,11 +44,10 @@ public sealed record OfferFilter
 
     public decimal? TotalCostMax { get; init; }
 
-    // How far the monthly cost lies above (+) or below (−) the typical cost of similar offers nearby, in percent
-    // (CostComparisonItem.DifferencePercent); an offer without a comparison is left out.
-    public decimal? CostDifferencePercentMin { get; init; }
+    // The value for money, 0 to 100 (CostComparisonItem.Score); an offer without a comparison is left out.
+    public int? ScoreMin { get; init; }
 
-    public decimal? CostDifferencePercentMax { get; init; }
+    public int? ScoreMax { get; init; }
 
     // The comparables of this offer: the similar offers nearby its cost comparison is made of.
     public int? ComparableTo { get; init; }
@@ -182,8 +181,8 @@ public sealed record OfferFilter
         Add("pricePerM2Max", PricePerM2Max);
         Add("totalCostMin", TotalCostMin);
         Add("totalCostMax", TotalCostMax);
-        Add("costDifferencePercentMin", CostDifferencePercentMin);
-        Add("costDifferencePercentMax", CostDifferencePercentMax);
+        Add("scoreMin", ScoreMin);
+        Add("scoreMax", ScoreMax);
         Add("comparableTo", ComparableTo);
         Add("areaMin", AreaMin);
         Add("areaMax", AreaMax);

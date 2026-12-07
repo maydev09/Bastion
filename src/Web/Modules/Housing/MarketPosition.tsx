@@ -3,9 +3,11 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import type { components } from "@shared/api/schema";
 import { Panel } from "@shared/ui/Panel";
+import { ScoreBadge } from "./CostComparison";
 import { smallSample } from "./MarketSummary";
 import styles from "./MarketPosition.module.css";
 import { noFilter, readView, roomsOrMore, writeView, type OfferFilter } from "./offerView";
+import { findScoreBand } from "./scoreBand";
 import { useFormat } from "./useFormat";
 import { useSummary } from "./useSummary";
 
@@ -144,6 +146,18 @@ export function MarketPosition({ offer: o }: { offer: Offer }) {
 
   return (
     <Panel title={t("market.title")}>
+      {comparison && o.monthlyCost != null && (
+        <p className={styles.score}>
+          <ScoreBadge score={comparison.score} />
+          <span>
+            {t("market.score", {
+              band: t(`comparison.band.${findScoreBand(comparison.score)}`),
+              typical: format.wholeMoney(comparison.typicalTotal, comparison.currency ?? "PLN"),
+              own: format.wholeMoney(o.monthlyCost.total, comparison.currency ?? "PLN"),
+            })}
+          </span>
+        </p>
+      )}
       <div
         className={styles.rows}
         data-uncertain={(comparison == null && summary.count < smallSample) || undefined}

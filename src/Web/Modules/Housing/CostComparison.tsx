@@ -1,37 +1,37 @@
 import { useTranslation } from "react-i18next";
 import type { components } from "@shared/api/schema";
 import styles from "./Housing.module.css";
+import { findScoreBand } from "./scoreBand";
 import { useFormat } from "./useFormat";
 
 type Offer = components["schemas"]["OfferListItem"];
 
-// Within this many percent of the typical cost an offer counts as typical, so noise does not show as a difference.
-export const typicalBandPercent = 5;
+// The score as a number in its band's color.
+export function ScoreBadge({ score, hint }: { score: number; hint?: string }) {
+  return (
+    <span className={styles.score} data-band={findScoreBand(score)} title={hint}>
+      {score}
+    </span>
+  );
+}
 
-// The monthly cost against similar offers nearby in the list: "−14%" in green when cheaper, red when dearer.
-export function CostDifferenceCell({ offer: o }: { offer: Offer }) {
+// The value for money in the list; the hint names the band and the expected and own monthly cost.
+export function ScoreCell({ offer: o }: { offer: Offer }) {
   const { t } = useTranslation("housing");
   const format = useFormat();
   const comparison = o.costComparison;
-  if (!comparison) {
+  if (!comparison || o.monthlyCost == null) {
     return "—";
   }
-  const difference = comparison.differencePercent;
-  const className =
-    Math.abs(difference) <= typicalBandPercent
-      ? undefined
-      : difference < 0
-        ? styles.down
-        : styles.up;
+  const currency = comparison.currency ?? "PLN";
   return (
-    <span
-      className={className}
-      title={t("comparison.cellHint", {
-        typical: format.wholeMoney(comparison.typicalTotal, comparison.currency ?? "PLN"),
-        count: comparison.comparableCount,
+    <ScoreBadge
+      score={comparison.score}
+      hint={t("comparison.cellHint", {
+        band: t(`comparison.band.${findScoreBand(comparison.score)}`),
+        typical: format.wholeMoney(comparison.typicalTotal, currency),
+        own: format.wholeMoney(o.monthlyCost.total, currency),
       })}
-    >
-      {format.signedPercent(difference)}
-    </span>
+    />
   );
 }

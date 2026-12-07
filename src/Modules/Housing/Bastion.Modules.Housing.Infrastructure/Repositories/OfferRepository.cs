@@ -123,7 +123,7 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
 
     // The offer's cost against similar offers nearby, last: read as its own object from typical_total on, null without one.
     private const string ComparisonColumns = """
-        cc.typical_total, cc.currency, cc.difference_percent, cardinality(cc.comparable_offer_ids) AS comparable_count,
+        cc.typical_total, cc.currency, cc.difference_percent, cc.score, cardinality(cc.comparable_offer_ids) AS comparable_count,
         cc.cheaper_comparable_count, cc.estimated_rent_count, cc.farthest_km, cc.calculated_at
         """;
 
@@ -203,9 +203,8 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
     private const string TotalCost =
         "(SELECT mc.total FROM housing.monthly_cost mc WHERE mc.offer_id = o.id AND mc.currency = @PriceCurrency)";
 
-    // The monthly cost against similar offers nearby in percent; an offer without a comparison has none.
-    private const string CostDifference =
-        "(SELECT cc.difference_percent FROM housing.cost_comparison cc WHERE cc.offer_id = o.id)";
+    // The value for money; an offer without a comparison has none.
+    private const string Score = "(SELECT cc.score FROM housing.cost_comparison cc WHERE cc.offer_id = o.id)";
 
     private const string ComparableToCondition =
         "o.id IN (SELECT unnest(comparable_offer_ids) FROM housing.cost_comparison WHERE offer_id = @ComparableTo)";
@@ -1078,8 +1077,8 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
             filter.PricePerM2Max,
             filter.TotalCostMin,
             filter.TotalCostMax,
-            filter.CostDifferencePercentMin,
-            filter.CostDifferencePercentMax,
+            filter.ScoreMin,
+            filter.ScoreMax,
             filter.ComparableTo,
             filter.AreaMin,
             filter.AreaMax,
@@ -1179,14 +1178,14 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
             Add(Flag.TotalCost, $"{TotalCost} <= @TotalCostMax");
         }
 
-        if (filter.CostDifferencePercentMin is not null)
+        if (filter.ScoreMin is not null)
         {
-            Add(Flag.CostDifference, "o.id IN (SELECT offer_id FROM housing.cost_comparison WHERE difference_percent >= @CostDifferencePercentMin)");
+            Add(Flag.Score, "o.id IN (SELECT offer_id FROM housing.cost_comparison WHERE score >= @ScoreMin)");
         }
 
-        if (filter.CostDifferencePercentMax is not null)
+        if (filter.ScoreMax is not null)
         {
-            Add(Flag.CostDifference, "o.id IN (SELECT offer_id FROM housing.cost_comparison WHERE difference_percent <= @CostDifferencePercentMax)");
+            Add(Flag.Score, "o.id IN (SELECT offer_id FROM housing.cost_comparison WHERE score <= @ScoreMax)");
         }
 
         if (filter.ComparableTo is not null)
@@ -1370,7 +1369,7 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
         public const string Price = "matches_price";
         public const string PricePerM2 = "matches_price_per_m2";
         public const string TotalCost = "matches_total_cost";
-        public const string CostDifference = "matches_cost_difference";
+        public const string Score = "matches_score";
         public const string ComparableTo = "matches_comparable_to";
         public const string Area = "matches_area";
         public const string Rooms = "matches_rooms";
@@ -1438,7 +1437,7 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
             OfferSort.Rooms => "o.rooms",
             OfferSort.Rent => RentShown,
             OfferSort.TotalCost => TotalCost,
-            OfferSort.CostDifference => CostDifference,
+            OfferSort.Score => Score,
             _ => throw new ArgumentOutOfRangeException(nameof(sort), sort, null),
         };
         var order = direction == SortDirection.Ascending ? "ASC" : "DESC";

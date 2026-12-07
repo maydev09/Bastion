@@ -80,7 +80,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Returns stored offers that match all given filters, by default newest first; offers without the sorted value come last. A flat one seller listed more than once is one offer, its newest listing: otherListingCount says how many other listings it has (the offer card lists them) and flatListedSince since when the flat has been on the market. Prices are in PLN (an offer priced in euro is compared and sorted at a fixed rate set in the configuration; it shows its own price and priceCurrency); priceMin/priceMax bound the price, totalCostMin/totalCostMax the monthly cost (price plus admin rent, offers without one left out), both in PLN and inclusive. monthlyCost.total is the price plus the admin rent a month (rentSource: Stated in the rent field; Description or Included as the description says, with rentQuote; Nominal for a field of 0 or 1 zł with nothing in the description, taken as 0; Estimated from the nearest offers of the same building type and the most local group of offers, with both shown); place and voivodeship together match offers in any of them, and so do rooms and roomsMin; district and neighborhood take ids from /places/{id}/districts (a neighborhood has a parentId): a picked district narrows its place to the picked districts and takes in its neighborhoods, a picked neighborhood narrows its district the same way, and other picked places and districts stay whole; amenities match all of them unless featureMatch is Any, and withoutFeature takes offers whose fetched page does not mention them; a list filter of a detail-page attribute (buildingType, condition, windowFrame, buildingMaterial, energyCertificate) with the attribute in notStated also takes offers whose fetched page does not state it; statisticsExclusion says why the statistics leave an offer out (reason: Room, Parking, ImplausibleArea, ImplausiblePrice, Auction, PerPerson, RentForRenovation, UnusualPrice) with the usual price per m² of its group (fenceLowPerM2, fenceHighPerM2, PLN; basis and sampleSize name the group); countedInStatistics=true lists the offers the statistics count, exclusionReason those left out for these reasons, both together joined with OR; costComparison compares the monthly cost with the offer's comparables, the nearest offers the statistics count (at most 20, within farthestKm, up to 25 km) with the same rooms (4 and more together) and an area at most 1.25 times larger or smaller, each flat once: typicalTotal is their median monthly cost per m² times the offer's area (PLN), differencePercent the offer against it (-14.2 is 14.2% cheaper), cheaperComparableCount how many cost less per m², estimatedRentCount how many have an estimated rent; asking prices, not rents paid; null when the statistics leave the offer out or it has fewer than 10 comparables; costDifferencePercentMin/costDifferencePercentMax bound differencePercent and comparableTo=<offer id> lists an offer's comparables; detailsFetchedAt is when the offer's detail page was last fetched (null: not yet), and detailsFetched=true or false lists offers with or without it. */
+        /** Returns stored offers that match all given filters, by default newest first; offers without the sorted value come last. A flat one seller listed more than once is one offer, its newest listing: otherListingCount says how many other listings it has (the offer card lists them) and flatListedSince since when the flat has been on the market. Prices are in PLN (an offer priced in euro is compared and sorted at a fixed rate set in the configuration; it shows its own price and priceCurrency); priceMin/priceMax bound the price, totalCostMin/totalCostMax the monthly cost (price plus admin rent, offers without one left out), both in PLN and inclusive. monthlyCost.total is the price plus the admin rent a month (rentSource: Stated in the rent field; Description or Included as the description says, with rentQuote; Nominal for a field of 0 or 1 zł with nothing in the description, taken as 0; Estimated from the nearest offers of the same building type and the most local group of offers, with both shown); place and voivodeship together match offers in any of them, and so do rooms and roomsMin; district and neighborhood take ids from /places/{id}/districts (a neighborhood has a parentId): a picked district narrows its place to the picked districts and takes in its neighborhoods, a picked neighborhood narrows its district the same way, and other picked places and districts stay whole; amenities match all of them unless featureMatch is Any, and withoutFeature takes offers whose fetched page does not mention them; a list filter of a detail-page attribute (buildingType, condition, windowFrame, buildingMaterial, energyCertificate) with the attribute in notStated also takes offers whose fetched page does not state it; statisticsExclusion says why the statistics leave an offer out (reason: Room, Parking, ImplausibleArea, ImplausiblePrice, Auction, PerPerson, RentForRenovation, UnusualPrice) with the usual price per m² of its group (fenceLowPerM2, fenceHighPerM2, PLN; basis and sampleSize name the group); countedInStatistics=true lists the offers the statistics count, exclusionReason those left out for these reasons, both together joined with OR; costComparison is the offer's value for money: typicalTotal is the expected monthly cost (PLN) from a pricing model of all counted offers (median regression of ln(monthly cost) on area, rooms, build year, floor, building type, condition, furnished, seller type and amenities, plus voivodeship, place, district and neighborhood effects), moved by how far its comparables lie from their own expected costs; the comparables are the nearest offers the statistics count (at most 20, within farthestKm, up to 25 km) with the same rooms (4 and more together) and an area at most 1.25 times larger or smaller, each flat once; differencePercent is the offer against typicalTotal (-14.2 is 14.2% cheaper); score is its place among all compared offers by expected / own cost, 0 to 100 (50 typical, more is better value; the model misses an offer's cost by about 9% (median), so a few points mean nothing); cheaperComparableCount how many comparables cost less per m², estimatedRentCount how many have an estimated rent; asking prices, not rents paid; null when the statistics leave the offer out or it has fewer than 10 comparables; scoreMin/scoreMax bound score, sort=Score orders by it, and comparableTo=<offer id> lists an offer's comparables; detailsFetchedAt is when the offer's detail page was last fetched (null: not yet), and detailsFetched=true or false lists offers with or without it. */
         get: operations["ListHousingOffers"];
         put?: never;
         post?: never;
@@ -216,7 +216,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Returns one stored offer with its place and the nearest big cities, also a removed one. sellerType says who lists it (Agency, Private, Developer); listings are every listing of the same flat by its seller, the first seen first (reason: SameReference when posted twice under the seller's same number, SimilarDescription when listed again after an earlier listing was removed), empty when the flat has no other listing. costComparison is the monthly cost against similar offers nearby (see the offer list); /offers?comparableTo={id} lists them. */
+        /** Returns one stored offer with its place and the nearest big cities, also a removed one. sellerType says who lists it (Agency, Private, Developer); listings are every listing of the same flat by its seller, the first seen first (reason: SameReference when posted twice under the seller's same number, SimilarDescription when listed again after an earlier listing was removed), empty when the flat has no other listing. costComparison is the value for money: the expected monthly cost, the difference and a score 0 to 100 (see the offer list); /offers?comparableTo={id} lists the comparables. */
         get: operations["GetHousingOffer"];
         put?: never;
         post?: never;
@@ -451,6 +451,8 @@ export interface components {
             currency: components["schemas"]["Currency"];
             /** Format: double */
             differencePercent: number;
+            /** Format: int32 */
+            score: number;
             /** Format: int32 */
             comparableCount: number;
             /** Format: int32 */
@@ -822,7 +824,7 @@ export interface components {
         /** @enum {unknown} */
         OfferSellerType: "Agency" | "Private" | "Developer" | null;
         /** @enum {unknown} */
-        OfferSort: "FirstSeen" | "Price" | "PricePerM2" | "AreaM2" | "Rooms" | "Rent" | "TotalCost" | "CostDifference";
+        OfferSort: "FirstSeen" | "Price" | "PricePerM2" | "AreaM2" | "Rooms" | "Rent" | "TotalCost" | "Score";
         OfferSummary: {
             /** Format: int32 */
             count: number;
@@ -1071,10 +1073,10 @@ export interface operations {
                 totalCostMin?: number;
                 /** @description Highest total monthly cost in PLN, inclusive. */
                 totalCostMax?: number;
-                /** @description Lowest difference in percent between the offer's monthly cost and the typical monthly cost of similar offers nearby (costComparison.differencePercent; -10 is 10% cheaper), inclusive; offers without a comparison are left out. */
-                costDifferencePercentMin?: number;
-                /** @description Highest difference in percent between the offer's monthly cost and the typical monthly cost of similar offers nearby, inclusive; e.g. -10 for offers at least 10% cheaper. */
-                costDifferencePercentMax?: number;
+                /** @description Lowest value-for-money score, 0 to 100 (costComparison.score: 50 typical, more is better value), inclusive; e.g. 81 for the best fifth; offers without a comparison are left out. */
+                scoreMin?: number;
+                /** @description Highest value-for-money score, 0 to 100, inclusive. */
+                scoreMax?: number;
                 /** @description An offer id: lists the similar offers nearby that its cost comparison is made of (its comparables). */
                 comparableTo?: number;
                 /** @description Smallest area in m², inclusive. */
@@ -1190,10 +1192,10 @@ export interface operations {
                 totalCostMin?: number;
                 /** @description Highest total monthly cost in PLN, inclusive. */
                 totalCostMax?: number;
-                /** @description Lowest difference in percent between the offer's monthly cost and the typical monthly cost of similar offers nearby (costComparison.differencePercent; -10 is 10% cheaper), inclusive; offers without a comparison are left out. */
-                costDifferencePercentMin?: number;
-                /** @description Highest difference in percent between the offer's monthly cost and the typical monthly cost of similar offers nearby, inclusive; e.g. -10 for offers at least 10% cheaper. */
-                costDifferencePercentMax?: number;
+                /** @description Lowest value-for-money score, 0 to 100 (costComparison.score: 50 typical, more is better value), inclusive; e.g. 81 for the best fifth; offers without a comparison are left out. */
+                scoreMin?: number;
+                /** @description Highest value-for-money score, 0 to 100, inclusive. */
+                scoreMax?: number;
                 /** @description An offer id: lists the similar offers nearby that its cost comparison is made of (its comparables). */
                 comparableTo?: number;
                 /** @description Smallest area in m², inclusive. */
@@ -1306,10 +1308,10 @@ export interface operations {
                 totalCostMin?: number;
                 /** @description Highest total monthly cost in PLN, inclusive. */
                 totalCostMax?: number;
-                /** @description Lowest difference in percent between the offer's monthly cost and the typical monthly cost of similar offers nearby (costComparison.differencePercent; -10 is 10% cheaper), inclusive; offers without a comparison are left out. */
-                costDifferencePercentMin?: number;
-                /** @description Highest difference in percent between the offer's monthly cost and the typical monthly cost of similar offers nearby, inclusive; e.g. -10 for offers at least 10% cheaper. */
-                costDifferencePercentMax?: number;
+                /** @description Lowest value-for-money score, 0 to 100 (costComparison.score: 50 typical, more is better value), inclusive; e.g. 81 for the best fifth; offers without a comparison are left out. */
+                scoreMin?: number;
+                /** @description Highest value-for-money score, 0 to 100, inclusive. */
+                scoreMax?: number;
                 /** @description An offer id: lists the similar offers nearby that its cost comparison is made of (its comparables). */
                 comparableTo?: number;
                 /** @description Smallest area in m², inclusive. */
@@ -1563,10 +1565,10 @@ export interface operations {
                 totalCostMin?: number;
                 /** @description Highest total monthly cost in PLN, inclusive. */
                 totalCostMax?: number;
-                /** @description Lowest difference in percent between the offer's monthly cost and the typical monthly cost of similar offers nearby (costComparison.differencePercent; -10 is 10% cheaper), inclusive; offers without a comparison are left out. */
-                costDifferencePercentMin?: number;
-                /** @description Highest difference in percent between the offer's monthly cost and the typical monthly cost of similar offers nearby, inclusive; e.g. -10 for offers at least 10% cheaper. */
-                costDifferencePercentMax?: number;
+                /** @description Lowest value-for-money score, 0 to 100 (costComparison.score: 50 typical, more is better value), inclusive; e.g. 81 for the best fifth; offers without a comparison are left out. */
+                scoreMin?: number;
+                /** @description Highest value-for-money score, 0 to 100, inclusive. */
+                scoreMax?: number;
                 /** @description An offer id: lists the similar offers nearby that its cost comparison is made of (its comparables). */
                 comparableTo?: number;
                 /** @description Smallest area in m², inclusive. */

@@ -95,16 +95,11 @@ export function FilterChips({ filter, onChange }: Props) {
       remove: { totalCostMin: null, totalCostMax: null },
     });
   }
-  if (filter.costDifferencePercentMin != null || filter.costDifferencePercentMax != null) {
+  if (filter.scoreMin != null || filter.scoreMax != null) {
     chips.push({
-      key: "costDifference",
-      label: range(
-        t("filters.costDifference"),
-        filter.costDifferencePercentMin,
-        filter.costDifferencePercentMax,
-        format.signedPercent,
-      ),
-      remove: { costDifferencePercentMin: null, costDifferencePercentMax: null },
+      key: "score",
+      label: range(t("filters.score"), filter.scoreMin, filter.scoreMax, String),
+      remove: { scoreMin: null, scoreMax: null },
     });
   }
   if (filter.comparableTo != null) {

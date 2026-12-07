@@ -137,11 +137,17 @@ Replaces the legacy flat offers scraper.
   the typical price, price per m², rent (known rents only: the field or the description), total monthly cost and area of
   the filtered offers (median and the middle half), and
   quick picks for offers found in the last 24 hours or since the last visit; the price, price per m² and area
-  filters show how the offers spread over the values. Every listed offer the statistics count is compared with its
-  comparables: the nearest offers the statistics count (up to 20 within 25 km, at least 10) with the same rooms (4 and
-  more together) and an area at most 1.25 times larger or smaller, each flat once. Their median total monthly cost per m²
-  times the offer's area is its typical cost, and the list shows, filters and sorts by how far the offer's total lies
-  above or below it ("−14%"); the comparables open as a list of their own. The offer card shows where the offer stands
+  filters show how the offers spread over the values. Every listed offer the statistics count gets a value-for-money
+  score from 0 to 100: its place among all of them by expected / own total monthly cost (50 typical, more is better
+  value). The expected cost comes from a pricing model of the counted offers (a median regression of ln(total monthly
+  cost) on area, rooms, build year, floor, building type, condition, furnished, seller type and amenities, with
+  voivodeship, place, district and neighborhood effects, small locations pulled toward their parent), moved by how far
+  the offer's comparables lie from their own expected costs. The comparables are the nearest offers the statistics count
+  (up to 20 within 25 km, at least 10) with the same rooms (4 and more together) and an area at most 1.25 times larger
+  or smaller, each flat once. The list shows the score in five colored bands (below 20, 20–39, 40–60, 61–80, above 80),
+  filters (quick picks 61+ and 81+) and sorts by it; the offer card gives the score with the expected
+  and own monthly cost, and the comparables open as a list of their own. The score says whether a flat is cheap for
+  what it is, not whether it is good (that needs the user's weights, place attractiveness). The offer card shows where the offer stands
   among its comparables (without a comparison: the same room count in the same place, or in the voivodeship when the
   place has too few): price per m², rent, total monthly cost, area and days listed against their median and middle half,
   and how many comparables have an estimated rent.

@@ -47,7 +47,7 @@ public static class OfferEndpoints
             + "PerPerson, RentForRenovation, UnusualPrice) with the usual price per m² of its group (fenceLowPerM2, fenceHighPerM2, "
             + "PLN; basis and sampleSize name the group); countedInStatistics=true lists the offers the statistics count, exclusionReason those left "
             + "out for these reasons, both together joined with OR; "
-            + "costComparison compares the monthly cost with the offer's comparables, the nearest offers the statistics count (at most 20, within farthestKm, up to 25 km) with the same rooms (4 and more together) and an area at most 1.25 times larger or smaller, each flat once: typicalTotal is their median monthly cost per m² times the offer's area (PLN), differencePercent the offer against it (-14.2 is 14.2% cheaper), cheaperComparableCount how many cost less per m², estimatedRentCount how many have an estimated rent; asking prices, not rents paid; null when the statistics leave the offer out or it has fewer than 10 comparables; costDifferencePercentMin/costDifferencePercentMax bound differencePercent and comparableTo=<offer id> lists an offer's comparables; "
+            + "costComparison is the offer's value for money: typicalTotal is the expected monthly cost (PLN) from a pricing model of all counted offers (median regression of ln(monthly cost) on area, rooms, build year, floor, building type, condition, furnished, seller type and amenities, plus voivodeship, place, district and neighborhood effects), moved by how far its comparables lie from their own expected costs; the comparables are the nearest offers the statistics count (at most 20, within farthestKm, up to 25 km) with the same rooms (4 and more together) and an area at most 1.25 times larger or smaller, each flat once; differencePercent is the offer against typicalTotal (-14.2 is 14.2% cheaper); score is its place among all compared offers by expected / own cost, 0 to 100 (50 typical, more is better value; the model misses an offer's cost by about 9% (median), so a few points mean nothing); cheaperComparableCount how many comparables cost less per m², estimatedRentCount how many have an estimated rent; asking prices, not rents paid; null when the statistics leave the offer out or it has fewer than 10 comparables; scoreMin/scoreMax bound score, sort=Score orders by it, and comparableTo=<offer id> lists an offer's comparables; "
             + "detailsFetchedAt is when the offer's detail page was last fetched (null: not yet), and detailsFetched=true or false lists offers with or without it.");
 
         app.MapGet("/offers/facets", async (
@@ -114,7 +114,7 @@ public static class OfferEndpoints
         .WithSummary("Returns one stored offer with its place and the nearest big cities, also a removed one. sellerType says "
             + "who lists it (Agency, Private, Developer); listings are every listing of the same flat by its seller, the first "
             + "seen first (reason: SameReference when posted twice under the seller's same number, SimilarDescription when listed "
-            + "again after an earlier listing was removed), empty when the flat has no other listing. costComparison is the monthly cost "
-            + "against similar offers nearby (see the offer list); /offers?comparableTo={id} lists them.");
+            + "again after an earlier listing was removed), empty when the flat has no other listing. costComparison is the value for "
+            + "money: the expected monthly cost, the difference and a score 0 to 100 (see the offer list); /offers?comparableTo={id} lists the comparables.");
     }
 }

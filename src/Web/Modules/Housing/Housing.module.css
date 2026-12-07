@@ -215,3 +215,40 @@
     align-self: start;
   }
 }
+
+/* The value-for-money score in five bands: full red for the dearest fifth, soft amber, plain for typical, soft green,
+   full green for the best fifth. The number stays readable without the color. */
+.score {
+  display: inline-block;
+  min-width: 2.75em;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-sm);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  text-align: center;
+
+  &[data-band="Overpriced"] {
+    background: var(--color-error);
+    color: var(--color-on-error);
+  }
+
+  &[data-band="Dearer"] {
+    background: var(--color-warning-soft);
+    color: var(--color-warning);
+  }
+
+  &[data-band="Typical"] {
+    color: var(--color-text-secondary);
+    font-weight: 400;
+  }
+
+  &[data-band="Cheaper"] {
+    background: var(--color-success-soft);
+    color: var(--color-success);
+  }
+
+  &[data-band="GoodValue"] {
+    background: var(--color-success);
+    color: var(--color-on-success);
+  }
+}

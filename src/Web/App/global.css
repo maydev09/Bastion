@@ -28,6 +28,11 @@
   --color-success: light-dark(#2a6e51, #9bfece); /* dark: tertiary */
   --color-warning: light-dark(#8a5a00, #ffc66b);
   --color-error: light-dark(#a53c59, #fd4663); /* error */
+  /* Soft backgrounds for a value with that meaning, and the text on a full one (e.g. a score band). */
+  --color-success-soft: light-dark(#cfe6da, #173a2f);
+  --color-warning-soft: light-dark(#efe0c2, #3a2d14);
+  --color-on-success: light-dark(#f0eff7, #062a1c);
+  --color-on-error: light-dark(#f0eff7, #070722);
   --color-info: light-dark(#555e88, #a9aefe); /* secondary */
   --color-focus: light-dark(#5058b1, #a9aefe);
   --color-backdrop: light-dark(rgb(41 43 69 / 35%), rgb(3 3 15 / 65%)); /* behind a dialog */
