@@ -20,7 +20,8 @@ public enum StatisticsExclusionReason
     // a one-time amount.
     Auction = 5,
 
-    // Outside the fences, and the offer is workers' quarters or priced per person or bed.
+    // Housing for workers by its title, at any price (let per bed or to companies); or outside the fences, and the
+    // text tells of workers' quarters or a price per person or bed.
     PerPerson = 6,
 
     // Outside the fences, and the flat is rented for renovating it ("najem za remont").

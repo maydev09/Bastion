@@ -143,7 +143,7 @@
         "implausibleAreas": "Błędny metraż",
         "implausiblePrices": "Błędna cena",
         "auctions": "Licytacje",
-        "perPerson": "Kwatery, cena za osobę",
+        "perPerson": "Dla pracowników, cena za osobę",
         "rentForRenovation": "Najem za remont",
         "unusualPrices": "Nietypowa cena",
         "flatsWithDuplicates": "Mieszkania z kilkoma ogłoszeniami",
@@ -255,7 +255,7 @@
       "ImplausibleArea": "błędny metraż",
       "ImplausiblePrice": "błędna cena",
       "Auction": "licytacja",
-      "PerPerson": "cena za osobę",
+      "PerPerson": "dla pracowników",
       "RentForRenovation": "najem za remont",
       "UnusualPrice": "nietypowa cena"
     },
@@ -265,7 +265,7 @@
       "ImplausibleArea": "Metraż nie może być prawdziwy (kilka m², taki sam jak cena albo setki m² za kilka zł za m²), więc typowe ceny i porównania tej oferty nie liczą.",
       "ImplausiblePrice": "Cena nie jest miesięcznym czynszem najmu (symboliczna kwota albo cena sprzedaży), więc typowe ceny i porównania tej oferty nie liczą.",
       "Auction": "Cena za m² jest daleko od typowych, a opis mówi o licytacji lub przetargu: to kwota jednorazowa, nie miesięczna.",
-      "PerPerson": "Cena za m² jest daleko od typowych, a oferta to kwatery pracownicze albo cena za osobę lub łóżko.",
+      "PerPerson": "To kwatery albo mieszkanie dla pracowników: wynajmowane od łóżka albo firmom, więc to inny rynek niż mieszkanie dla siebie. Albo cena za m² jest daleko od typowych, a oferta podaje cenę za osobę lub łóżko. Typowe ceny i porównania nie liczą tej oferty.",
       "RentForRenovation": "Cena za m² jest daleko od typowych, a mieszkanie jest do wynajęcia w zamian za remont.",
       "UnusualPrice": "Cena za m² jest daleko od typowych w swojej grupie, a oferta nie mówi dlaczego: to literówka albo bardzo nietypowe mieszkanie. Typowe ceny i porównania tej oferty nie liczą."
     },

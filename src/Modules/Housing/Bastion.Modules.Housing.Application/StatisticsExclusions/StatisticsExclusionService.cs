@@ -9,7 +9,8 @@ namespace Bastion.Modules.Housing.Application.StatisticsExclusions;
 // Finds the listed offers the statistics must leave out. The offers stay; only the exclusion says why. Rules from the stored
 // offers (2026-11-27, 28 110 listed): the numbers alone show typos and prices that are no monthly rent; the price per m²
 // outside the fences of its group (PriceFences) finds the rest, and the text then tells why (workers' quarters, an
-// auction). Words alone are no reason: most offers that name a parking space or companies are ordinary flats.
+// auction). Words alone are no reason (most offers that name a parking space or companies are ordinary flats), except for
+// a room and housing for workers, which their titles tell plainly.
 public sealed class StatisticsExclusionService(
     IStatisticsExclusionRepository repository,
     IOptions<StatisticsExclusionOptions> options,
@@ -46,12 +47,18 @@ public sealed class StatisticsExclusionService(
         return exclusions;
     }
 
-    // The first rule that matches. A room is told by its title alone; the other rules need a price in PLN and an area.
+    // The first rule that matches. A room and housing for workers are told by the title alone; the other rules need a
+    // price in PLN and an area.
     private StatisticsExclusionReason? FindReason(ExclusionInput offer, PriceFence? fence)
     {
         if (OfferText.IsRoom(offer.Title))
         {
             return StatisticsExclusionReason.Room;
+        }
+
+        if (OfferText.IsWorkersHousing(offer.Title))
+        {
+            return StatisticsExclusionReason.PerPerson;
         }
 
         if (offer is not { Price: { } price, PriceCurrency: Currency.Pln, AreaM2: { } area } || area <= 0)
