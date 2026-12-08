@@ -24,7 +24,7 @@ public sealed record OfferFilterQuery(
     [property: Description("Highest price per m² in PLN, inclusive.")] decimal? pricePerM2Max,
     [property: Description("Lowest total monthly cost (price plus admin rent, stated or estimated) in PLN, inclusive.")] decimal? totalCostMin,
     [property: Description("Highest total monthly cost in PLN, inclusive.")] decimal? totalCostMax,
-    [property: Description("Lowest value-for-money score, 0 to 100 (costComparison.score: 50 typical, more is better value), inclusive; e.g. 81 for the best fifth; offers without a comparison are left out.")] int? scoreMin,
+    [property: Description("Lowest value-for-money score, 0 to 100 (costComparison.score: 50 typical, more is better value), inclusive; e.g. 81 for the best fifth; offers without a comparison (also those with an incomplete cost) are left out.")] int? scoreMin,
     [property: Description("Highest value-for-money score, 0 to 100, inclusive.")] int? scoreMax,
     [property: Description("An offer id: lists the similar offers nearby that its cost comparison is made of (its comparables).")] int? comparableTo,
     [property: Description("Smallest area in m², inclusive.")] decimal? areaMin,

@@ -151,6 +151,7 @@
         "sameReference": "Ten sam numer sprzedawcy",
         "similarDescription": "Wystawione ponownie",
         "comparedOffers": "Porównane z podobnymi",
+        "incompleteCosts": "Koszt niepełny, bez oceny",
         "withoutComparison": "Za mało podobnych"
       }
     },
@@ -230,6 +231,9 @@
     "estimatedShort": "szacowany",
     "descriptionShort": "z opisu",
     "includedShort": "brak (wg opisu)",
+    "incompleteShort": "niepełny",
+    "incompleteNone": "Koszt niepełny: w koszcie nie ma czynszu, a najemca zwykle dopłaca ogrzewanie, wodę i śmieci albo czynsz administracyjny, w kwotach, których oferta nie podaje. Oferta nie dostaje oceny opłacalności.",
+    "incomplete": "Koszt niepełny: czynsz {{rent}} jest za niski, by obejmował ogrzewanie, wodę i śmieci, więc najemca dopłaca je albo czynsz administracyjny, w kwotach, których oferta nie podaje. Oferta nie dostaje oceny opłacalności.",
     "statedShort": "podano {{rent}}",
     "description": "Czynsz {{rent}} odczytany z opisu: „{{quote}}”.",
     "field": "W polu czynszu oferta podaje {{rent}}.",
@@ -307,7 +311,7 @@
     "totalCost": "Razem z czynszem",
     "totalCostHint": "Cena plus czynsz, podany albo szacowany z podobnych ofert.",
     "score": "Opłacalność",
-    "scoreHint": "Ocena od 0 do 100: jak tania jest oferta jak na to, czym jest. Bastion wylicza, ile zwykle kosztuje (razem z czynszem) takie mieszkanie w tym miejscu: z metrażu, pokoi, roku budowy, piętra, budynku, stanu, umeblowania, udogodnień, ogrzewania (i tego, czy budynek jest bezczynszowy) oraz lokalizacji, poprawione o najbliższe podobne oferty. Potem porównuje z tym kosztem każdą ofertę. 50 to oferta typowa, 81 i więcej to najlepsza piąta część rynku, poniżej 20 najdroższa. Wycena myli się typowo o ok. 9%, więc kilka punktów różnicy nic nie znaczy. Nie mówi, czy mieszkanie jest dobre, tylko czy jest tanie jak na swoje cechy. Oferty bez oceny (za mało podobnych w pobliżu) nie są pokazywane.",
+    "scoreHint": "Ocena od 0 do 100: jak tania jest oferta jak na to, czym jest. Bastion wylicza, ile zwykle kosztuje (razem z czynszem) takie mieszkanie w tym miejscu: z metrażu, pokoi, roku budowy, piętra, budynku, stanu, umeblowania, udogodnień, ogrzewania (i tego, czy koszt jest niepełny) oraz lokalizacji, poprawione o najbliższe podobne oferty. Potem porównuje z tym kosztem każdą ofertę. 50 to oferta typowa, 81 i więcej to najlepsza piąta część rynku, poniżej 20 najdroższa. Wycena myli się typowo o ok. 9%, więc kilka punktów różnicy nic nie znaczy. Nie mówi, czy mieszkanie jest dobre, tylko czy jest tanie jak na swoje cechy. Oferty bez oceny (za mało podobnych w pobliżu albo koszt niepełny: czynsz za niski, by obejmował rachunki) nie są pokazywane.",
     "scorePicks": "Szybki wybór",
     "scoreCheaper": "Taniej niż typowo (61+)",
     "scoreGoodValue": "Opłacalne (81+)",
@@ -781,6 +785,7 @@
   },
   "market": {
     "title": "Na tle rynku",
+    "incomplete": "Brak oceny opłacalności: koszt miesięczny jest niepełny (zob. czynsz).",
     "loading": "Wczytywanie porównania…",
     "noPlace": "Oferta nie ma przypisanej miejscowości, więc nie ma z czym jej porównać.",
     "pricePerM2": "Cena za m²",
@@ -819,6 +824,7 @@
   },
   "comparison": {
     "cellHint": "Opłacalność: {{band}}. Takie mieszkanie kosztuje tu zwykle {{typical}} z czynszem, ta oferta {{own}}.",
+    "incompleteHint": "Brak oceny: koszt miesięczny jest niepełny.",
     "band": {
       "Overpriced": "przepłacona",
       "Dearer": "drożej niż typowo",

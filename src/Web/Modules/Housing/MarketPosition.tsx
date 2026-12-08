@@ -141,6 +141,9 @@ export function MarketPosition({ offer: o }: { offer: Offer }) {
 
   return (
     <Panel title={t("market.title")}>
+      {o.monthlyCost?.certainty === "Incomplete" && (
+        <p className={styles.muted}>{t("market.incomplete")}</p>
+      )}
       {comparison && o.monthlyCost != null && (
         <p className={styles.score}>
           <ScoreBadge score={comparison.score} />

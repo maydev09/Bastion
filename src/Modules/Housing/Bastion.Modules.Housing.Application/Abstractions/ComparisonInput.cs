@@ -5,8 +5,7 @@ namespace Bastion.Modules.Housing.Application.Abstractions;
 // A listed offer the statistics count, with what its cost comparison needs: rooms, an area, a point and a monthly cost in
 // PLN, and the attributes the pricing model weighs (null: not known). FlatId is the flat's first offer (the offer itself for a
 // flat listed once), so the listings of one flat are told apart from the other offers. DistrictId is the district, also when
-// the offer lies in one of its neighborhoods (NeighborhoodId). Rent is the admin rent in Total; Title and Description are
-// read only for PaysBillsSeparately, which the cost comparison sets from them and the rent.
+// the offer lies in one of its neighborhoods (NeighborhoodId). Certainty says whether Total is the whole cost.
 public sealed record ComparisonInput
 {
     public required int OfferId { get; init; }
@@ -24,6 +23,8 @@ public sealed record ComparisonInput
     public required decimal Total { get; init; }
 
     public required RentSource RentSource { get; init; }
+
+    public required MonthlyCostCertainty Certainty { get; init; }
 
     public required DateTimeOffset CreatedAt { get; init; }
 
@@ -52,14 +53,6 @@ public sealed record ComparisonInput
     public OfferSellerType? SellerType { get; init; }
 
     public Heating? Heating { get; init; }
-
-    public string? Title { get; init; }
-
-    public string? Description { get; init; }
-
-    public decimal Rent { get; init; }
-
-    public bool PaysBillsSeparately { get; init; }
 
     public IReadOnlyList<Feature> Features { get; init; } = [];
 }

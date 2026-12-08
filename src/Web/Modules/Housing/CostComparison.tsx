@@ -20,6 +20,9 @@ export function ScoreCell({ offer: o }: { offer: Offer }) {
   const { t } = useTranslation("housing");
   const format = useFormat();
   const comparison = o.costComparison;
+  if (o.monthlyCost?.certainty === "Incomplete") {
+    return <span title={t("comparison.incompleteHint")}>—</span>;
+  }
   if (!comparison || o.monthlyCost == null) {
     return "—";
   }

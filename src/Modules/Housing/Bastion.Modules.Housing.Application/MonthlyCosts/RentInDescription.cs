@@ -106,11 +106,6 @@ public static partial class RentInDescription
         return new Reading(amounts, includedQuote is not null, includedQuote);
     }
 
-    // "Bezczynszowe": the building has no housing community or cooperative to pay, so the tenant pays heating, water and
-    // waste by their own bills; the rent field may hold them or only a small fee.
-    public static bool IsWithoutAdminRent(string? title, string? description) =>
-        WithoutAdminRent().IsMatch(title ?? "") || WithoutAdminRent().IsMatch(description ?? "");
-
     // A bare year after a word of a date ("w 2024", "od roku 2019"); "+ 1950 czynsz administracyjny" is an amount.
     private static bool IsYear(string textBefore, Match amount, decimal value) =>
         !amount.Groups["currency"].Success && amount.Groups["whole"].Length == 4 && !amount.Groups["fraction"].Success
@@ -239,9 +234,6 @@ public static partial class RentInDescription
         @"(?:\bz|wraz\s+z|w\s+tym|łącznie\s+z|razem\s+z|obejmuj\w*|zawiera\w*)\s+(?!możliw)(?:[\p{L}.]+\s+){0,2}?" + ParkingSpace,
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex WithParking();
-
-    [GeneratedRegex(@"bezczynszow", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex WithoutAdminRent();
 
     [GeneratedRegex(
         @"^[\s:\-–(]*(?:jest\s+)?(?:już\s+)?(?:w\s+cenie(?!\s*\d)|(?:wliczon|zawart|uwzględnion)\w*\s+w\s+(?:cen|czynsz)\w*|(?:wliczon|zawart|uwzględnion)\w*\s+w\s+cen\w*|po\s+stronie\s+właściciela|płaci\s+właściciel|opłaca\s+właściciel)",

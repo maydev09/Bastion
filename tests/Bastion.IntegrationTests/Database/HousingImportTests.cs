@@ -864,6 +864,17 @@ public class HousingImportTests
                 // No rent at all: estimated the same way, a little less per m² for the bigger flat.
                 ("Large apartment", 5436m, RentSource.Estimated),
             }));
+            // A rent of 0 leaves the bills or the rent out; an estimate is marked as such.
+            Assert.That(list.Select(o => (o.Title, o.MonthlyCost?.Certainty)), Is.EquivalentTo(new (string, MonthlyCostCertainty?)[]
+            {
+                ("With a total", MonthlyCostCertainty.Complete),
+                ("Included", MonthlyCostCertainty.Incomplete),
+                ("Small apartment", MonthlyCostCertainty.Complete),
+                ("Medium apartment", MonthlyCostCertainty.Incomplete),
+                ("In the text", MonthlyCostCertainty.Complete),
+                ("Two amounts", MonthlyCostCertainty.Estimated),
+                ("Large apartment", MonthlyCostCertainty.Estimated),
+            }));
             Assert.That(list.Single(o => o.Title == "In the text").MonthlyCost!.RentQuote, Does.Contain("544,08 zł"));
             Assert.That(list.Single(o => o.Title == "In the text").Rent, Is.EqualTo(1m));
             Assert.That(list.Where(o => o.MonthlyCost is not null).Select(o => o.MonthlyCost!.CalculatedAt), Has.All.GreaterThan(DateTimeOffset.MinValue));
@@ -1196,6 +1207,7 @@ public class HousingImportTests
             Flat("23", "Far away", 2500m),
             Flat("24", "Pokój do wynajęcia", 500m),
             Flat("25", "Alone", 2000m, area: 30m, rooms: 1),
+            Flat("26", "Fees not stated", 1500m) with { RentAmount = 0m },
         ]];
         for (var i = 0; i < similar.Count; i++)
         {
@@ -1207,6 +1219,9 @@ public class HousingImportTests
             _source.Details[id] = new ParsedOfferDetails(Latitude: 52.2050m, Longitude: 21.0010m);
         }
 
+        // A field of 0 with nothing in the text: the total leaves the fees out, by an amount not known.
+        _source.Details["26"] = new ParsedOfferDetails(Latitude: 52.2050m, Longitude: 21.0010m, RentAmount: 0m, RentCurrency: Currency.Pln);
+
         // About 33 km north.
         _source.Details["23"] = new ParsedOfferDetails(Latitude: 52.5000m, Longitude: 21.0000m);
 
@@ -1217,6 +1232,7 @@ public class HousingImportTests
         var byScore = await client.GetFromJsonAsync<PagedResult<OfferListItem>>("/api/housing/offers?sort=Score&direction=Descending&pageSize=3", Json);
         var dearest = await CardOf(client, "Similar 11");
         var withoutComparison = new List<(string Title, CostComparisonItem? Comparison)>();
+        var incomplete = await CardOf(client, "Fees not stated");
         foreach (var title in new[] { "Three rooms", "Much larger", "Far away", "Pokój do wynajęcia", "Alone" })
         {
             withoutComparison.Add((title, (await CardOf(client, title)).CostComparison));
@@ -1236,6 +1252,9 @@ public class HousingImportTests
             Assert.That(byScore!.Items.Select(o => o.Title).First(), Is.EqualTo("Cheap"));
             Assert.That(withoutComparison.Where(o => o.Comparison is not null).Select(o => o.Title), Is.Empty,
                 "too few similar offers, or left out of the statistics");
+            // The cheapest total of all, but an incomplete one: no score, and no comparable of the others.
+            Assert.That((incomplete.MonthlyCost!.Certainty, incomplete.CostComparison), Is.EqualTo((MonthlyCostCertainty.Incomplete, (CostComparisonItem?)null)));
+            Assert.That(cheap.MonthlyCost!.Certainty, Is.EqualTo(MonthlyCostCertainty.Complete));
 
             Assert.That(run.Summary!.Counts["comparedOffers"], Is.EqualTo(12));
         });

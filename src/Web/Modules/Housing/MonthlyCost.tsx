@@ -41,19 +41,49 @@ export function RentCell({ offer: o }: { offer: Offer }) {
   }
 }
 
-// The monthly total in the list; an estimated fee makes it an estimate too.
+// The monthly total in the list; an estimated fee makes it an estimate too, and an incomplete one is marked.
 export function TotalCostCell({ offer: o }: { offer: Offer }) {
+  const { t } = useTranslation("housing");
   const format = useFormat();
   const cost = o.monthlyCost;
   if (!cost?.currency) {
     return "—";
   }
   const total = format.money(cost.total, cost.currency);
+  if (cost.certainty === "Incomplete") {
+    return (
+      <>
+        {total}
+        <br />
+        <small className={styles.muted}>{t("cost.incompleteShort")}</small>
+      </>
+    );
+  }
   return cost.rentSource === "Estimated" ? `≈ ${total}` : total;
 }
 
-// Where the fees in the monthly total of the offer card come from, when they are not simply the stated ones.
+// Where the fees in the monthly total of the offer card come from, and whether the total is incomplete.
 export function RentNote({ offer: o }: { offer: Offer }) {
+  const { t } = useTranslation("housing");
+  const format = useFormat();
+  const cost = o.monthlyCost;
+  if (cost?.certainty !== "Incomplete" || !cost.currency) {
+    return <RentSourceNote offer={o} />;
+  }
+  return (
+    <>
+      <RentSourceNote offer={o} />
+      <p className={styles.muted}>
+        {t(cost.rent === 0 ? "cost.incompleteNone" : "cost.incomplete", {
+          rent: format.money(cost.rent, cost.currency),
+        })}
+      </p>
+    </>
+  );
+}
+
+// Where the fees come from, when they are not simply the stated ones.
+function RentSourceNote({ offer: o }: { offer: Offer }) {
   const { t } = useTranslation("housing");
   const format = useFormat();
   const group = useRentGroup();

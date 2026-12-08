@@ -80,13 +80,12 @@ public sealed class MonthlyCostService(
             && PickAmount(reading, price, offer.AreaM2) is { } mention
             && (plausible is null || mention.Amount >= plausible * DescriptionOverStated))
         {
-            return (new MonthlyCost(
-                offer.OfferId, mention.Amount, RentSource.Description, price + mention.Amount, currency, now, mention.Quote), null);
+            return (CreateCost(offer, mention.Amount, RentSource.Description, price, currency, now, mention.Quote), null);
         }
 
         if (plausible is { } statedRent)
         {
-            return (new MonthlyCost(offer.OfferId, statedRent, RentSource.Stated, price + statedRent, currency, now), null);
+            return (CreateCost(offer, statedRent, RentSource.Stated, price, currency, now), null);
         }
 
         if (reading is null)
@@ -96,13 +95,13 @@ public sealed class MonthlyCostService(
 
         if (reading.Included)
         {
-            return (new MonthlyCost(offer.OfferId, 0, RentSource.Included, price, currency, now, reading.IncludedQuote), null);
+            return (CreateCost(offer, 0, RentSource.Included, price, currency, now, reading.IncludedQuote), null);
         }
 
         // The description says nothing: a 0 or 1 zł is taken as no rent (maintainer's decision; about half of them really are).
         if (stated is { } nominal && IsNominal(nominal))
         {
-            return (new MonthlyCost(offer.OfferId, 0, RentSource.Nominal, price, currency, now), null);
+            return (CreateCost(offer, 0, RentSource.Nominal, price, currency, now), null);
         }
 
         if (estimator.Calculate(offer) is not { } estimate)
@@ -116,8 +115,33 @@ public sealed class MonthlyCostService(
             return (null, null);
         }
 
-        return (new MonthlyCost(offer.OfferId, rentEstimate, RentSource.Estimated, price + rentEstimate, currency, now), estimate);
+        return (CreateCost(offer, rentEstimate, RentSource.Estimated, price, currency, now), estimate);
     }
+
+    private static MonthlyCost CreateCost(
+        CostInput offer, decimal rent, RentSource source, decimal price, Currency currency, DateTimeOffset now, string? quote = null) =>
+        new(offer.OfferId, rent, source, DetermineCertainty(source, rent, offer.AreaM2), price + rent, currency, now, quote);
+
+    // A stated rent below MinCompleteRentPerM2 leaves the bills or the admin rent out, whatever the reason ("bezczynszowe",
+    // "czynsz administracyjny opłaca właściciel" with the tenant paying heating and water, a field of 0 with "+ czynsz" in the
+    // text). Without an area only a rent of 0 shows it.
+    private static MonthlyCostCertainty DetermineCertainty(RentSource source, decimal rent, decimal? areaM2)
+    {
+        if (source == RentSource.Estimated)
+        {
+            return MonthlyCostCertainty.Estimated;
+        }
+
+        return rent == 0 || (areaM2 is > 0 && rent / areaM2.Value < MinCompleteRentPerM2)
+            ? MonthlyCostCertainty.Incomplete
+            : MonthlyCostCertainty.Complete;
+    }
+
+    // A rent of at least this much per m² holds the building's heating, water and waste (2026-12-08: buildings without admin
+    // rent state 344 to 1 000 zł for them, 9 zł/m² and more, or 100 to 300 zł, under 6 zł/m², with "media według zużycia").
+    // Below it the cost is incomplete (2026-12-09: 8% of the offers, but 41% of the scores 98 to 100; of 30 of those read by
+    // hand, 11 left bills or the rent out and the rule marks 9).
+    private const decimal MinCompleteRentPerM2 = 7;
 
     // How much higher than a plausible rent field the description's amount must be to replace it; a smaller difference is
     // rounding or an older amount (2026-12-08: 379 of 576 offers whose text states more are less than a tenth above).
