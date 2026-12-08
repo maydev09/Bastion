@@ -141,8 +141,9 @@ Replaces the legacy flat offers scraper.
   score from 0 to 100: its place among all of them by expected / own total monthly cost (50 typical, more is better
   value). The expected cost comes from a pricing model of the counted offers (a median regression of ln(total monthly
   cost) on area, rooms, build year, floor, building type, condition, furnished, seller type, amenities, heating and a
-  building without admin rent ("bezczynszowe", read from the text; these two stand for the heating, water and waste a
-  tenant pays by their own bills, which the monthly cost leaves out, so such a flat is not scored as a bargain), with
+  building without admin rent ("bezczynszowe", read from the text) whose rent does not hold the bills (below 7 zł/m²);
+  these two stand for the heating, water and waste a tenant pays by their own bills, which the monthly cost leaves
+  out, so such a flat is not scored as a bargain), with
   voivodeship, place, district and neighborhood effects, small locations pulled toward their parent), moved by how far
   the offer's comparables lie from their own expected costs. The comparables are the nearest offers the statistics count
   (up to 20 within 25 km, at least 10) with the same rooms (4 and more together) and an area at most 1.25 times larger

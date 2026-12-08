@@ -63,7 +63,7 @@ public class PricingModelTests
         var market = CreateMarket().Select(o => o with
         {
             Heating = o.OfferId % 4 == 0 ? Heating.Gas : Heating.District,
-            IsWithoutAdminRent = o.OfferId % 5 == 0,
+            PaysBillsSeparately = o.OfferId % 5 == 0,
             Total = o.Total * (o.OfferId % 4 == 0 ? 0.92m : 1) * (o.OfferId % 5 == 0 ? 0.82m : 1),
         }).ToList();
         var model = PricingModel.Fit(market);
@@ -71,12 +71,12 @@ public class PricingModelTests
 
         var expected = Math.Exp(model.PredictLogCost(plain));
         var gasHeated = Math.Exp(model.PredictLogCost(plain with { Heating = Heating.Gas }));
-        var withoutAdminRent = Math.Exp(model.PredictLogCost(plain with { IsWithoutAdminRent = true }));
+        var paysBillsSeparately = Math.Exp(model.PredictLogCost(plain with { PaysBillsSeparately = true }));
 
         Assert.Multiple(() =>
         {
             Assert.That(gasHeated / expected, Is.EqualTo(0.92).Within(2).Percent);
-            Assert.That(withoutAdminRent / expected, Is.EqualTo(0.82).Within(3).Percent);
+            Assert.That(paysBillsSeparately / expected, Is.EqualTo(0.82).Within(3).Percent);
         });
     }
 

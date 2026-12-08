@@ -24,6 +24,11 @@ public sealed class CostComparisonService(ICostComparisonRepository repository, 
     // The comparables' median residual counts against this many comparables at zero.
     private const double NeighborPull = 10;
 
+    // In a building without admin rent a rent of at least this much per m² holds the tenant's heating, water and waste bills
+    // (2026-12-08: such offers state 344 to 1 000 zł, 9 zł/m² and more); below it the text says the bills come on top
+    // (100 to 300 zł, under 6 zł/m², "media według zużycia").
+    private const decimal MinBillsPerM2 = 7;
+
     // Farther first, and of two at the same distance the higher id.
     private static readonly Comparer<(double Km, int OfferId)> FarthestFirst = Comparer<(double Km, int OfferId)>.Create((a, b) => b.CompareTo(a));
 
@@ -31,7 +36,7 @@ public sealed class CostComparisonService(ICostComparisonRepository repository, 
     {
         var calculatedAt = time.GetUtcNow();
         var offers = (await repository.ListInputsAsync(cancellationToken))
-            .Select(o => o with { IsWithoutAdminRent = RentInDescription.IsWithoutAdminRent(o.Title, o.Description) })
+            .Select(o => o with { PaysBillsSeparately = PaysBillsSeparately(o) })
             .ToList();
         var newest = offers
             .GroupBy(o => o.FlatId)
@@ -175,6 +180,11 @@ public sealed class CostComparisonService(ICostComparisonRepository repository, 
             .OrderBy(n => n.Km).ThenBy(n => n.Offer.OfferId)
             .ToList();
     }
+
+    // Whether the tenant pays heating, water and waste outside the monthly cost: a building without admin rent whose rent does
+    // not hold them.
+    private static bool PaysBillsSeparately(ComparisonInput offer) =>
+        RentInDescription.IsWithoutAdminRent(offer.Title, offer.Description) && offer.Rent / offer.AreaM2 < MinBillsPerM2;
 
     private static int GroupRooms(int rooms) => Math.Min(rooms, MaxRooms);
 

@@ -78,7 +78,7 @@ public static partial class RentInDescription
     }
 
     // "Bezczynszowe": the building has no housing community or cooperative to pay, so the tenant pays heating, water and
-    // waste by their own bills, outside the monthly cost. Whatever the rent field says: it often holds those bills.
+    // waste by their own bills; the rent field may hold them or only a small fee.
     public static bool IsWithoutAdminRent(string? title, string? description) =>
         WithoutAdminRent().IsMatch(title ?? "") || WithoutAdminRent().IsMatch(description ?? "");
 
