@@ -29,7 +29,11 @@ public class RentInDescriptionTests
 
     [TestCase("Kaucja 3000 zł czynsz administracyjny według zużycia")]
     [TestCase("Kaucja: 3 500 zł czynsz administracyjny według zużycia")]
-    public void The_deposit_before_the_label_is_no_rent(string description)
+    [TestCase("Mieszkanie za 1150 zł + opłata eksploatacyjna i media wg zużycia.")]
+    [TestCase("Kawalerka 2500 zł + czynsz według rozliczenia wspólnoty.")]
+    [TestCase("2 200 zł plus opłaty administracyjne")]
+    [TestCase("Mieszkanie zostało odmalowane w 2024 Czynsz dla spółdzielni zawiera zaliczki na ogrzewanie.")]
+    public void The_deposit_the_price_or_a_year_before_the_label_is_no_rent(string description)
     {
         var reading = RentInDescription.Read(null, description);
 
@@ -65,16 +69,57 @@ public class RentInDescriptionTests
         Assert.That(reading.IncludedQuote, Is.Not.Empty);
     }
 
-    [TestCase("Czynsz administracyjny 550 zł (2 os.), w tym śmieci.")]
+    // The building's advances for heating, water and waste are part of the rent; an amount for a number of tenants is what
+    // the flat pays with them.
+    [TestCase("Czynsz administracyjny 550 zł (2 os.), w tym śmieci.", 550)]
+    [TestCase("Opłaty administracyjne: 780 zł (1-2os.)", 780)]
+    [TestCase("Opłaty administracyjne: 560 zł/1 osoba; 700 zł/2 osoby;", 560)]
+    [TestCase("Czynsz administracyjny: ok. 849 zł (w przypadku 1 osoby) lub 920 zł (2 osoby).", 849)]
+    [TestCase("Opłaty administracyjne ok. 380zł przy jednej osobie + prąd.", 380)]
+    [TestCase("Czynsz administracyjny 900 zł, w tym zaliczka na ogrzewanie i wodę.", 900)]
+    [TestCase("Czynsz administracyjny: ok. 500 zł/miesiąc (zawiera m.in. zaliczki na wodę).", 500)]
+    [TestCase("Czynsz do spółdzielni wynosi 870zł (woda, c.o., śmieci, winda).", 870)]
+    [TestCase("Opłaty eksploatacyjne (zaliczki na media, fundusz remontowy): 640 zł", 640)]
+    [TestCase("Czynsz administracyjny: ok. 800 zł (w tym zaliczki na media)", 800)]
+    [TestCase("Czynsz administracyjny (ogrzewanie gazowe w cenie): 500 zł", 500)]
+    [TestCase("Opłaty dla wspólnoty 650 zł/mies. (w tym ogrzewanie, woda i wywóz śmieci)", 650)]
+    public void Reads_an_amount_with_advances_or_for_a_number_of_tenants(string description, decimal expected)
+    {
+        var reading = RentInDescription.Read(null, description);
+
+        Assert.That(reading.Amounts.Select(m => m.Amount), Is.EqualTo(new[] { expected }));
+    }
+
+    // Utilities named after the amount's own item are billed on top of it.
+    [TestCase("+ czynsz administracyjny 400zł + media (prąd, gaz, woda) wg zużycia", 400)]
+    [TestCase("czynsz administracyjny: 370 zł / miesiąc, - media (prąd, gaz) wg zużycia", 370)]
+    [TestCase("czynsz administracyjny - 1225 zł. - media (energia elektryczna, gaz) wg liczników", 1225)]
+    [TestCase("czynsz administracyjny - 820 zł. * dodatkowo opłaty za prąd i wodę (wszystkie media wg liczników)", 820)]
+    [TestCase("Mieszkanie 10 000 zł, do tego 2 000 czynsz administracyjny + prąd.", 2000)]
+    [TestCase("Opłaty: 1080 PLN czynsz administracyjny + prąd 200 PLN", 1080)]
+    [TestCase("Cena 2500 zł plus czynsz 600 zł i media.", 600)]
+    public void Utilities_on_top_of_the_amount_leave_it_the_rent(string description, decimal expected)
+    {
+        var reading = RentInDescription.Read(null, description);
+
+        Assert.That(reading.Amounts.Select(m => m.Amount), Is.EqualTo(new[] { expected }));
+    }
+
     [TestCase("czynsz administracyjny: 300 zł/os.")]
-    [TestCase("Czynsz administracyjny 900 zł, w tym zaliczka na ogrzewanie i wodę.")]
+    [TestCase("Czynsz administracyjny 400 zł za osobę.")]
+    [TestCase("Opłaty administracyjne 250 zł od osoby miesięcznie.")]
+    [TestCase("Czynsz administracyjny 350 zł na jedną osobę.")]
     [TestCase("czynsz administracyjny 1300 zł - ryczałt z mediami")]
-    [TestCase("Czynsz administracyjny: ok. 500 zł/miesiąc (zawiera m.in. zaliczki na wodę).")]
-    [TestCase("Czynsz administracyjny: ok. 849 zł (w przypadku 1 osoby) lub 920 zł (2 osoby).")]
     [TestCase("Opłaty eksploatacyjne (media + Wi-Fi): 500 zł")]
-    [TestCase("Czynsz do spółdzielni wynosi 870zł (woda, c.o., śmieci, winda).")]
+    [TestCase("Opłaty eksploatacyjne z energią elektryczną: 600 zł")]
+    [TestCase("Czynsz administracyjny 700 zł (w tym prąd i internet).")]
+    [TestCase("opłaty administracyjne 1600 zł (w tym opłaty za prąd).")]
+    [TestCase("- opłaty eksploatacyjne: około 870 PLN miesięcznie (czynsz, prąd, internet) - wymagana kaucja")]
+    [TestCase("+ czynsz administracyjny 310 zł/msc (w tym 150 zł zaliczki na gaz) + śmieci")]
+    [TestCase("Czynsz administracyjny 1200 zł, zawiera zaliczki za wszystkie media łącznie z internetem")]
+    [TestCase("3900 PLN czynsz najmu + 1500 PLN opłaty administracyjne z zaliczkami wszystkie media - ogrzewanie, energię elektryczną")]
+    [TestCase("Cena 3600 zł, 1700 zł opłaty administracyjne w tym prąd. Wymagana kaucja.")]
     [TestCase("dodatkowo opłaty eksploatacyjne w kwocie 9,42 zł/mkw. oraz media")]
-    [TestCase("Opłaty administracyjne ok. 380zł przy jednej osobie + prąd.")]
     public void Leaves_out_an_amount_per_person_or_with_utilities(string description)
     {
         var reading = RentInDescription.Read(null, description);

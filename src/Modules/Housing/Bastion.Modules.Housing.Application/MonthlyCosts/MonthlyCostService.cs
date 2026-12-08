@@ -6,7 +6,9 @@ using Microsoft.Extensions.Options;
 namespace Bastion.Modules.Housing.Application.MonthlyCosts;
 
 // The monthly cost of an offer is its price plus the admin rent, taken in this order (RentSource):
-// the rent field when it is plausible; else the amount the description states, or that it is included or none; else a
+// the amount the description states, when the rent field is missing, nominal, implausible or lower by a tenth or more (the
+// field often holds only the admin part, the text the whole charge: "opłaty eksploatacyjne: ok. 550 zł" with 100 zł in the
+// field); else the rent field when it is plausible; else the description saying the rent is included or none; else a
 // nominal field (0 or 1 zł) counts as no rent; else an estimate from similar offers nearby (RentEstimator).
 // The rent field is never changed. Rates, estimates and amounts read from descriptions are in PLN.
 public sealed class MonthlyCostService(
@@ -72,21 +74,24 @@ public sealed class MonthlyCostService(
         }
 
         var stated = offer.RentCurrency == currency ? offer.Rent : null;
-        if (stated is { } rent && !IsNominal(rent) && IsPlausible(rent, price, offer.AreaM2))
-        {
-            return (new MonthlyCost(offer.OfferId, rent, RentSource.Stated, price + rent, currency, now), null);
-        }
-
-        if (currency != Currency.Pln)
-        {
-            return (null, null);
-        }
-
-        var reading = RentInDescription.Read(offer.Title, offer.Description);
-        if (PickAmount(reading, price, offer.AreaM2) is { } mention)
+        decimal? plausible = stated is { } rent && !IsNominal(rent) && IsPlausible(rent, price, offer.AreaM2) ? rent : null;
+        var reading = currency == Currency.Pln ? RentInDescription.Read(offer.Title, offer.Description) : null;
+        if (reading is not null
+            && PickAmount(reading, price, offer.AreaM2) is { } mention
+            && (plausible is null || mention.Amount >= plausible * DescriptionOverStated))
         {
             return (new MonthlyCost(
                 offer.OfferId, mention.Amount, RentSource.Description, price + mention.Amount, currency, now, mention.Quote), null);
+        }
+
+        if (plausible is { } statedRent)
+        {
+            return (new MonthlyCost(offer.OfferId, statedRent, RentSource.Stated, price + statedRent, currency, now), null);
+        }
+
+        if (reading is null)
+        {
+            return (null, null);
         }
 
         if (reading.Included)
@@ -113,6 +118,10 @@ public sealed class MonthlyCostService(
 
         return (new MonthlyCost(offer.OfferId, rentEstimate, RentSource.Estimated, price + rentEstimate, currency, now), estimate);
     }
+
+    // How much higher than a plausible rent field the description's amount must be to replace it; a smaller difference is
+    // rounding or an older amount (2026-12-08: 379 of 576 offers whose text states more are less than a tenth above).
+    private const decimal DescriptionOverStated = 1.1m;
 
     // The one plausible amount the description states; two different ones leave the rent unknown. An amount as high as the
     // price is a total with the rent ("łącznie 2 310 zł", "czynsz najmu oraz opłata administracyjna wynoszą 2 049,28 zł").
