@@ -123,6 +123,7 @@ export const sorts: OfferSort[] = [
   "Price",
   "Rent",
   "TotalCost",
+  "Score",
   "PricePerM2",
   "AreaM2",
   "Rooms",
@@ -157,6 +158,11 @@ export type OfferFilter = {
   // The price plus the admin rent a month, stated or estimated.
   totalCostMin: number | null;
   totalCostMax: number | null;
+  // The value for money, 0 to 100 (50 typical, more is better value).
+  scoreMin: number | null;
+  scoreMax: number | null;
+  // The similar offers nearby an offer is compared with (its id).
+  comparableTo: number | null;
   areaMin: number | null;
   areaMax: number | null;
   // Offers with any of the room counts, or with at least roomsMin.
@@ -225,6 +231,9 @@ export const noFilter: OfferFilter = {
   pricePerM2Max: null,
   totalCostMin: null,
   totalCostMax: null,
+  scoreMin: null,
+  scoreMax: null,
+  comparableTo: null,
   areaMin: null,
   areaMax: null,
   rooms: [],
@@ -262,6 +271,9 @@ const numberKeys = [
   "pricePerM2Max",
   "totalCostMin",
   "totalCostMax",
+  "scoreMin",
+  "scoreMax",
+  "comparableTo",
   "areaMin",
   "areaMax",
   "roomsMin",
@@ -272,6 +284,9 @@ const numberKeys = [
 ] as const;
 // The API takes these only as whole numbers.
 const wholeNumberKeys: readonly (typeof numberKeys)[number][] = [
+  "scoreMin",
+  "scoreMax",
+  "comparableTo",
   "roomsMin",
   "buildYearMin",
   "buildYearMax",
@@ -471,6 +486,9 @@ export function toFilterQuery(filter: OfferFilter) {
     pricePerM2Max: filter.pricePerM2Max ?? undefined,
     totalCostMin: filter.totalCostMin ?? undefined,
     totalCostMax: filter.totalCostMax ?? undefined,
+    scoreMin: filter.scoreMin ?? undefined,
+    scoreMax: filter.scoreMax ?? undefined,
+    comparableTo: filter.comparableTo ?? undefined,
     areaMin: filter.areaMin ?? undefined,
     areaMax: filter.areaMax ?? undefined,
     rooms: list(filter.rooms),

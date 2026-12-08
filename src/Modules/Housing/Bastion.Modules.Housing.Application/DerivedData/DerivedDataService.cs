@@ -1,3 +1,4 @@
+using Bastion.Modules.Housing.Application.CostComparisons;
 using Bastion.Modules.Housing.Application.MonthlyCosts;
 using Bastion.Modules.Housing.Application.OfferDuplicates;
 using Bastion.Modules.Housing.Application.StatisticsExclusions;
@@ -5,11 +6,13 @@ using Bastion.Modules.Housing.Application.StatisticsExclusions;
 namespace Bastion.Modules.Housing.Application.DerivedData;
 
 // What Bastion calculates for the offers from their own data and from the market: the group statistics (rent rates, price
-// fences), and with them the monthly cost of every offer and whether the statistics leave it out, and which offers list a
-// flat an earlier offer already lists. The collecting jobs
+// fences), and with them the monthly cost of every offer and whether the statistics leave it out, which offers list a
+// flat an earlier offer already lists, and how each offer's monthly cost compares with similar offers nearby (it needs the
+// other three, so it comes last). The collecting jobs
 // call it as their last step, so the data is complete when a run ends; it takes a few seconds for all listed offers.
 // One calculation at a time (a registered singleton): two runs ending together never write over each other.
-public sealed class DerivedDataService(MonthlyCostService costs, StatisticsExclusionService exclusions, OfferDuplicateService duplicates)
+public sealed class DerivedDataService(
+    MonthlyCostService costs, StatisticsExclusionService exclusions, OfferDuplicateService duplicates, CostComparisonService comparisons)
     : IDisposable
 {
     private readonly SemaphoreSlim _lock = new(1, 1);
@@ -22,7 +25,8 @@ public sealed class DerivedDataService(MonthlyCostService costs, StatisticsExclu
             return new(
                 await costs.RecalculateAllAsync(cancellationToken),
                 await exclusions.RecalculateAllAsync(cancellationToken),
-                await duplicates.RecalculateAllAsync(cancellationToken));
+                await duplicates.RecalculateAllAsync(cancellationToken),
+                await comparisons.RecalculateAllAsync(cancellationToken));
         }
         finally
         {

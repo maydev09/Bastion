@@ -3,9 +3,11 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import type { components } from "@shared/api/schema";
 import { Panel } from "@shared/ui/Panel";
+import { ScoreBadge } from "./CostComparison";
 import { smallSample } from "./MarketSummary";
 import styles from "./MarketPosition.module.css";
 import { noFilter, readView, roomsOrMore, writeView, type OfferFilter } from "./offerView";
+import { findScoreBand } from "./scoreBand";
 import { useFormat } from "./useFormat";
 import { useSummary } from "./useSummary";
 
@@ -17,9 +19,10 @@ const day = 24 * 60 * 60 * 1000;
 // Within this share of the typical value an offer counts as typical, so noise does not show as a difference.
 const typicalBand = 0.05;
 
-// Where the offer stands among similar ones: the same room count in the same place, or in the voivodeship
-// when the place has too few of them. Four values, each with a bar: the middle half of the similar offers,
-// their median and this offer.
+// Where the offer stands among similar ones: its comparables (the nearest offers with the same rooms and a similar area,
+// which its cost comparison is made of), else, without a comparison, the same room count in the same place, or in the
+// voivodeship when the place has too few of them. Each value with a bar: the middle half of the similar offers, their
+// median and this offer.
 export function MarketPosition({ offer: o }: { offer: Offer }) {
   const { t } = useTranslation("housing");
   const format = useFormat();
@@ -38,14 +41,21 @@ export function MarketPosition({ offer: o }: { offer: Offer }) {
     ...rooms,
     voivodeship: o.voivodeship ? [o.voivodeship] : [],
   };
+  const comparison = o.costComparison;
+  const comparablesFilter: OfferFilter = { ...noFilter, comparableTo: o.id };
+  const comparables = useSummary(comparablesFilter, comparison != null, false);
   // The offer itself is left out of its group; a previous offer's values are never shown for this one.
-  const local = useSummary({ ...placeFilter, excludeOffer: o.id }, o.placeId != null, false);
+  const local = useSummary(
+    { ...placeFilter, excludeOffer: o.id },
+    comparison == null && o.placeId != null,
+    false,
+  );
   const wider = local.data !== undefined && local.data.count < smallSample && o.voivodeship != null;
   const regional = useSummary({ ...voivodeshipFilter, excludeOffer: o.id }, wider, false);
-  const summary = wider ? regional.data : local.data;
-  const groupFilter = wider ? voivodeshipFilter : placeFilter;
+  const summary = comparison ? comparables.data : wider ? regional.data : local.data;
+  const groupFilter = comparison ? comparablesFilter : wider ? voivodeshipFilter : placeFilter;
 
-  if (o.placeId == null) {
+  if (comparison == null && o.placeId == null) {
     return (
       <Panel title={t("market.title")}>
         <p className={styles.muted}>{t("market.noPlace")}</p>
@@ -93,7 +103,12 @@ export function MarketPosition({ offer: o }: { offer: Offer }) {
     {
       label: t("market.totalCost"),
       value: o.monthlyCost?.currency === "PLN" ? o.monthlyCost.total : null,
-      spread: summary.totalCost,
+      // Against the comparables: how their cost per m² spreads, around this offer's expected cost, so a bigger flat is
+      // not "dearer" for its size and the typical value is the one its score rests on.
+      spread:
+        comparison && summary.totalCostPerM2 && summary.totalCostPerM2.median > 0
+          ? centerSpread(summary.totalCostPerM2, comparison.expectedTotal)
+          : summary.totalCost,
       show: estimate,
       better: "lower",
     },
@@ -126,7 +141,22 @@ export function MarketPosition({ offer: o }: { offer: Offer }) {
 
   return (
     <Panel title={t("market.title")}>
-      <div className={styles.rows} data-uncertain={summary.count < smallSample || undefined}>
+      {comparison && o.monthlyCost != null && (
+        <p className={styles.score}>
+          <ScoreBadge score={comparison.score} />
+          <span>
+            {t("market.score", {
+              band: t(`comparison.band.${findScoreBand(comparison.score)}`),
+              typical: format.wholeMoney(comparison.expectedTotal, comparison.currency ?? "PLN"),
+              own: format.wholeMoney(o.monthlyCost.total, comparison.currency ?? "PLN"),
+            })}
+          </span>
+        </p>
+      )}
+      <div
+        className={styles.rows}
+        data-uncertain={(comparison == null && summary.count < smallSample) || undefined}
+      >
         {rows.map(({ label, value, spread, show, better }) => (
           <div key={label} className={styles.row}>
             <span className={styles.label}>{label}</span>
@@ -156,12 +186,37 @@ export function MarketPosition({ offer: o }: { offer: Offer }) {
         }}
         relative="path"
       >
-        {summary.count < smallSample
-          ? t("market.fewOffers", { group, count: summary.count })
-          : t("market.group", { group, count: summary.count })}
+        {comparison
+          ? t("market.comparables", {
+              count: comparison.comparableCount,
+              km: format.number(Math.round(comparison.farthestKm * 10) / 10),
+            })
+          : summary.count < smallSample
+            ? t("market.fewOffers", { group, count: summary.count })
+            : t("market.group", { group, count: summary.count })}
       </Link>
+      {comparison && comparison.estimatedRentCount > 0 && (
+        <p className={styles.note}>
+          {t("market.comparablesEstimated", { count: comparison.estimatedRentCount })}
+        </p>
+      )}
     </Panel>
   );
+}
+
+// The same spread scaled so its median is the given value: each value keeps its ratio to the median.
+function centerSpread(spread: Spread, median: number): Spread {
+  const scale = (value: number) => (value * median) / spread.median;
+  return {
+    ...spread,
+    p10: scale(spread.p10),
+    low: scale(spread.low),
+    median,
+    high: scale(spread.high),
+    p90: scale(spread.p90),
+    medianLow: spread.medianLow == null ? spread.medianLow : scale(spread.medianLow),
+    medianHigh: spread.medianHigh == null ? spread.medianHigh : scale(spread.medianHigh),
+  };
 }
 
 // For the renter: "better" (e.g. a lower price per m², a bigger apartment), "worse", or "same" within the band.

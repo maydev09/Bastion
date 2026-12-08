@@ -1154,6 +1154,69 @@ public class HousingImportTests
     }
 
     [Test]
+    public async Task An_offer_is_scored_against_what_it_is_expected_to_cost()
+    {
+        await using var factory = App(WithFakes);
+        using var client = factory.CreateClient();
+        ParsedOffer Flat(string id, string title, decimal price, decimal area = 50m, int rooms = 2) =>
+            new(id, title, new Uri($"https://www.otodom.pl/pl/oferta/offer-ID{id}"), PropertyType.Apartment, Transaction.Rent, At(10),
+                price, Currency.Pln, area, rooms, RentAmount: 500m, RentCurrency: Currency.Pln);
+        // Eleven similar flats a few hundred meters apart: 3 000 to 4 000 zł a month with the rent, 60 to 80 zł/m².
+        var similar = Enumerable.Range(0, 11).Select(i => Flat($"{i + 1}", $"Similar {i + 1}", 2500m + i * 100)).ToList();
+        _source.Pages = [[
+            .. similar,
+            Flat("20", "Cheap", 2000m),
+            Flat("21", "Three rooms", 2500m, rooms: 3),
+            Flat("22", "Much larger", 5000m, area: 100m),
+            Flat("23", "Far away", 2500m),
+            Flat("24", "Pokój do wynajęcia", 500m),
+            Flat("25", "Alone", 2000m, area: 30m, rooms: 1),
+        ]];
+        for (var i = 0; i < similar.Count; i++)
+        {
+            _source.Details[similar[i].ExternalId] = new ParsedOfferDetails(Latitude: 52.2000m + i * 0.001m, Longitude: 21.0000m);
+        }
+
+        foreach (var id in new[] { "20", "21", "22", "24", "25" })
+        {
+            _source.Details[id] = new ParsedOfferDetails(Latitude: 52.2050m, Longitude: 21.0010m);
+        }
+
+        // About 33 km north.
+        _source.Details["23"] = new ParsedOfferDetails(Latitude: 52.5000m, Longitude: 21.0000m);
+
+        var run = await JobRuns.Run(client, Import);
+        var cheap = await CardOf(client, "Cheap");
+        var comparables = await client.GetFromJsonAsync<PagedResult<OfferListItem>>($"/api/housing/offers?comparableTo={cheap.Id}&pageSize=100", Json);
+        var best = await client.GetFromJsonAsync<PagedResult<OfferListItem>>("/api/housing/offers?scoreMin=95", Json);
+        var byScore = await client.GetFromJsonAsync<PagedResult<OfferListItem>>("/api/housing/offers?sort=Score&direction=Descending&pageSize=3", Json);
+        var dearest = await CardOf(client, "Similar 11");
+        var withoutComparison = new List<(string Title, CostComparisonItem? Comparison)>();
+        foreach (var title in new[] { "Three rooms", "Much larger", "Far away", "Pokój do wynajęcia", "Alone" })
+        {
+            withoutComparison.Add((title, (await CardOf(client, title)).CostComparison));
+        }
+
+        Assert.Multiple(() =>
+        {
+            // The same flat costs 3 000 to 4 000 zł a month next door; "Cheap" costs 2 500 zł, the best value of all.
+            Assert.That(cheap.CostComparison!.ExpectedTotal, Is.InRange(3000m, 4000m));
+            Assert.That(cheap.CostComparison.DifferencePercent, Is.LessThan(-15m));
+            Assert.That(cheap.CostComparison.Score, Is.EqualTo(100));
+            Assert.That((cheap.CostComparison.ComparableCount, cheap.CostComparison.CheaperComparableCount), Is.EqualTo((11, 0)));
+            Assert.That(dearest.CostComparison!.Score, Is.EqualTo(0), "the dearest of the same flats");
+            Assert.That(comparables!.Items.Select(o => o.Title), Is.EquivalentTo(similar.Select(o => o.Title)),
+                "not the other rooms, a much larger area, a flat 33 km away or a room the statistics leave out");
+            Assert.That(best!.Items.Select(o => o.Title), Is.EqualTo(new[] { "Cheap" }));
+            Assert.That(byScore!.Items.Select(o => o.Title).First(), Is.EqualTo("Cheap"));
+            Assert.That(withoutComparison.Where(o => o.Comparison is not null).Select(o => o.Title), Is.Empty,
+                "too few similar offers, or left out of the statistics");
+
+            Assert.That(run.Summary!.Counts["comparedOffers"], Is.EqualTo(12));
+        });
+    }
+
+    [Test]
     public async Task A_removed_offer_keeps_the_cost_of_its_own_time()
     {
         await using var factory = App(WithFakes, NoAreaCorrection);

@@ -121,6 +121,14 @@ MaxDistanceM = 50              # the points at most this far apart
 MaxAreaDifferenceM2 = 1        # the areas at most this much apart
 MinDescriptionSimilarity = 0.8 # share of word triples in common (a flat listed again keeps its text)
 
+# An offer's monthly cost against its comparables: the nearest offers the statistics count with the same rooms (4 and more
+# together) and a similar area (values chosen on the stored offers 2026-12-02, see CostComparisonService).
+[Modules.Housing.CostComparisons]
+Comparables = 20      # the nearest ones, at most this many...
+MinComparables = 10   # ...at least this many, else no comparison...
+MaxDistanceKm = 25    # ...at most this far
+MaxAreaRatio = 1.25   # an area at most this many times larger or smaller
+
 # The market view and the statistics tools (MarketStatisticsHandler).
 [Modules.Housing.MarketStatistics]
 MinGroupSize = 30        # a group with fewer offers counted in the statistics is marked uncertain

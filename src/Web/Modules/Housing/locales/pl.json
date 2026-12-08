@@ -69,7 +69,8 @@
         "detailsRetried": "Ponowione zapytania",
         "estimatedRents": "Czynsz szacowany",
         "excludedOffers": "Poza statystykami",
-        "duplicateOffers": "Powtórzone ogłoszenia"
+        "duplicateOffers": "Powtórzone ogłoszenia",
+        "comparedOffers": "Porównane z podobnymi"
       }
     },
     "SyncAllOffers": {
@@ -89,7 +90,8 @@
         "detailsRetried": "Ponowione zapytania",
         "estimatedRents": "Czynsz szacowany",
         "excludedOffers": "Poza statystykami",
-        "duplicateOffers": "Powtórzone ogłoszenia"
+        "duplicateOffers": "Powtórzone ogłoszenia",
+        "comparedOffers": "Porównane z podobnymi"
       }
     },
     "ReparseOffers": {
@@ -147,7 +149,9 @@
         "flatsWithDuplicates": "Mieszkania z kilkoma ogłoszeniami",
         "duplicateOffers": "Powtórzone ogłoszenia",
         "sameReference": "Ten sam numer sprzedawcy",
-        "similarDescription": "Wystawione ponownie"
+        "similarDescription": "Wystawione ponownie",
+        "comparedOffers": "Porównane z podobnymi",
+        "withoutComparison": "Za mało podobnych"
       }
     },
     "RawCaptureRetention": {
@@ -215,6 +219,7 @@
     "pageEmpty": "Na tej stronie nie ma już ofert. Przejdź do ostatniej strony.",
     "rent": "Czynsz",
     "totalCost": "Razem",
+    "score": "Opłacalność",
     "furnished": "Meble",
     "details": "Szczegóły",
     "previousPrice": "Wcześniej {{price}}"
@@ -301,6 +306,12 @@
     "price": "Cena najmu (bez czynszu)",
     "totalCost": "Razem z czynszem",
     "totalCostHint": "Cena plus czynsz, podany albo szacowany z podobnych ofert.",
+    "score": "Opłacalność",
+    "scoreHint": "Ocena od 0 do 100: jak tania jest oferta jak na to, czym jest. Bastion wylicza, ile zwykle kosztuje (razem z czynszem) takie mieszkanie w tym miejscu: z metrażu, pokoi, roku budowy, piętra, budynku, stanu, umeblowania, udogodnień i lokalizacji, poprawione o najbliższe podobne oferty. Potem porównuje z tym kosztem każdą ofertę. 50 to oferta typowa, 81 i więcej to najlepsza piąta część rynku, poniżej 20 najdroższa. Wycena myli się typowo o ok. 9%, więc kilka punktów różnicy nic nie znaczy. Nie mówi, czy mieszkanie jest dobre, tylko czy jest tanie jak na swoje cechy. Oferty bez oceny (za mało podobnych w pobliżu) nie są pokazywane.",
+    "scorePicks": "Szybki wybór",
+    "scoreCheaper": "Taniej niż typowo (61+)",
+    "scoreGoodValue": "Opłacalne (81+)",
+    "comparableTo": "Podobne do oferty #{{id}}",
     "area": "Powierzchnia",
     "rooms": "Pokoje",
     "from": "{{what}}: od",
@@ -795,7 +806,26 @@
     "fewOffers_one": "Porównanie z innymi: {{group}}, tylko {{count}} oferta – to orientacyjnie",
     "fewOffers_few": "Porównanie z innymi: {{group}}, tylko {{count}} oferty – to orientacyjnie",
     "fewOffers_many": "Porównanie z innymi: {{group}}, tylko {{count}} ofert – to orientacyjnie",
-    "fewOffers_other": "Porównanie z innymi: {{group}}, tylko {{count}} oferty – to orientacyjnie"
+    "fewOffers_other": "Porównanie z innymi: {{group}}, tylko {{count}} oferty – to orientacyjnie",
+    "comparables_one": "Porównanie z {{count}} podobną ofertą w promieniu {{km}} km: ta sama liczba pokoi, podobny metraż",
+    "comparables_few": "Porównanie z {{count}} podobnymi ofertami w promieniu {{km}} km: ta sama liczba pokoi, podobny metraż",
+    "comparables_many": "Porównanie z {{count}} podobnymi ofertami w promieniu {{km}} km: ta sama liczba pokoi, podobny metraż",
+    "comparables_other": "Porównanie z {{count}} podobnymi ofertami w promieniu {{km}} km: ta sama liczba pokoi, podobny metraż",
+    "comparablesEstimated_one": "{{count}} z nich ma szacowany czynsz.",
+    "comparablesEstimated_few": "{{count}} z nich mają szacowany czynsz.",
+    "comparablesEstimated_many": "{{count}} z nich ma szacowany czynsz.",
+    "comparablesEstimated_other": "{{count}} z nich ma szacowany czynsz.",
+    "score": "Opłacalność: {{band}}. Takie mieszkanie kosztuje tu zwykle ok. {{typical}} miesięcznie z czynszem, ta oferta {{own}}."
+  },
+  "comparison": {
+    "cellHint": "Opłacalność: {{band}}. Takie mieszkanie kosztuje tu zwykle {{typical}} z czynszem, ta oferta {{own}}.",
+    "band": {
+      "Overpriced": "przepłacona",
+      "Dearer": "drożej niż typowo",
+      "Typical": "typowa",
+      "Cheaper": "taniej niż typowo",
+      "GoodValue": "opłacalna"
+    }
   },
   "filtersHelp": {
     "show": "Jak działają filtry",

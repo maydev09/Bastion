@@ -65,7 +65,8 @@
         "detailsRetried": "Requests retried",
         "estimatedRents": "Fees estimated",
         "excludedOffers": "Left out of statistics",
-        "duplicateOffers": "Repeated listings"
+        "duplicateOffers": "Repeated listings",
+        "comparedOffers": "Compared with similar offers"
       }
     },
     "SyncAllOffers": {
@@ -85,7 +86,8 @@
         "detailsRetried": "Requests retried",
         "estimatedRents": "Fees estimated",
         "excludedOffers": "Left out of statistics",
-        "duplicateOffers": "Repeated listings"
+        "duplicateOffers": "Repeated listings",
+        "comparedOffers": "Compared with similar offers"
       }
     },
     "ReparseOffers": {
@@ -143,7 +145,9 @@
         "flatsWithDuplicates": "Flats with several listings",
         "duplicateOffers": "Repeated listings",
         "sameReference": "Same seller number",
-        "similarDescription": "Listed again"
+        "similarDescription": "Listed again",
+        "comparedOffers": "Compared with similar offers",
+        "withoutComparison": "Too few similar offers"
       }
     },
     "RawCaptureRetention": {
@@ -209,6 +213,7 @@
     "pageEmpty": "There are no more offers on this page. Go to the last page.",
     "rent": "Fees",
     "totalCost": "Total",
+    "score": "Value",
     "furnished": "Furniture",
     "details": "Details",
     "previousPrice": "Before: {{price}}"
@@ -289,6 +294,12 @@
     "price": "Rent price (without fees)",
     "totalCost": "Total with fees",
     "totalCostHint": "The price plus the fees, stated or estimated from similar offers.",
+    "score": "Value for money",
+    "scoreHint": "A score from 0 to 100: how cheap the offer is for what it is. Bastion works out what such a flat usually costs here with the rent, from its area, rooms, build year, floor, building, condition, furnishing, amenities and location, adjusted by the nearest similar offers, and compares each offer with that. 50 is a typical offer, 81 and more the best fifth of the market, below 20 the dearest. The estimate typically misses by about 9%, so a few points mean nothing. It does not say whether the flat is good, only whether it is cheap for what it offers. Offers without a score (too few similar ones nearby) are left out.",
+    "scorePicks": "Quick picks",
+    "scoreCheaper": "Cheaper than typical (61+)",
+    "scoreGoodValue": "Good value (81+)",
+    "comparableTo": "Similar to offer #{{id}}",
     "area": "Area",
     "rooms": "Rooms",
     "from": "{{what}}: from",
@@ -757,7 +768,22 @@
     "group_one": "Compared with others: {{group}} ({{count, number}} offer)",
     "group_other": "Compared with others: {{group}} ({{count, number}} offers)",
     "fewOffers_one": "Compared with others: {{group}}, only {{count}} offer – a rough guide",
-    "fewOffers_other": "Compared with others: {{group}}, only {{count}} offers – a rough guide"
+    "fewOffers_other": "Compared with others: {{group}}, only {{count}} offers – a rough guide",
+    "comparables_one": "Compared with {{count}} similar offer within {{km}} km: the same number of rooms, a similar area",
+    "comparables_other": "Compared with {{count}} similar offers within {{km}} km: the same number of rooms, a similar area",
+    "comparablesEstimated_one": "{{count}} of them has an estimated rent.",
+    "comparablesEstimated_other": "{{count}} of them have an estimated rent.",
+    "score": "Value for money: {{band}}. A flat like this usually costs about {{typical}} a month here with the rent; this offer {{own}}."
+  },
+  "comparison": {
+    "cellHint": "Value for money: {{band}}. A flat like this usually costs {{typical}} here with the rent; this offer {{own}}.",
+    "band": {
+      "Overpriced": "overpriced",
+      "Dearer": "dearer than typical",
+      "Typical": "typical",
+      "Cheaper": "cheaper than typical",
+      "GoodValue": "good value"
+    }
   },
   "filtersHelp": {
     "show": "How the filters work",

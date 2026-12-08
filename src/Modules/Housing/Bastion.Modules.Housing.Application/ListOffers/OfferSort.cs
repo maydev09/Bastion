@@ -11,4 +11,6 @@ public enum OfferSort
     // The stated rent, or the estimated one where the monthly cost uses an estimate.
     Rent = 6,
     TotalCost = 7,
+    // The value for money (CostComparisonItem.Score), the best first descending.
+    Score = 8,
 }

@@ -62,6 +62,9 @@ public sealed record OfferListItem
     // Why the statistics leave the offer out; null for an offer they count.
     public StatisticsExclusionItem? StatisticsExclusion { get; init; }
 
+    // The monthly cost against similar offers nearby; null for an offer the statistics leave out or with too few of them.
+    public CostComparisonItem? CostComparison { get; init; }
+
     // From Deposit to Features only on the offer card (GetAsync); the list does not show them.
     public decimal? Deposit { get; init; }
 

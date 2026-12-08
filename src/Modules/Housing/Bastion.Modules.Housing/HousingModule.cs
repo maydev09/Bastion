@@ -6,6 +6,7 @@ using Bastion.BuildingBlocks.Scraping;
 using Bastion.Modules.Housing.Api;
 using Bastion.Modules.Housing.Application;
 using Bastion.Modules.Housing.Application.Abstractions;
+using Bastion.Modules.Housing.Application.CostComparisons;
 using Bastion.Modules.Housing.Application.Currencies;
 using Bastion.Modules.Housing.Application.DerivedData;
 using Bastion.Modules.Housing.Application.FetchDetails;
@@ -98,6 +99,10 @@ public sealed class HousingModule : IModule
             .Bind(moduleSection.GetSection(OfferDuplicateOptions.Section))
             .ValidateDataAnnotations()
             .ValidateOnStart();
+        services.AddOptions<CostComparisonOptions>()
+            .Bind(moduleSection.GetSection(CostComparisonOptions.Section))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
         services.AddOptions<MarketStatisticsOptions>()
             .Bind(moduleSection.GetSection(MarketStatisticsOptions.Section))
             .ValidateDataAnnotations()
@@ -121,12 +126,14 @@ public sealed class HousingModule : IModule
         services.AddSingleton<IMonthlyCostRepository, MonthlyCostRepository>();
         services.AddSingleton<IStatisticsExclusionRepository, StatisticsExclusionRepository>();
         services.AddSingleton<IOfferDuplicateRepository, OfferDuplicateRepository>();
+        services.AddSingleton<ICostComparisonRepository, CostComparisonRepository>();
         services.AddSingleton<IRawCaptureFileStorage, RawCaptureFileStorage>();
         services.AddSingleton<RawCaptureService>();
         // Singletons: DerivedDataService holds the lock that lets one calculation run at a time.
         services.AddSingleton<MonthlyCostService>();
         services.AddSingleton<StatisticsExclusionService>();
         services.AddSingleton<OfferDuplicateService>();
+        services.AddSingleton<CostComparisonService>();
         services.AddSingleton<DerivedDataService>();
         services.AddTransient<ImportOffersHandler>();
         services.AddTransient<FetchDetailsHandler>();

@@ -5,7 +5,7 @@ using Bastion.Modules.Housing.Domain;
 namespace Bastion.Modules.Housing.Infrastructure.Jobs;
 
 // The last step of every collecting run (ImportNewOffers, SyncAllOffers) on its own, started by hand: e.g. after the rules
-// of the monthly cost, of the statistics exclusions or of the duplicates changed in the configuration.
+// of the monthly cost, of the statistics exclusions, of the duplicates or of the cost comparisons changed in the configuration.
 public sealed class RecalculateDerivedDataJob(DerivedDataService derivedData) : IJob
 {
     public const string Name = "RecalculateDerivedData";
@@ -13,7 +13,7 @@ public sealed class RecalculateDerivedDataJob(DerivedDataService derivedData) : 
     public async Task<JobSummary> Run(JobContext context, CancellationToken cancellationToken)
     {
         var result = await derivedData.RecalculateAllAsync(cancellationToken);
-        var (costs, exclusions, duplicates) = (result.Costs, result.Exclusions, result.Duplicates);
+        var (costs, exclusions, duplicates, comparisons) = (result.Costs, result.Exclusions, result.Duplicates, result.Comparisons);
         return new JobSummary(new Dictionary<string, long>
         {
             ["rentRates"] = costs.RateCount,
@@ -38,6 +38,8 @@ public sealed class RecalculateDerivedDataJob(DerivedDataService derivedData) : 
             ["duplicateOffers"] = duplicates.Duplicates.Values.Sum(),
             ["sameReference"] = duplicates.Duplicates.GetValueOrDefault(OfferDuplicateReason.SameReference),
             ["similarDescription"] = duplicates.Duplicates.GetValueOrDefault(OfferDuplicateReason.SimilarDescription),
+            ["comparedOffers"] = comparisons.ComparedCount,
+            ["withoutComparison"] = comparisons.CheckedCount - comparisons.ComparedCount,
         });
     }
 }

@@ -13,6 +13,7 @@ import { useErrorMessage } from "@shared/useErrorMessage";
 import { useShortcuts } from "@shared/useShortcuts";
 import { FilterChips } from "./FilterChips";
 import { MarketSummary } from "./MarketSummary";
+import { ScoreCell } from "./CostComparison";
 import { RentCell, TotalCostCell } from "./MonthlyCost";
 import styles from "./Housing.module.css";
 import { ListingsMark } from "./ListingsMark";
@@ -155,6 +156,13 @@ export function OfferList() {
         align: "end",
         sortable: true,
         cell: (offer) => <TotalCostCell offer={offer} />,
+      },
+      {
+        id: "Score",
+        header: t("list.score"),
+        align: "end",
+        sortable: true,
+        cell: (offer) => <ScoreCell offer={offer} />,
       },
       {
         id: "PricePerM2",
