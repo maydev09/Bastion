@@ -45,10 +45,11 @@ public sealed class CostComparisonRepository(NpgsqlDataSource db) : ICostCompari
         // The district of a neighborhood is its parent; a district without a parent is the district itself.
         const string sql = """
             SELECT o.id AS offer_id, coalesce(d.first_offer_id, o.id) AS flat_id, o.rooms, o.area_m2, o.latitude, o.longitude,
-                mc.total, mc.rent_source, o.created_at, p.voivodeship, o.place_id,
+                mc.rent, mc.total, mc.rent_source, o.created_at, p.voivodeship, o.place_id,
                 coalesce(dist.parent_id, o.district_id) AS district_id,
                 CASE WHEN dist.parent_id IS NOT NULL THEN o.district_id END AS neighborhood_id,
-                o.floor, o.building_floors, o.floor_position, o.build_year, o.building_type, o.condition, o.furnished, o.seller_type
+                o.floor, o.building_floors, o.floor_position, o.build_year, o.building_type, o.condition, o.furnished, o.seller_type,
+                o.heating, o.title, o.description
             FROM housing.offer o
             JOIN housing.monthly_cost mc ON mc.offer_id = o.id AND mc.currency = @Pln
             LEFT JOIN housing.offer_duplicate d ON d.offer_id = o.id

@@ -295,7 +295,7 @@
     "totalCost": "Total with fees",
     "totalCostHint": "The price plus the fees, stated or estimated from similar offers.",
     "score": "Value for money",
-    "scoreHint": "A score from 0 to 100: how cheap the offer is for what it is. Bastion works out what such a flat usually costs here with the rent, from its area, rooms, build year, floor, building, condition, furnishing, amenities and location, adjusted by the nearest similar offers, and compares each offer with that. 50 is a typical offer, 81 and more the best fifth of the market, below 20 the dearest. The estimate typically misses by about 9%, so a few points mean nothing. It does not say whether the flat is good, only whether it is cheap for what it offers. Offers without a score (too few similar ones nearby) are left out.",
+    "scoreHint": "A score from 0 to 100: how cheap the offer is for what it is. Bastion works out what such a flat usually costs here with the rent, from its area, rooms, build year, floor, building, condition, furnishing, amenities, heating (and whether the building has no admin rent) and location, adjusted by the nearest similar offers, and compares each offer with that. 50 is a typical offer, 81 and more the best fifth of the market, below 20 the dearest. The estimate typically misses by about 9%, so a few points mean nothing. It does not say whether the flat is good, only whether it is cheap for what it offers. Offers without a score (too few similar ones nearby) are left out.",
     "scorePicks": "Quick picks",
     "scoreCheaper": "Cheaper than typical (61+)",
     "scoreGoodValue": "Good value (81+)",

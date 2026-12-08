@@ -77,6 +77,11 @@ public static partial class RentInDescription
         return new Reading(amounts, includedQuote is not null, includedQuote);
     }
 
+    // "Bezczynszowe": the building has no housing community or cooperative to pay, so the tenant pays heating, water and
+    // waste by their own bills; the rent field may hold them or only a small fee.
+    public static bool IsWithoutAdminRent(string? title, string? description) =>
+        WithoutAdminRent().IsMatch(title ?? "") || WithoutAdminRent().IsMatch(description ?? "");
+
     // Where an item of a list ends: a semicolon, a bullet, or a full stop or a dash before a capital letter.
     private static int FindItemEnd(string text)
     {
@@ -146,6 +151,9 @@ public static partial class RentInDescription
         + @"|brak\s+(?:dodatkowych\s+)?opłat\s+(?:administracyjnych|do\s+(?:wspólnoty|spółdzielni))|(?<![\d.,]\s?)0\s*zł\s+(?:czynszu(?!\s+najmu)|opłaty\s+administracyjnej|do\s+wspólnoty)",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex NoRent();
+
+    [GeneratedRegex(@"bezczynszow", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex WithoutAdminRent();
 
     [GeneratedRegex(
         @"^[\s:\-–(]*(?:jest\s+)?(?:już\s+)?(?:w\s+cenie(?!\s*\d)|(?:wliczon|zawart|uwzględnion)\w*\s+w\s+(?:cen|czynsz)\w*|(?:wliczon|zawart|uwzględnion)\w*\s+w\s+cen\w*|po\s+stronie\s+właściciela|płaci\s+właściciel|opłaca\s+właściciel)",
