@@ -32,13 +32,15 @@ server_app=bastion-app-1
 server_root=/app
 server_copy=/var/backups/bastion/raw
 
-# Runs on the server with sudo: <app container> <checkout> <copy folder> (<module> <container path>)...
+# Runs on the server with sudo: <app container> <checkout> <copy folder> <1 to show rsync's progress>
+# (<module> <container path>)...
 # Stops unless the app runs the image of the checked-out commit, so the paths read from the
 # checkout are the ones the app uses. A module without a folder yet gets an empty copy.
 server_snapshot=$(cat <<'REMOTE'
 set -euo pipefail
-app="$1" checkout="$2" copy="$3"
-shift 3
+app="$1" checkout="$2" copy="$3" progress=()
+if [[ "$4" == 1 ]]; then progress=(--info=progress2 --human-readable --no-inc-recursive); fi
+shift 4
 
 stop() {
   echo "$*" >&2
@@ -77,8 +79,7 @@ for module in "${!sources[@]}"; do
   sudo mkdir -p "$copy/$module"
   if sudo test -d "$source"; then
     echo "      Mirroring the raw captures of $module..."
-    sudo rsync --recursive --times --delete --info=progress2 --human-readable --no-inc-recursive \
-      "$source/" "$copy/$module/"
+    sudo rsync --recursive --times --delete "${progress[@]}" "$source/" "$copy/$module/"
   else
     sudo find "$copy/$module" -mindepth 1 -delete
   fi
@@ -95,6 +96,9 @@ else
   bold="" dim="" green="" red="" reset=""
 fi
 steps=7 step_number=0 step_start=0 spinner=""
+# rsync prints its progress even into a file, so only on a terminal.
+rsync_progress=()
+if [[ -t 1 ]]; then rsync_progress=(--info=progress2 --human-readable --no-inc-recursive); fi
 
 fail() {
   printf '%s\n' "${red}✗ $*${reset}" >&2
@@ -240,7 +244,7 @@ step_done
 #    files that no row points to). Each module's folder is mirrored with rsync from the app's volume
 #    on the host, so a later run copies only new files.
 step "Taking a snapshot on the server (asks for the sudo password)"
-args=("$server_app" "$server_checkout" "$server_copy")
+args=("$server_app" "$server_checkout" "$server_copy" "$([[ -t 1 ]] && echo 1 || echo 0)")
 for module in "${!server_raw[@]}"; do args+=("$module" "${server_raw[$module]}"); done
 before="$(newest_dump)"
 ssh -t "$server" "bash -c $(printf '%q' "$server_snapshot") snapshot $(printf '%q ' "${args[@]}")"
@@ -254,11 +258,11 @@ dump="$(newest_dump)"
 [[ -n "$dump" && "$dump" != "$before" ]] || fail "No new dump arrived from the server."
 mkdir -p "$backups/raw"
 note "Raw captures:"
-rsync --recursive --times --delete --info=progress2 --human-readable --no-inc-recursive \
-  "$server:$server_copy/" "$backups/raw/"
-note "$(basename "$dump"), $(du -h "$dump" | cut -f1)"
+rsync --recursive --times --delete "${rsync_progress[@]}" "$server:$server_copy/" "$backups/raw/"
+# Sizes only inform; a failed du must not stop the restore.
+note "$(basename "$dump"), $(du -h "$dump" | cut -f1 || echo "size unknown")"
 for module in "${!local_raw[@]}"; do
-  note "raw captures of $module: $(du -sh "$backups/raw/$module" | cut -f1)"
+  note "raw captures of $module: $(du -sh "$backups/raw/$module" | cut -f1 || echo "size unknown")"
 done
 step_done
 
@@ -332,7 +336,8 @@ sql --command 'DROP DATABASE bastion_previous'
 for path in "${local_raw[@]}"; do rm -rf "$path.previous"; done
 step_done
 
-size="$(sql --tuples-only --no-align --command "SELECT pg_size_pretty(pg_database_size('bastion'))")"
+# The restore is done; the summary must not turn it into a failure.
+size="$(sql --tuples-only --no-align --command "SELECT pg_size_pretty(pg_database_size('bastion'))" 2>/dev/null || echo "size unknown")"
 printf '\n%s\n' "${green}${bold}Restored in $(format_duration $((SECONDS - started)))${reset}" >&2
 note "database: $(basename "$dump") ($size after the restore), $applied new migration(s)"
 note "raw captures: ${!local_raw[*]}"
