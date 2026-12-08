@@ -48,7 +48,8 @@ public sealed class CostComparisonRepository(NpgsqlDataSource db) : ICostCompari
                 mc.total, mc.rent_source, o.created_at, p.voivodeship, o.place_id,
                 coalesce(dist.parent_id, o.district_id) AS district_id,
                 CASE WHEN dist.parent_id IS NOT NULL THEN o.district_id END AS neighborhood_id,
-                o.floor, o.building_floors, o.floor_position, o.build_year, o.building_type, o.condition, o.furnished, o.seller_type
+                o.floor, o.building_floors, o.floor_position, o.build_year, o.building_type, o.condition, o.furnished, o.seller_type,
+                o.heating, o.title, o.description
             FROM housing.offer o
             JOIN housing.monthly_cost mc ON mc.offer_id = o.id AND mc.currency = @Pln
             LEFT JOIN housing.offer_duplicate d ON d.offer_id = o.id

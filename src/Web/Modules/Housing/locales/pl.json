@@ -307,7 +307,7 @@
     "totalCost": "Razem z czynszem",
     "totalCostHint": "Cena plus czynsz, podany albo szacowany z podobnych ofert.",
     "score": "Opłacalność",
-    "scoreHint": "Ocena od 0 do 100: jak tania jest oferta jak na to, czym jest. Bastion wylicza, ile zwykle kosztuje (razem z czynszem) takie mieszkanie w tym miejscu: z metrażu, pokoi, roku budowy, piętra, budynku, stanu, umeblowania, udogodnień i lokalizacji, poprawione o najbliższe podobne oferty. Potem porównuje z tym kosztem każdą ofertę. 50 to oferta typowa, 81 i więcej to najlepsza piąta część rynku, poniżej 20 najdroższa. Wycena myli się typowo o ok. 9%, więc kilka punktów różnicy nic nie znaczy. Nie mówi, czy mieszkanie jest dobre, tylko czy jest tanie jak na swoje cechy. Oferty bez oceny (za mało podobnych w pobliżu) nie są pokazywane.",
+    "scoreHint": "Ocena od 0 do 100: jak tania jest oferta jak na to, czym jest. Bastion wylicza, ile zwykle kosztuje (razem z czynszem) takie mieszkanie w tym miejscu: z metrażu, pokoi, roku budowy, piętra, budynku, stanu, umeblowania, udogodnień, ogrzewania (i tego, czy budynek jest bezczynszowy) oraz lokalizacji, poprawione o najbliższe podobne oferty. Potem porównuje z tym kosztem każdą ofertę. 50 to oferta typowa, 81 i więcej to najlepsza piąta część rynku, poniżej 20 najdroższa. Wycena myli się typowo o ok. 9%, więc kilka punktów różnicy nic nie znaczy. Nie mówi, czy mieszkanie jest dobre, tylko czy jest tanie jak na swoje cechy. Oferty bez oceny (za mało podobnych w pobliżu) nie są pokazywane.",
     "scorePicks": "Szybki wybór",
     "scoreCheaper": "Taniej niż typowo (61+)",
     "scoreGoodValue": "Opłacalne (81+)",

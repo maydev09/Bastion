@@ -1,4 +1,5 @@
 using Bastion.Modules.Housing.Application.Abstractions;
+using Bastion.Modules.Housing.Application.MonthlyCosts;
 using Bastion.Modules.Housing.Domain;
 using Microsoft.Extensions.Options;
 
@@ -29,7 +30,9 @@ public sealed class CostComparisonService(ICostComparisonRepository repository, 
     public async Task<CostComparisonResult> RecalculateAllAsync(CancellationToken cancellationToken)
     {
         var calculatedAt = time.GetUtcNow();
-        var offers = await repository.ListInputsAsync(cancellationToken);
+        var offers = (await repository.ListInputsAsync(cancellationToken))
+            .Select(o => o with { IsWithoutAdminRent = RentInDescription.IsWithoutAdminRent(o.Title, o.Description) })
+            .ToList();
         var newest = offers
             .GroupBy(o => o.FlatId)
             .Select(flat => flat.OrderByDescending(o => o.CreatedAt).ThenByDescending(o => o.OfferId).First())

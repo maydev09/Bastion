@@ -5,10 +5,13 @@ namespace Bastion.Modules.Housing.Application.CostComparisons;
 
 // What a flat's monthly cost is expected to be from what it is (a hedonic model, as price indices of flats are made):
 // ln(monthly cost) = the effects of its attributes (area, rooms, build year, floor, building, condition, furnished, seller,
-// amenities) + the effect of where it lies (voivodeship, place, district, neighborhood). The attributes are a median
+// amenities, heating, a building without admin rent) + the effect of where it lies (voivodeship, place, district, neighborhood). The attributes are a median
 // regression (iteratively reweighted least squares), so a few absurd prices do not pull it; a location's effect is the median
 // of what the attributes and the wider locations leave, pulled toward its parent by LocationPull offers, so a district of
-// three offers keeps nearly the effect of its place. Measured on the stored offers (2026-12-07, 24 367 counted, each flat
+// three offers keeps nearly the effect of its place. Heating and "bezczynszowe" stand for what the monthly cost leaves out:
+// a flat that heats itself, or whose building has no admin rent, pays heating (and water and waste) by its own bills, so
+// its cost is lower for the same flat; without them such flats scored as bargains (2026-12-08: own gas heating 56 on
+// average, electric 59, "bezczynszowe" 76; with them 49 to 51; the model learned -8%, -9% and -18%). Measured on the stored offers (2026-12-07, 24 367 counted, each flat
 // priced by a model fit without it, 10 folds): the expected cost misses the offer's own by 9.2% (median), the 20 nearest
 // comparables alone by 10.5%. The scores use one fit on all flats, the scored one included: its own price then counts in
 // its locations' medians (a neighborhood of 2 offers moves a fifth of the way toward them), so in small locations the
@@ -114,7 +117,7 @@ public sealed class PricingModel
 
     // The attribute columns: a constant, ln(area) around its mean and its square (the cost per m² falls faster for big flats),
     // then 1 or 0 for each value of a category against a usual one (2 rooms, build year not known, floors 1 to 3, a block of
-    // flats, ready to use, furnished, an agency), and for each weighed amenity.
+    // flats, ready to use, furnished, an agency, district heating), for each weighed amenity, and for a building without admin rent.
     private static double[] DescribeAttributes(ComparisonInput o, double meanLogArea)
     {
         var area = Math.Log((double)o.AreaM2) - meanLogArea;
@@ -136,6 +139,9 @@ public sealed class PricingModel
             Flag(o.Furnished == Answer.No), Flag(o.Furnished is null or Answer.NotStated),
             Flag(o.SellerType == OfferSellerType.Private), Flag(o.SellerType == OfferSellerType.Developer), Flag(o.SellerType is null),
             .. WeighedFeatures.Select(feature => Flag(o.Features.Contains(feature))),
+            Flag(o.Heating == Heating.Gas), Flag(o.Heating == Heating.Electric), Flag(o.Heating == Heating.BoilerRoom),
+            Flag(o.Heating is Heating.TiledStove or Heating.Other), Flag(o.Heating is null),
+            Flag(o.IsWithoutAdminRent),
         ];
     }
 
