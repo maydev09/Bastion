@@ -14,7 +14,7 @@ public sealed record MonthlyCostItem
     public required decimal Rent { get; init; }
 
     // Stated: the offer's rent field. Description: the amount the description states (RentQuote), as the field is empty,
-    // nominal or implausible. Included: the description says the rent is in the price or there is none (0). Nominal: the field
+    // nominal, implausible or lower by a tenth or more. Included: the description says the rent is in the price or there is none (0). Nominal: the field
     // says 0 or a token 1 zł and the description says nothing, taken as 0. Estimated: none of these (see Estimate).
     public required RentSource RentSource { get; init; }
 

@@ -125,10 +125,12 @@ Replaces the legacy flat offers scraper.
   applies each change at once; the rarer ones sit in a "more filters" window with a search, applied together with its
   "show N offers" button, and any of its sections can be pinned to the panel (kept per browser). Filters join with AND, the choices inside one filter with OR; each choice shows how many
   offers it would leave, and the filters in use show above the list, removable one by one. The total monthly
-  cost is the price plus the admin rent (not utilities billed separately). The rent comes from the rent field
-  when it is plausible; else from the description, when it states one amount or says the rent is included
-  (deterministic rules, no paid AI service; amounts per person, per m² or with utilities are left out); else a
-  field of 0 or 1 zł counts as no rent; else the rent is estimated from the nearest offers of the same building
+  cost is the price plus the admin rent (not utilities billed separately). The rent comes from the description when
+  it states one amount and the rent field is missing, nominal, implausible or lower by a tenth or more (the field often
+  holds only the admin part); else from the rent field when it is plausible; else from the description saying the rent
+  is included or none (deterministic rules, no paid AI service; the rent's advances for heating, water and waste and an
+  amount for a number of tenants count, while amounts per person, per m², with utilities billed by usage or a parking
+  space, or before "+ czynsz" (the price) are left out); else a field of 0 or 1 zł counts as no rent; else the rent is estimated from the nearest offers of the same building
   type (by the pin, up to 10 within 2 km) blended with the most local groups of offers (country down to the
   neighborhood) and corrected for the area. A rent read from the description or estimated is marked wherever it
   shows (list, card, API with the quote or with the neighbors and the group used, and how many of each source in

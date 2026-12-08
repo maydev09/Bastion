@@ -881,6 +881,31 @@ public class HousingImportTests
     }
 
     [Test]
+    public async Task A_description_that_states_a_tenth_more_than_the_rent_field_gives_the_rent()
+    {
+        await using var factory = App(WithFakes);
+        using var client = factory.CreateClient();
+        // The field holds only the admin part (100 zł); the text the whole charge. A text a little above the field is rounding.
+        var onlyAdmin = new ParsedOffer("4", "Only admin", new Uri("https://www.otodom.pl/pl/oferta/admin-ID4"), PropertyType.Apartment, Transaction.Rent, At(9), 2000m, Currency.Pln, 40m, 2, RentAmount: 100m, RentCurrency: Currency.Pln);
+        var rounded = onlyAdmin with { ExternalId = "5", Title = "Rounded", Url = new Uri("https://www.otodom.pl/pl/oferta/rounded-ID5"), RentAmount = 520m };
+        var aTenthMore = onlyAdmin with { ExternalId = "6", Title = "A tenth more", Url = new Uri("https://www.otodom.pl/pl/oferta/tenth-ID6"), PriceAmount = 2100m, RentAmount = 500m };
+        _source.Pages = [[onlyAdmin, rounded, aTenthMore]];
+        _source.Details["4"] = new ParsedOfferDetails(RentAmount: 100m, RentCurrency: Currency.Pln, Description: "<p>Bezczynszowe. Opłaty eksploatacyjne: ok. 550 zł (woda, c.o., śmieci), prąd wg licznika.</p>");
+        _source.Details["5"] = new ParsedOfferDetails(RentAmount: 520m, RentCurrency: Currency.Pln, Description: "<p>Opłaty eksploatacyjne: ok. 550 zł.</p>");
+        _source.Details["6"] = new ParsedOfferDetails(RentAmount: 500m, RentCurrency: Currency.Pln, Description: "<p>Opłaty eksploatacyjne: ok. 550 zł.</p>");
+        await RunDetails(client);
+
+        var list = (await client.GetFromJsonAsync<PagedResult<OfferListItem>>("/api/housing/offers?sort=TotalCost&direction=Ascending", Json))!.Items;
+
+        Assert.That(list.Select(o => (o.Title, o.Rent, o.MonthlyCost?.Total, o.MonthlyCost?.RentSource)), Is.EqualTo(new (string, decimal?, decimal?, RentSource?)[]
+        {
+            ("Rounded", 520m, 2520m, RentSource.Stated),
+            ("Only admin", 100m, 2550m, RentSource.Description),
+            ("A tenth more", 500m, 2650m, RentSource.Description),
+        }));
+    }
+
+    [Test]
     public async Task A_missing_or_implausible_rent_is_estimated_from_similar_offers()
     {
         // Without the area correction, so the rates read plainly.
