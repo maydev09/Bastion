@@ -11,6 +11,9 @@
 # locally the Development layers, on the server the files of the deployed checkout, which match
 # its image (deploy/compose.sh).
 #
+# It prints each step with its time, the progress of the copies (rsync) and of the restore (pv, when
+# installed), and a summary at the end.
+#
 # Usage: scripts/dev-restore-prod.sh <user@server>
 # Asks for the sudo password on the server. Stop the local backend first.
 set -euo pipefail
@@ -29,13 +32,15 @@ server_app=bastion-app-1
 server_root=/app
 server_copy=/var/backups/bastion/raw
 
-# Runs on the server with sudo: <app container> <checkout> <copy folder> (<module> <container path>)...
+# Runs on the server with sudo: <app container> <checkout> <copy folder> <1 to show rsync's progress>
+# (<module> <container path>)...
 # Stops unless the app runs the image of the checked-out commit, so the paths read from the
 # checkout are the ones the app uses. A module without a folder yet gets an empty copy.
 server_snapshot=$(cat <<'REMOTE'
 set -euo pipefail
-app="$1" checkout="$2" copy="$3"
-shift 3
+app="$1" checkout="$2" copy="$3" progress=()
+if [[ "$4" == 1 ]]; then progress=(--info=progress2 --human-readable --no-inc-recursive); fi
+shift 4
 
 stop() {
   echo "$*" >&2
@@ -66,13 +71,15 @@ while (($#)); do
   shift 2
 done
 
+echo "      Dumping the database..."
 sudo systemctl start bastion-backup
 sudo mkdir -p "$copy"
 for module in "${!sources[@]}"; do
   source="${sources[$module]}"
   sudo mkdir -p "$copy/$module"
   if sudo test -d "$source"; then
-    sudo rsync --recursive --times --delete "$source/" "$copy/$module/"
+    echo "      Mirroring the raw captures of $module..."
+    sudo rsync --recursive --times --delete "${progress[@]}" "$source/" "$copy/$module/"
   else
     sudo find "$copy/$module" -mindepth 1 -delete
   fi
@@ -82,9 +89,70 @@ sudo chmod -R g+rX,o= "$copy"
 REMOTE
 )
 
+# Colors and the timer only on a terminal; plain lines when the output goes to a file.
+if [[ -t 2 ]]; then
+  bold=$'\e[1m' dim=$'\e[2m' green=$'\e[32m' red=$'\e[31m' reset=$'\e[0m'
+else
+  bold="" dim="" green="" red="" reset=""
+fi
+steps=7 step_number=0 step_start=0 spinner=""
+# rsync prints its progress even into a file, so only on a terminal.
+rsync_progress=()
+if [[ -t 1 ]]; then rsync_progress=(--info=progress2 --human-readable --no-inc-recursive); fi
+
 fail() {
-  echo "$*" >&2
+  printf '%s\n' "${red}✗ $*${reset}" >&2
   exit 1
+}
+
+# 12s, 3:07
+format_duration() {
+  local seconds="$1"
+  if ((seconds < 60)); then printf '%ss' "$seconds"; else printf '%d:%02d' $((seconds / 60)) $((seconds % 60)); fi
+}
+
+step() {
+  step_number=$((step_number + 1))
+  step_start=$SECONDS
+  printf '%s\n' "${bold}[$step_number/$steps] $*${reset}" >&2
+}
+
+step_done() {
+  printf '%s\n' "      ${green}✓${reset} ${dim}done in $(format_duration $((SECONDS - step_start)))${reset}" >&2
+}
+
+note() {
+  printf '%s\n' "      $*" >&2
+}
+
+# Runs a command that prints nothing for a while, with a spinner and the time it has taken.
+with_timer() {
+  local label="$1" status=0
+  shift
+  if [[ ! -t 2 ]]; then
+    "$@"
+    return
+  fi
+  (
+    frames='-\|/' start=$SECONDS i=0
+    while :; do
+      printf '\r      %s %s %s' "${frames:i++%4:1}" "$label" "${dim}$(format_duration $((SECONDS - start)))${reset}" >&2
+      sleep 0.2
+    done
+  ) &
+  spinner=$!
+  "$@" || status=$?
+  stop_timer
+  return "$status"
+}
+
+stop_timer() {
+  if [[ -n "$spinner" ]]; then
+    kill "$spinner" 2>/dev/null || true
+    wait "$spinner" 2>/dev/null || true
+    spinner=""
+    printf '\r\e[K' >&2
+  fi
 }
 
 sql() {
@@ -139,6 +207,7 @@ unswap_raw() {
 # Runs on every exit: removes what this run prepared and did not swap in.
 cleanup() {
   local path
+  stop_timer
   sql --command 'DROP DATABASE IF EXISTS bastion_restore' >/dev/null 2>&1 || true
   for path in "${local_raw[@]}"; do rm -rf "$path.restore"; done
   rm -rf "${config:-}"
@@ -148,6 +217,8 @@ config=""
 trap cleanup EXIT
 
 # Checks before anything is downloaded or changed.
+started=$SECONDS
+step "Checking the local setup and the server's configuration"
 read_paths local_raw "$host" "$host/bastion.toml" "$host/bastion.Development.toml" "$host/bastion.local.toml"
 config="$(mktemp -d)"
 ssh "$server" "cd $server_host && tar --create --file - bastion*.toml" | tar --extract --file - --directory "$config"
@@ -166,38 +237,81 @@ for path in "${local_raw[@]}"; do
 done
 # Leftovers of an earlier run that failed or was stopped.
 cleanup
+note "Modules with raw captures: ${!local_raw[*]}"
+step_done
 
 # 1. Snapshot on the server: a dump, then the raw captures (files newer than the dump only add
 #    files that no row points to). Each module's folder is mirrored with rsync from the app's volume
 #    on the host, so a later run copies only new files.
-args=("$server_app" "$server_checkout" "$server_copy")
+step "Taking a snapshot on the server (asks for the sudo password)"
+args=("$server_app" "$server_checkout" "$server_copy" "$([[ -t 1 ]] && echo 1 || echo 0)")
 for module in "${!server_raw[@]}"; do args+=("$module" "${server_raw[$module]}"); done
 before="$(newest_dump)"
 ssh -t "$server" "bash -c $(printf '%q' "$server_snapshot") snapshot $(printf '%q ' "${args[@]}")"
+step_done
 
 # 2. Download.
+step "Downloading the snapshot"
+note "Database dump:"
 "$repo/scripts/backup-pull.sh" "$server"
 dump="$(newest_dump)"
 [[ -n "$dump" && "$dump" != "$before" ]] || fail "No new dump arrived from the server."
 mkdir -p "$backups/raw"
-rsync --recursive --times --delete "$server:$server_copy/" "$backups/raw/"
+note "Raw captures:"
+rsync --recursive --times --delete "${rsync_progress[@]}" "$server:$server_copy/" "$backups/raw/"
+# Sizes only inform; a failed du must not stop the restore.
+note "$(basename "$dump"), $(du -h "$dump" | cut -f1 || echo "size unknown")"
+for module in "${!local_raw[@]}"; do
+  note "raw captures of $module: $(du -sh "$backups/raw/$module" | cut -f1 || echo "size unknown")"
+done
+step_done
 
 # 3. Prepare next to the local data: raw captures in staging folders, the database as
 #    bastion_restore with the same database privileges as db/init/01-roles.sh gives bastion.
+step "Copying the raw captures next to the local ones"
 for module in "${!local_raw[@]}"; do
   path="${local_raw[$module]}"
   mkdir -p "$(dirname "$path")"
-  cp --archive --reflink=auto "$backups/raw/$module" "$path.restore"
+  with_timer "$module" cp --archive --reflink=auto "$backups/raw/$module" "$path.restore"
 done
+step_done
+
+step "Restoring the database into bastion_restore"
 sql --command 'CREATE DATABASE bastion_restore OWNER bastion_owner TEMPLATE template0'
 sql --command 'REVOKE ALL ON DATABASE bastion_restore FROM PUBLIC' \
   --command 'GRANT CONNECT ON DATABASE bastion_restore TO bastion_app'
-docker exec -i "$db" pg_restore --username postgres --dbname bastion_restore \
-  --exit-on-error --single-transaction <"$dump"
-docker compose --project-directory "$repo" run --rm --env DB_NAME=bastion_restore migrate
+# pv shows how much of the dump has been read; the indexes and constraints come after the last byte.
+if command -v pv >/dev/null && [[ -t 2 ]]; then
+  {
+    pv --name "      dump" "$dump"
+    printf '      %s\n' "Building indexes and constraints..." >&2
+  } | docker exec -i "$db" pg_restore --username postgres --dbname bastion_restore \
+    --exit-on-error --single-transaction
+else
+  with_timer "pg_restore" docker exec -i "$db" pg_restore --username postgres --dbname bastion_restore \
+    --exit-on-error --single-transaction <"$dump"
+fi
+step_done
+
+step "Migrating it with this branch's migrations"
+migrate_log="$(mktemp)"
+migrate() {
+  docker compose --project-directory "$repo" run --rm --env DB_NAME=bastion_restore migrate >"$migrate_log" 2>&1
+}
+if ! with_timer "dbmate" migrate; then
+  cat "$migrate_log" >&2
+  rm -f "$migrate_log"
+  fail "The migrations failed; the local data is as before."
+fi
+applied="$(grep -c '^Applying' "$migrate_log" || true)"
+grep '^Applying' "$migrate_log" | sed 's/^/      /' >&2 || true
+rm -f "$migrate_log"
+note "$applied new migration(s)"
+step_done
 
 # 4. Swap. Ctrl+C, a closed terminal and kill are ignored from here on, so the swap is not left
 #    half done.
+step "Swapping in the restored data"
 trap '' INT HUP TERM
 sql <<'SQL'
 BEGIN;
@@ -220,4 +334,10 @@ fi
 # 5. The old local data is no longer needed.
 sql --command 'DROP DATABASE bastion_previous'
 for path in "${local_raw[@]}"; do rm -rf "$path.previous"; done
-echo "Restored $(basename "$dump") and the raw captures of: ${!local_raw[*]}." >&2
+step_done
+
+# The restore is done; the summary must not turn it into a failure.
+size="$(sql --tuples-only --no-align --command "SELECT pg_size_pretty(pg_database_size('bastion'))" 2>/dev/null || echo "size unknown")"
+printf '\n%s\n' "${green}${bold}Restored in $(format_duration $((SECONDS - started)))${reset}" >&2
+note "database: $(basename "$dump") ($size after the restore), $applied new migration(s)"
+note "raw captures: ${!local_raw[*]}"
