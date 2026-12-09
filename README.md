@@ -116,8 +116,8 @@ Its scraping traffic goes through a VPN container (ADR 0019); secrets are encryp
    sudo /opt/bastion/deploy/update.sh
    ```
 
-   It waits until CI has published the image for the newest commit (the server never builds
-   one; until then nothing changes), backs up the database, updates the checkout, runs the setup
+   It waits until CI has published the images (app and database) for the newest commit (the
+   server never builds one; until then nothing changes), backs up the database, updates the checkout, runs the setup
    again (installs changed units, restarts Bastion) and waits until Bastion answers and runs the
    new image; otherwise it fails and prints how to roll back. It decides by the image the app runs,
    not by the checkout, so it also finishes an update after a manual `git pull`. When

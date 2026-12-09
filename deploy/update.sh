@@ -39,6 +39,8 @@ else
   target="$(git rev-parse origin/master)"
 fi
 image="ghcr.io/maydev09/bastion:$target"
+# The database image of the same commit (db/Dockerfile); CI publishes both.
+db_image="ghcr.io/maydev09/bastion-db:$target"
 running="$(read_running_image)"
 # While the stack restarts itself (migrations, or the pause after a container exited) there is no
 # app container for a moment; that is not an outdated server, so wait for it first.
@@ -65,13 +67,15 @@ fi
 echo "Running: ${running:-nothing}; updating to $image." >&2
 
 if [[ -n "$local_commit" ]]; then
-  docker image inspect "$image" >/dev/null 2>&1 ||
-    { echo "No image $image on this server; the server was not changed." >&2; exit 1; }
+  for required in "$image" "$db_image"; do
+    docker image inspect "$required" >/dev/null 2>&1 ||
+      { echo "No image $required on this server; the server was not changed." >&2; exit 1; }
+  done
 else
-  # CI publishes the image a few minutes after a merge; pulling it now also shortens the restart.
-  echo "Waiting for $image (up to 20 minutes)..." >&2
+  # CI publishes the images a few minutes after a merge; pulling them now also shortens the restart.
+  echo "Waiting for $image and $db_image (up to 20 minutes)..." >&2
   for attempt in $(seq 1 40); do
-    if docker pull --quiet "$image" >/dev/null 2>&1; then
+    if docker pull --quiet "$image" >/dev/null 2>&1 && docker pull --quiet "$db_image" >/dev/null 2>&1; then
       break
     fi
     if (( attempt == 40 )); then

@@ -20,6 +20,11 @@ services:
       vpn:
         condition: service_healthy
 
+  # The database image CI published for the same commit as the app's; never built on the server.
+  db:
+    image: ghcr.io/maydev09/bastion-db:${BASTION_COMMIT:?run through deploy/compose.sh}
+    build: !reset null
+
   vpn:
     image: qmcgaw/gluetun:v3.41.3
     cap_add:
