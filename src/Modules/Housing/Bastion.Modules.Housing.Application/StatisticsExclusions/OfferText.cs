@@ -8,11 +8,14 @@ namespace Bastion.Modules.Housing.Application.StatisticsExclusions;
 // uses them only together with numbers that do not fit a flat.
 public static partial class OfferText
 {
-    // A room in a shared flat: a title that starts with it ("Pokój do wynajęcia", "Pokoje dla studentów"), or a phrase that
-    // offers one anywhere ("Od zaraz pokój w mieszkaniu 3 pokojowym", "Wynajmę pokój", "pokój jednoosobowy"). Not a room of a
-    // flat named in its title ("3 POKÓJ DO PRACY", "pokój dla dziecka"), nor "Pokój z osobną kuchnią" or "Pokój/Kawalerka",
-    // which are flats of one room.
-    public static bool IsRoom(string title) => Room().IsMatch(title) && !FlatOfOneRoom().IsMatch(title);
+    // A room in a shared flat: a title that starts with it ("Pokój do wynajęcia", "Pokoje dla studentów"), a phrase that
+    // offers one anywhere ("Od zaraz pokój w mieszkaniu 3 pokojowym", "Wynajmę pokój", "pokój jednoosobowy"), or one room
+    // in a title that names no flat ("Nowoczesny pokój w centrum", "Komfortowy jednoosobowy pokój nr 3"). Not a room of a
+    // flat named in its title ("3 POKÓJ DO PRACY", "pokój dla dziecka", "Szwoleżerów 1 pokój 22 m2"), nor "Pokój z osobną
+    // kuchnią", "Duży pokój, oddzielna kuchnia" or "Pokój/Kawalerka", which are flats of one room; a shared kitchen ("Pokój z
+    // wspólną kuchnią") keeps it a room.
+    public static bool IsRoom(string title) =>
+        (Room().IsMatch(title) || LoneRoom().IsMatch(title)) && !FlatOfOneRoom().IsMatch(title);
 
     // A parking space or a garage, and no word of a flat ("Mieszkanie 2-pokojowe z garażem" is a flat).
     public static bool IsParking(string title) => Parking().IsMatch(title) && !Flat().IsMatch(title);
@@ -44,11 +47,18 @@ public static partial class OfferText
     private static partial Regex Spaces();
 
     [GeneratedRegex(
-        @"^\W*pok[oó]j\b|^\W*pokoje\s+(?:w|do|na|dla)\b|\bwynajm[ęe]\s+pok[oó]j\b|\bpok[oó]j\s+(?:do|na)\s+wynaj|\bpok[oó]j\s+(?:jedno|dwu)osob|\bpok[oó]j\s+(?:\S+\s+){0,3}w\s+(?:\S+\s+){0,2}mieszkani|\bpok[oó]j\s+dla\s+(?:student|os[oó]b|pracown|pani\b|pana\b|kobiet|m[eę][żz]czyzn|pary)",
+        @"^\W*pok[oó]j\b|^\W*pokoje\s+(?:w|do|na|dla)\b|\bwynajm[ęe]\s+pok[oó]j\b|\bpok[oó]j\s+(?:do|na)\s+wynaj|\bpok(?:[oó]j|oje)\s+(?:jedno|dwu)osob|\bza\s+pok[oó]j\b|\bpok[oó]j\s+(?:\S+\s+){0,3}w\s+(?:\S+\s+){0,2}mieszkani|\bpok[oó]j\s+dla\s+(?:student|os[oó]b|pracown|pani\b|pana\b|kobiet|m[eę][żz]czyzn|pary)",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Room();
 
-    [GeneratedRegex(@"\bpok[oó]j\s+z\s+(?:osobn\w*\s+)?(?:kuch|aneks)|kawaler|studio|\bapartament\b",
+    // "pokój" with no number before it ("1 pokój", "1-pokój", "możliwy 4 osobny pokój") and no word of a flat in the title.
+    [GeneratedRegex(
+        @"^(?!.*(?:mieszka|kawaler|apartam|studio|pokoje|pokoi|pokojow|\bpok\.|\bdom\b|\bm[1-5]\b|biur|lokal)).*(?<!\d[\s,-]*(?:osobny[\s,]+)?)\bpok[oó]j\b(?!\s+(?:do\s+pracy|dla\s+dzieck))",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex LoneRoom();
+
+    [GeneratedRegex(
+        @"^(?!.*wspóln).*?(?:\bpok[oó]j\s+(?:z|i|\+)\s+(?:\w+\s+)?(?:osobn\w*\s+|oddzieln\w*\s+)?(?:kuch|aneks)|(?:osobn|oddzieln)\w*\s+kuch|kawaler|studio|\bapartament\b)",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex FlatOfOneRoom();
 
