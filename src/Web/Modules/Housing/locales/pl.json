@@ -151,6 +151,7 @@
         "sameReference": "Ten sam numer sprzedawcy",
         "similarDescription": "Wystawione ponownie",
         "comparedOffers": "Porównane z podobnymi",
+        "approximateScores": "Wynik orientacyjny (mniej niż 10 podobnych)",
         "incompleteCosts": "Koszt niepełny, bez oceny",
         "withoutComparison": "Za mało podobnych"
       }
@@ -786,6 +787,11 @@
   "market": {
     "title": "Na tle rynku",
     "incomplete": "Brak oceny opłacalności: koszt miesięczny jest niepełny (zob. czynsz).",
+    "approximate_zero": "Ocena orientacyjna: w okolicy nie ma podobnych ofert, więc wycena jest mniej pewna, a ocena przesunięta w stronę 50.",
+    "approximate_one": "Ocena orientacyjna: tylko {{count}} podobna oferta w okolicy, więc wycena jest mniej pewna, a ocena przesunięta w stronę 50.",
+    "approximate_few": "Ocena orientacyjna: tylko {{count}} podobne oferty w okolicy, więc wycena jest mniej pewna, a ocena przesunięta w stronę 50.",
+    "approximate_many": "Ocena orientacyjna: tylko {{count}} podobnych ofert w okolicy, więc wycena jest mniej pewna, a ocena przesunięta w stronę 50.",
+    "approximate_other": "Ocena orientacyjna: tylko {{count}} podobnej oferty w okolicy, więc wycena jest mniej pewna, a ocena przesunięta w stronę 50.",
     "loading": "Wczytywanie porównania…",
     "noPlace": "Oferta nie ma przypisanej miejscowości, więc nie ma z czym jej porównać.",
     "pricePerM2": "Cena za m²",
@@ -825,6 +831,11 @@
   "comparison": {
     "cellHint": "Opłacalność: {{band}}. Takie mieszkanie kosztuje tu zwykle {{typical}} z czynszem, ta oferta {{own}}.",
     "incompleteHint": "Brak oceny: koszt miesięczny jest niepełny.",
+    "approximateHint_zero": "Orientacyjna: brak podobnych ofert w okolicy.",
+    "approximateHint_one": "Orientacyjna: tylko {{count}} podobna oferta w okolicy.",
+    "approximateHint_few": "Orientacyjna: tylko {{count}} podobne oferty w okolicy.",
+    "approximateHint_many": "Orientacyjna: tylko {{count}} podobnych ofert w okolicy.",
+    "approximateHint_other": "Orientacyjna: tylko {{count}} podobnej oferty w okolicy.",
     "band": {
       "Overpriced": "przepłacona",
       "Dearer": "drożej niż typowo",
