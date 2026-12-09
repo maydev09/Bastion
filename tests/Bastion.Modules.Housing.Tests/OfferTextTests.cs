@@ -14,6 +14,12 @@ public class OfferTextTests
     [TestCase("Różana Poznań - 1 pokój w 2 pokojowym mieszkaniu")]
     [TestCase("Spacer, film w ofercie. Pokój jednoosobowy, bezpłatny parking")]
     [TestCase("Marchołta - pokój do wynajęcia w mieszkaniu 3 pok.")]
+    [TestCase("Nowoczesny pokój w centrum od zaraz!")]
+    [TestCase("Komfortowy jednoosobowy pokój nr 3 do wynajęcia")]
+    [TestCase("Duży pokój. Dla Pary lub jednej osoby")]
+    [TestCase("Do wynajęcia 1 x Pokój z 2020 ! Gdańsk Centrum")]
+    [TestCase("4 pokoje jednoosobowe Limanowskiego")]
+    [TestCase("2 oddzielne pokoje na Morenie 1850 zł za pokój")]
     public void A_room_in_a_shared_flat_is_a_room(string title) => Assert.That(OfferText.IsRoom(title), Is.True);
 
     [TestCase("3 pokoje na wynajem | Po remoncie | Od zaraz")]
@@ -23,6 +29,13 @@ public class OfferTextTests
     [TestCase("Mieszkanie 2 pokoje, balkon")]
     [TestCase("ATANER 2021 R. CENTRUM DUŻE 3 POKÓJ DO PRACY ON-LINE")]
     [TestCase("3 pokoje: salon, sypialnia i pokój dla dziecka")]
+    [TestCase("Pokój, oddzielna kuchnia, dobra komunikacja")]
+    [TestCase("Pokój + osobna kuchnia, parking, blisko tramwaj")]
+    [TestCase("Metro Racławicka, duży pokój z dużą kuchnią.")]
+    [TestCase("Szwoleżerów 1 pokój 22 m2")]
+    [TestCase("Centrum 1-pokój niskie koszty")]
+    [TestCase("Duże, ustawne, z garderobami, możliwy 4 osobny, pokój")]
+    [TestCase("Metro Słodowiec | Cisza i spokój | Balkon")]
     public void A_flat_is_no_room(string title) => Assert.That(OfferText.IsRoom(title), Is.False);
 
     [TestCase("Miejsce postojowe w garażu podziemnym, ul. Wschodu Słońca")]
