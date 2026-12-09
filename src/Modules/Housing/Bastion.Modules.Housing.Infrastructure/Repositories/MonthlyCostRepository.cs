@@ -49,21 +49,22 @@ public sealed class MonthlyCostRepository(NpgsqlDataSource db) : IMonthlyCostRep
     // they are (and keeps their calculated_at: when the cost got its current value).
     private const string SaveSql = """
         DELETE FROM housing.monthly_cost WHERE offer_id = ANY(@OfferIds) AND NOT offer_id = ANY(@CostOfferIds);
-        INSERT INTO housing.monthly_cost AS c (offer_id, rent, rent_source, total, currency, rent_quote, calculated_at)
-        SELECT u.offer_id, u.rent, u.rent_source, u.total, u.currency, u.rent_quote, @CalculatedAt
-        FROM unnest(@CostOfferIds, @Rents, @RentSources, @Totals, @Currencies, @RentQuotes)
-            AS u (offer_id, rent, rent_source, total, currency, rent_quote)
+        INSERT INTO housing.monthly_cost AS c (offer_id, rent, rent_source, certainty, total, currency, rent_quote, calculated_at)
+        SELECT u.offer_id, u.rent, u.rent_source, u.certainty, u.total, u.currency, u.rent_quote, @CalculatedAt
+        FROM unnest(@CostOfferIds, @Rents, @RentSources, @Certainties, @Totals, @Currencies, @RentQuotes)
+            AS u (offer_id, rent, rent_source, certainty, total, currency, rent_quote)
         -- An offer deleted meanwhile gets no row.
         WHERE EXISTS (SELECT 1 FROM housing.offer o WHERE o.id = u.offer_id)
         ON CONFLICT (offer_id) DO UPDATE SET
             rent = excluded.rent,
             rent_source = excluded.rent_source,
+            certainty = excluded.certainty,
             total = excluded.total,
             currency = excluded.currency,
             rent_quote = excluded.rent_quote,
             calculated_at = excluded.calculated_at
-        WHERE (c.rent, c.rent_source, c.total, c.currency, c.rent_quote)
-            IS DISTINCT FROM (excluded.rent, excluded.rent_source, excluded.total, excluded.currency, excluded.rent_quote);
+        WHERE (c.rent, c.rent_source, c.certainty, c.total, c.currency, c.rent_quote)
+            IS DISTINCT FROM (excluded.rent, excluded.rent_source, excluded.certainty, excluded.total, excluded.currency, excluded.rent_quote);
 
         DELETE FROM housing.rent_estimate WHERE offer_id = ANY(@OfferIds) AND NOT offer_id = ANY(@EstimateOfferIds);
         INSERT INTO housing.rent_estimate AS e
@@ -136,6 +137,7 @@ public sealed class MonthlyCostRepository(NpgsqlDataSource db) : IMonthlyCostRep
             CostOfferIds = costs.Select(c => c.OfferId).ToArray(),
             Rents = costs.Select(c => c.Rent).ToArray(),
             RentSources = costs.Select(c => (int)c.RentSource).ToArray(),
+            Certainties = costs.Select(c => (int)c.Certainty).ToArray(),
             Totals = costs.Select(c => c.Total).ToArray(),
             Currencies = costs.Select(c => (int)c.Currency).ToArray(),
             RentQuotes = costs.Select(c => c.RentQuote).ToArray(),

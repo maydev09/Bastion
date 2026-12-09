@@ -30,6 +30,7 @@ public class PricingModelTests
         Longitude = 21m,
         Total = total,
         RentSource = RentSource.Stated,
+        Certainty = MonthlyCostCertainty.Complete,
         CreatedAt = DateTimeOffset.UnixEpoch,
         Voivodeship = Voivodeship.Mazowieckie,
         PlaceId = 1,
@@ -56,14 +57,14 @@ public class PricingModelTests
     }
 
     [Test]
-    public void A_flat_that_pays_heating_by_its_own_bills_is_expected_to_cost_less()
+    public void A_flat_whose_cost_leaves_bills_out_is_expected_to_cost_less()
     {
-        // Every fourth flat heats itself with gas and its monthly cost leaves heating out (8% less); every fifth is in a
-        // building without admin rent (18% less), so the cheaper cost is what such a flat costs, not a bargain.
+        // Every fourth flat heats itself with gas and its monthly cost leaves heating out (8% less); every fifth has an
+        // incomplete cost (18% less), so the cheaper cost is what such a flat costs, not a bargain.
         var market = CreateMarket().Select(o => o with
         {
             Heating = o.OfferId % 4 == 0 ? Heating.Gas : Heating.District,
-            PaysBillsSeparately = o.OfferId % 5 == 0,
+            Certainty = o.OfferId % 5 == 0 ? MonthlyCostCertainty.Incomplete : MonthlyCostCertainty.Complete,
             Total = o.Total * (o.OfferId % 4 == 0 ? 0.92m : 1) * (o.OfferId % 5 == 0 ? 0.82m : 1),
         }).ToList();
         var model = PricingModel.Fit(market);
@@ -71,12 +72,12 @@ public class PricingModelTests
 
         var expected = Math.Exp(model.PredictLogCost(plain));
         var gasHeated = Math.Exp(model.PredictLogCost(plain with { Heating = Heating.Gas }));
-        var paysBillsSeparately = Math.Exp(model.PredictLogCost(plain with { PaysBillsSeparately = true }));
+        var incomplete = Math.Exp(model.PredictLogCost(plain with { Certainty = MonthlyCostCertainty.Incomplete }));
 
         Assert.Multiple(() =>
         {
             Assert.That(gasHeated / expected, Is.EqualTo(0.92).Within(2).Percent);
-            Assert.That(paysBillsSeparately / expected, Is.EqualTo(0.82).Within(3).Percent);
+            Assert.That(incomplete / expected, Is.EqualTo(0.82).Within(3).Percent);
         });
     }
 

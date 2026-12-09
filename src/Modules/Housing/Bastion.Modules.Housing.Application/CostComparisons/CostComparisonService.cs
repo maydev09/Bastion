@@ -1,5 +1,4 @@
 using Bastion.Modules.Housing.Application.Abstractions;
-using Bastion.Modules.Housing.Application.MonthlyCosts;
 using Bastion.Modules.Housing.Domain;
 using Microsoft.Extensions.Options;
 
@@ -12,7 +11,10 @@ namespace Bastion.Modules.Housing.Application.CostComparisons;
 // toward none by NeighborPull comparables): what the districts miss within a few hundred meters. The score is the offer's
 // place among the compared flats by expected / own cost: 0 the dearest for what it is, 50 typical, 100 the best value.
 // Each flat counts once, with its newest listing, as in the statistics: in the model, in the score's scale (an older
-// listing is placed on the same scale) and never as a comparable of its own listings.
+// listing is placed on the same scale) and never as a comparable of its own listings. An offer whose cost is incomplete
+// (MonthlyCostCertainty) is in the model, which learns what such costs leave out, but gets no score and is no comparable:
+// how much it leaves out is not known, and such offers filled the top of the score (2026-12-09: 41% of the scores 98 to
+// 100); a valuation of low confidence is not given.
 // Tested on the stored offers (2026-12-07, 24 367 counted, each flat priced without itself): the expected cost misses the
 // offer's own by 8.9% (median); the comparables' median cost per m² alone by 10.5%, the median price per m² of the same
 // rooms in the offer's place by 18%. 94% of the offers have at least MinComparables comparables.
@@ -24,20 +26,13 @@ public sealed class CostComparisonService(ICostComparisonRepository repository, 
     // The comparables' median residual counts against this many comparables at zero.
     private const double NeighborPull = 10;
 
-    // In a building without admin rent a rent of at least this much per m² holds the tenant's heating, water and waste bills
-    // (2026-12-08: such offers state 344 to 1 000 zł, 9 zł/m² and more); below it the text says the bills come on top
-    // (100 to 300 zł, under 6 zł/m², "media według zużycia").
-    private const decimal MinBillsPerM2 = 7;
-
     // Farther first, and of two at the same distance the higher id.
     private static readonly Comparer<(double Km, int OfferId)> FarthestFirst = Comparer<(double Km, int OfferId)>.Create((a, b) => b.CompareTo(a));
 
     public async Task<CostComparisonResult> RecalculateAllAsync(CancellationToken cancellationToken)
     {
         var calculatedAt = time.GetUtcNow();
-        var offers = (await repository.ListInputsAsync(cancellationToken))
-            .Select(o => o with { PaysBillsSeparately = PaysBillsSeparately(o) })
-            .ToList();
+        var offers = await repository.ListInputsAsync(cancellationToken);
         var newest = offers
             .GroupBy(o => o.FlatId)
             .Select(flat => flat.OrderByDescending(o => o.CreatedAt).ThenByDescending(o => o.OfferId).First())
@@ -45,27 +40,35 @@ public sealed class CostComparisonService(ICostComparisonRepository repository, 
         if (newest.Count == 0)
         {
             await repository.ReplaceAsync([], cancellationToken);
-            return new CostComparisonResult(offers.Count, 0);
+            return new CostComparisonResult(offers.Count, 0, 0);
         }
 
         var model = PricingModel.Fit(newest);
         if (!model.IsSolved())
         {
             // A sample the model cannot be solved on: the last scores stay, and the run's count of compared offers says 0.
-            return new CostComparisonResult(offers.Count, 0);
+            return new CostComparisonResult(offers.Count, 0, 0);
         }
 
         // How far each flat's cost lies from its expected cost (ln), for the offers it is a comparable of.
         var residuals = newest.ToDictionary(o => o.OfferId, o => Math.Log((double)o.Total) - model.PredictLogCost(o));
         // The comparables of each room count, by latitude, so the ones near a point are looked for in a narrow band.
         var candidates = newest
+            .Where(o => o.Certainty != MonthlyCostCertainty.Incomplete)
             .GroupBy(o => GroupRooms(o.Rooms))
             .ToDictionary(g => g.Key, g => g.Select(o => new Candidate((double)o.Latitude, (double)o.Longitude, (double)o.AreaM2, o))
                 .OrderBy(c => c.Latitude).ToArray());
 
         var compared = new List<Compared>();
+        var incomplete = 0;
         foreach (var offer in offers)
         {
+            if (offer.Certainty == MonthlyCostCertainty.Incomplete)
+            {
+                incomplete++;
+                continue;
+            }
+
             if (candidates.TryGetValue(GroupRooms(offer.Rooms), out var sameRooms) && FindComparables(offer, sameRooms) is { } nearest)
             {
                 var neighbors = nearest.Select(n => residuals[n.Offer.OfferId]).ToList();
@@ -82,7 +85,7 @@ public sealed class CostComparisonService(ICostComparisonRepository repository, 
             .ToList();
 
         await repository.ReplaceAsync(comparisons, cancellationToken);
-        return new CostComparisonResult(offers.Count, comparisons.Count);
+        return new CostComparisonResult(offers.Count, comparisons.Count, incomplete);
     }
 
     // 0 when no flat has a lower value, 100 when all others have; an older listing above every flat is 100 too.
@@ -180,11 +183,6 @@ public sealed class CostComparisonService(ICostComparisonRepository repository, 
             .OrderBy(n => n.Km).ThenBy(n => n.Offer.OfferId)
             .ToList();
     }
-
-    // Whether the tenant pays heating, water and waste outside the monthly cost: a building without admin rent whose rent does
-    // not hold them.
-    private static bool PaysBillsSeparately(ComparisonInput offer) =>
-        RentInDescription.IsWithoutAdminRent(offer.Title, offer.Description) && offer.Rent / offer.AreaM2 < MinBillsPerM2;
 
     private static int GroupRooms(int rooms) => Math.Min(rooms, MaxRooms);
 

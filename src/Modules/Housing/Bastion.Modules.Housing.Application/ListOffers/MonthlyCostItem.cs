@@ -18,6 +18,11 @@ public sealed record MonthlyCostItem
     // says 0 or a token 1 zł and the description says nothing, taken as 0. Estimated: none of these (see Estimate).
     public required RentSource RentSource { get; init; }
 
+    // Complete: the rent is stated and holds the building's bills. Estimated: the rent is estimated (RentSource.Estimated).
+    // Incomplete: the rent is 0 or too low to hold heating, water and waste, so the tenant pays those or the admin rent on top
+    // by amounts the offer does not state; such an offer gets no value-for-money score.
+    public required MonthlyCostCertainty Certainty { get; init; }
+
     // The words of the description the rent was read from (Description, Included).
     public string? RentQuote { get; init; }
 

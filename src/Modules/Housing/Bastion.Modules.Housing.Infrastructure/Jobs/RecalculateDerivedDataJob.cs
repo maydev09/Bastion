@@ -39,7 +39,8 @@ public sealed class RecalculateDerivedDataJob(DerivedDataService derivedData) : 
             ["sameReference"] = duplicates.Duplicates.GetValueOrDefault(OfferDuplicateReason.SameReference),
             ["similarDescription"] = duplicates.Duplicates.GetValueOrDefault(OfferDuplicateReason.SimilarDescription),
             ["comparedOffers"] = comparisons.ComparedCount,
-            ["withoutComparison"] = comparisons.CheckedCount - comparisons.ComparedCount,
+            ["incompleteCosts"] = comparisons.IncompleteCount,
+            ["withoutComparison"] = comparisons.CheckedCount - comparisons.ComparedCount - comparisons.IncompleteCount,
         });
     }
 }

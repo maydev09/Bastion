@@ -134,21 +134,24 @@ Replaces the legacy flat offers scraper.
   type (by the pin, up to 10 within 2 km) blended with the most local groups of offers (country down to the
   neighborhood) and corrected for the area. A rent read from the description or estimated is marked wherever it
   shows (list, card, API with the quote or with the neighbors and the group used, and how many of each source in
-  every summary). The cost of a listed offer follows the market with every collecting run; a removed offer keeps the cost of the time
+  every summary). A cost whose rent is 0 or below 7 zł/m² (in the field, the description, "w cenie" or a field of 0) is
+  incomplete: the tenant pays heating, water and waste, or the admin rent, on top by amounts the offer does not state
+  ("bezczynszowe", "czynsz administracyjny opłaca właściciel", "+ czynsz do spółdzielni" with a field of 0); the list,
+  the card and the API say so (complete, estimated, incomplete). The cost of a listed offer follows the market with every collecting run; a removed offer keeps the cost of the time
   it was listed, so statistics over time compare each offer with its own market. Above the list,
   the typical price, price per m², rent (known rents only: the field or the description), total monthly cost and area of
   the filtered offers (median and the middle half), and
   quick picks for offers found in the last 24 hours or since the last visit; the price, price per m² and area
-  filters show how the offers spread over the values. Every listed offer the statistics count gets a value-for-money
-  score from 0 to 100: its place among all of them by expected / own total monthly cost (50 typical, more is better
+  filters show how the offers spread over the values. Every listed offer the statistics count, except one with an
+  incomplete cost, gets a value-for-money score from 0 to 100: its place among all of them by expected / own total monthly cost (50 typical, more is better
   value). The expected cost comes from a pricing model of the counted offers (a median regression of ln(total monthly
-  cost) on area, rooms, build year, floor, building type, condition, furnished, seller type, amenities, heating and a
-  building without admin rent ("bezczynszowe", read from the text) whose rent does not hold the bills (below 7 zł/m²);
-  these two stand for the heating, water and waste a tenant pays by their own bills, which the monthly cost leaves
-  out, so such a flat is not scored as a bargain), with
+  cost) on area, rooms, build year, floor, building type, condition, furnished, seller type, amenities, heating and an
+  incomplete cost; these two stand for the bills a tenant pays on top, which the monthly cost leaves out), with
   voivodeship, place, district and neighborhood effects, small locations pulled toward their parent), moved by how far
-  the offer's comparables lie from their own expected costs. The comparables are the nearest offers the statistics count
-  (up to 20 within 25 km, at least 10) with the same rooms (4 and more together) and an area at most 1.25 times larger
+  the offer's comparables lie from their own expected costs. An incomplete cost gets no score and is no comparable: the
+  model learns what such costs leave out on average, but not how much one of them does, and they filled the top of the
+  score (2026-12-09: 41% of the scores 98 to 100; of 30 of those read by hand, 11 left bills or the rent out). The
+  comparables are the nearest offers the statistics count with a cost that is not incomplete (up to 20 within 25 km, at least 10) with the same rooms (4 and more together) and an area at most 1.25 times larger
   or smaller, each flat once. The list shows the score in five colored bands (below 20, 20–39, 40–60, 61–80, above 80),
   filters (quick picks 61+ and 81+) and sorts by it; the offer card gives the score with the expected
   and own monthly cost, and the comparables open as a list of their own. The score says whether a flat is cheap for
