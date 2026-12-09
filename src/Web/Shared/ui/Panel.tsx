@@ -5,7 +5,8 @@ type Props = {
   title: string;
   // Content that sits at the panel's edges, such as a PropertyList or a table.
   flush?: boolean;
-  // Takes the height its flex container leaves and scrolls its content inside, e.g. a long text.
+  // Takes the height its flex container leaves (at least a readable piece) and scrolls its content inside, e.g. a long
+  // text.
   fill?: boolean;
   children: ReactNode;
 };

@@ -15,6 +15,7 @@ export function useFormat() {
 function createFormat(t: TFunction<"housing">, language: string) {
   const number = new Intl.NumberFormat(language);
   const whole = new Intl.NumberFormat(language, { maximumFractionDigits: 0 });
+  const oneDecimal = new Intl.NumberFormat(language, { maximumFractionDigits: 1 });
   const dateTime = new Intl.DateTimeFormat(language, { dateStyle: "medium", timeStyle: "short" });
   const dateOnly = new Intl.DateTimeFormat(language, { dateStyle: "medium" });
   const shortDateOnly = new Intl.DateTimeFormat(language, { dateStyle: "short" });
@@ -74,6 +75,11 @@ function createFormat(t: TFunction<"housing">, language: string) {
     day: (iso: string) => dateOnly.format(new Date(`${iso}T00:00`)),
     area: (m2: number) => t("units.area", { value: number.format(m2) }),
     km: (km: number) => whole.format(km),
+    // "350 m" to the nearest 10 m below a kilometre, then "1,2 km" (whole kilometres from 10 km).
+    distance: (m: number) =>
+      m < 1000
+        ? t("units.m", { value: whole.format(Math.round(m / 10) * 10) })
+        : t("units.km", { value: (m < 10_000 ? oneDecimal : whole).format(m / 1000) }),
     floor: (floor: number) =>
       floor === 0 ? t("detail.groundFloor") : floor < 0 ? t("detail.basement") : String(floor),
   };

@@ -128,6 +128,16 @@
         "unlinkedOffers": "Bez miejscowości"
       }
     },
+    "ImportPointsOfInterest": {
+      "name": "Odśwież okolicę ofert",
+      "description": "Pobiera aktualną mapę Polski (ok. 2 GB), wybiera z niej sklepy, przystanki, parki, lasy i inne miejsca, a potem liczy od nowa okolicę wszystkich ofert. Zaplanowane uruchamia się raz na 4 tygodnie; ręcznie zawsze pobiera od nowa. Trwa kilka minut.",
+      "counts": {
+        "pointsOfInterest": "Miejsca",
+        "skipped": "Pominięte",
+        "measuredOffers": "Zmierzone oferty",
+        "upToDate": "Dane aktualne"
+      }
+    },
     "RecalculateDerivedData": {
       "name": "Przelicz koszty i wykluczenia ze statystyk",
       "description": "Liczy od nowa z wystawionych ofert typowe stawki czynszu za m² i typowe zakresy cen za m² grup ofert, a z nimi koszt miesięczny (cena + czynsz) każdej wystawionej oferty i to, czy statystyki ją pomijają (pokoje, miejsca parkingowe, błędne ceny i metraże). Zapisywana oferta dostaje jedno i drugie od razu; to zadanie odświeża wszystkie, gdy zmienia się rynek. Łączy też ogłoszenia jednego mieszkania u tego samego sprzedawcy (wystawione dwa razy pod tym samym numerem albo ponownie po zdjęciu, z prawie tym samym opisem), żeby statystyki liczyły mieszkanie raz.",
@@ -157,7 +167,9 @@
         "comparedOffers": "Porównane z podobnymi",
         "approximateScores": "Wynik orientacyjny (mniej niż 10 podobnych)",
         "incompleteCosts": "Koszt niepełny, bez oceny",
-        "withoutComparison": "Za mało podobnych"
+        "withoutComparison": "Za mało podobnych",
+        "measuredOffers": "Zmierzona okolica",
+        "nearestPointsOfInterest": "Miejsca w okolicy"
       }
     },
     "RawCaptureRetention": {
@@ -430,8 +442,43 @@
     "district": "Dzielnica",
     "neighborhood": "Osiedle",
     "unknownPlace": "Nie udało się ustalić miejscowości tej oferty.",
-    "nearby": "Okolica",
+    "nearby": "Miasta w pobliżu",
     "nearbyHint": "Najbliższe miasto, siedziba powiatu, stolica województwa i metropolia oraz duże miasta do 50 km. Odległość w linii prostej; drogą jest zwykle dalej.",
+    "surroundings": {
+      "title": "Okolica",
+      "group": {
+        "everyday": "Na co dzień",
+        "leisure": "Czas wolny",
+        "health": "Zdrowie",
+        "nuisance": "Uciążliwości"
+      },
+      "category": {
+        "Supermarket": "Supermarket",
+        "ParcelLocker": "Paczkomat InPost",
+        "TransitStop": "Przystanek autobusowy lub tramwajowy",
+        "RailStation": "Stacja kolejowa lub metra",
+        "Pharmacy": "Apteka",
+        "Parking": "Parking publiczny",
+        "Park": "Park",
+        "Forest": "Las",
+        "Gym": "Siłownia",
+        "SwimmingPool": "Basen",
+        "Cinema": "Kino",
+        "Bar": "Bar lub pub",
+        "Restaurant": "Restauracja",
+        "Clinic": "Przychodnia",
+        "Hospital": "Szpital",
+        "IndustrialWorks": "Zakład przemysłowy"
+      },
+      "none": "brak w pobliżu",
+      "near": "blisko",
+      "unnamed": "bez nazwy",
+      "hint": "Odległość w linii prostej od punktu oferty, nie trasą: pieszo zwykle dalej. Do lasu, parku i innych terenów liczona do ich skraju.",
+      "approximate": "Punkt oferty jest przybliżony (do {{km}} km), więc odległości też.",
+      "source": "Dane: © OpenStreetMap contributors, stan na {{date}}.",
+      "sourceUndated": "Dane: © OpenStreetMap contributors.",
+      "notImported": "Okolica pojawi się po pierwszym odświeżeniu (zadanie „Odśwież okolicę ofert”)."
+    },
     "selfSufficient": "Wszystko na miejscu: {{what}}.",
     "tier": {
       "Town": "najbliższe miasto",
@@ -711,7 +758,10 @@
     "placesUnavailable": "Wikidata nie odpowiedziała. Spróbuj ponownie za kilka minut.",
     "placesIncomplete": "Wikidata zwróciła niepełne dane, więc niczego nie zapisano. Spróbuj ponownie za kilka minut.",
     "pageLimitReached": "Przegląd doszedł do limitu stron przed końcem listy, więc zdjętych ofert nie oznaczono.",
-    "unknownSource": "Nie ma takiego portalu."
+    "unknownSource": "Nie ma takiego portalu.",
+    "pointsOfInterestUnavailable": "Nie udało się pobrać mapy. Dotychczasowa okolica zostaje; spróbuj później.",
+    "pointsOfInterestFailed": "Nie udało się odczytać mapy. Dotychczasowa okolica zostaje.",
+    "pointsOfInterestIncomplete": "Mapa dała podejrzanie mało miejsc, więc niczego nie zmieniono. Dotychczasowa okolica zostaje."
   },
   "answer": {
     "Yes": "tak",

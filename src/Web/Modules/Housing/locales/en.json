@@ -122,6 +122,16 @@
         "unlinkedOffers": "Without a place"
       }
     },
+    "ImportPointsOfInterest": {
+      "name": "Refresh offer surroundings",
+      "description": "Downloads the current map of Poland (about 2 GB), picks the shops, stops, parks, forests and other places, then measures the surroundings of every offer anew. Scheduled, it runs once every 4 weeks; started by hand it always downloads anew. Takes a few minutes.",
+      "counts": {
+        "pointsOfInterest": "Places",
+        "skipped": "Skipped",
+        "measuredOffers": "Measured offers",
+        "upToDate": "Data up to date"
+      }
+    },
     "RecalculateDerivedData": {
       "name": "Recalculate costs and statistics exclusions",
       "description": "Calculates again from the listed offers the typical rent per m² and the usual price ranges per m² of groups of offers, and with them the monthly cost (price + fees) of every listed offer and whether the statistics leave it out (rooms, parking spaces, wrong prices and areas). A saved offer gets both at once; this job refreshes all of them as the market moves. It also joins the listings of one flat by the same seller (posted twice under the same number, or again after it was taken off, with nearly the same description), so the statistics count the flat once.",
@@ -151,7 +161,9 @@
         "comparedOffers": "Compared with similar offers",
         "approximateScores": "Approximate score (fewer than 10 similar)",
         "incompleteCosts": "Incomplete cost, no score",
-        "withoutComparison": "Too few similar offers"
+        "withoutComparison": "Too few similar offers",
+        "measuredOffers": "Surroundings measured",
+        "nearestPointsOfInterest": "Places around"
       }
     },
     "RawCaptureRetention": {
@@ -414,8 +426,43 @@
     "district": "District",
     "neighborhood": "Neighborhood",
     "unknownPlace": "The place of this offer could not be found.",
-    "nearby": "Surroundings",
+    "nearby": "Towns nearby",
     "nearbyHint": "The nearest town, county seat, voivodeship capital and metropolis, and big cities within 50 km. Straight-line distance; by road it is usually farther.",
+    "surroundings": {
+      "title": "Surroundings",
+      "group": {
+        "everyday": "Everyday",
+        "leisure": "Free time",
+        "health": "Health",
+        "nuisance": "Nuisances"
+      },
+      "category": {
+        "Supermarket": "Supermarket",
+        "ParcelLocker": "InPost parcel locker",
+        "TransitStop": "Bus or tram stop",
+        "RailStation": "Train or metro station",
+        "Pharmacy": "Pharmacy",
+        "Parking": "Public parking",
+        "Park": "Park",
+        "Forest": "Forest",
+        "Gym": "Gym",
+        "SwimmingPool": "Swimming pool",
+        "Cinema": "Cinema",
+        "Bar": "Bar or pub",
+        "Restaurant": "Restaurant",
+        "Clinic": "Clinic",
+        "Hospital": "Hospital",
+        "IndustrialWorks": "Industrial works"
+      },
+      "none": "none nearby",
+      "near": "close",
+      "unnamed": "unnamed",
+      "hint": "Straight-line distance from the offer's point, not a route: on foot it is usually farther. Forests, parks and other areas are measured to their edge.",
+      "approximate": "The offer's point is approximate (within {{km}} km), and so are the distances.",
+      "source": "Data: © OpenStreetMap contributors, as of {{date}}.",
+      "sourceUndated": "Data: © OpenStreetMap contributors.",
+      "notImported": "The surroundings appear after the first refresh (the \"Refresh offer surroundings\" job)."
+    },
     "selfSufficient": "Everything is here: {{what}}.",
     "tier": {
       "Town": "nearest town",
@@ -689,7 +736,10 @@
     "placesUnavailable": "Wikidata did not respond. Try again in a few minutes.",
     "placesIncomplete": "Wikidata returned incomplete data, so nothing was saved. Try again in a few minutes.",
     "pageLimitReached": "The scan reached the page limit before the end of the listing, so no offer was marked as removed.",
-    "unknownSource": "There is no such portal."
+    "unknownSource": "There is no such portal.",
+    "pointsOfInterestUnavailable": "The map could not be downloaded. The current surroundings stay; try again later.",
+    "pointsOfInterestFailed": "The map could not be read. The current surroundings stay.",
+    "pointsOfInterestIncomplete": "The map gave suspiciously few places, so nothing was changed. The current surroundings stay."
   },
   "answer": {
     "Yes": "yes",

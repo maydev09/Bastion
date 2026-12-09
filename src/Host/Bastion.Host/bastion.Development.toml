@@ -7,3 +7,10 @@ Scheduled = false
 
 [Modules.Housing.RawCaptures]
 Path = "data/raw/housing"
+
+# osmium runs from the Dockerfile's own stage (scripts/osmium.sh), so it has production's version; the extract is kept and
+# read again instead of downloading 2 GB every run.
+[Modules.Housing.Jobs.ImportPointsOfInterest]
+Directory = "data/osm"
+Osmium = "../../../scripts/osmium.sh"
+KeepExtract = true

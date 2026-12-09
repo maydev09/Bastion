@@ -16,6 +16,15 @@ namespace Bastion.Modules.Housing.Api;
 
 public static class OfferEndpoints
 {
+    // Shared with the MCP tool housing_get_offer.
+    public const string SurroundingsDescription = "surroundings.nearest is the nearest point of interest of each category (Supermarket, "
+        + "ParcelLocker: InPost only, TransitStop: bus or tram, RailStation: train or metro, Pharmacy, Gym, SwimmingPool: open to the "
+        + "public, Park, Forest: 10 ha or more, Cinema, Bar, Restaurant, Clinic, Hospital, Parking: public, IndustrialWorks), the "
+        + "nearest first; distanceM is in a straight line (not a walking route) from the offer's point to the nearest point of it, "
+        + "the edge for an area (outline points every 100 m); the offer's point may be off by locationRadiusM. A category with none "
+        + "within 10 km is missing. Data: © OpenStreetMap contributors as imported at surroundings.importedAt, every 4 weeks; "
+        + "osmElement opens at https://www.openstreetmap.org/{osmElement}. surroundings is null before the first import.";
+
     public static void Map(IEndpointRouteBuilder app)
     {
         app.MapGet("/offers", async (
@@ -118,6 +127,7 @@ public static class OfferEndpoints
             + "who lists it (Agency, Private, Developer); listings are every listing of the same flat by its seller, the first "
             + "seen first (reason: SameReference when posted twice under the seller's same number, SimilarDescription when listed "
             + "again after an earlier listing was removed), empty when the flat has no other listing. costComparison is the value for "
-            + "money: the expected monthly cost, the difference and a score 0 to 100 (see the offer list); /offers?comparableTo={id} lists the comparables.");
+            + "money: the expected monthly cost, the difference and a score 0 to 100 (see the offer list); /offers?comparableTo={id} lists the comparables. "
+            + SurroundingsDescription);
     }
 }

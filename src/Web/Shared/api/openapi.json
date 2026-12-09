@@ -1728,7 +1728,7 @@
         "tags": [
           "Housing"
         ],
-        "summary": "Returns one stored offer with its place and the nearest big cities, also a removed one. sellerType says who lists it (Agency, Private, Developer); listings are every listing of the same flat by its seller, the first seen first (reason: SameReference when posted twice under the seller's same number, SimilarDescription when listed again after an earlier listing was removed), empty when the flat has no other listing. costComparison is the value for money: the expected monthly cost, the difference and a score 0 to 100 (see the offer list); /offers?comparableTo={id} lists the comparables.",
+        "summary": "Returns one stored offer with its place and the nearest big cities, also a removed one. sellerType says who lists it (Agency, Private, Developer); listings are every listing of the same flat by its seller, the first seen first (reason: SameReference when posted twice under the seller's same number, SimilarDescription when listed again after an earlier listing was removed), empty when the flat has no other listing. costComparison is the value for money: the expected monthly cost, the difference and a score 0 to 100 (see the offer list); /offers?comparableTo={id} lists the comparables. surroundings.nearest is the nearest point of interest of each category (Supermarket, ParcelLocker: InPost only, TransitStop: bus or tram, RailStation: train or metro, Pharmacy, Gym, SwimmingPool: open to the public, Park, Forest: 10 ha or more, Cinema, Bar, Restaurant, Clinic, Hospital, Parking: public, IndustrialWorks), the nearest first; distanceM is in a straight line (not a walking route) from the offer's point to the nearest point of it, the edge for an area (outline points every 100 m); the offer's point may be off by locationRadiusM. A category with none within 10 km is missing. Data: © OpenStreetMap contributors as imported at surroundings.importedAt, every 4 weeks; osmElement opens at https://www.openstreetmap.org/{osmElement}. surroundings is null before the first import.",
         "operationId": "GetHousingOffer",
         "parameters": [
           {
@@ -3332,6 +3332,43 @@
           }
         }
       },
+      "NearbyPointOfInterest": {
+        "required": [
+          "category",
+          "name",
+          "osmElement",
+          "distanceM",
+          "latitude",
+          "longitude"
+        ],
+        "type": "object",
+        "properties": {
+          "category": {
+            "$ref": "#/components/schemas/PointOfInterestCategory"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "osmElement": {
+            "type": "string"
+          },
+          "distanceM": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "latitude": {
+            "type": "number",
+            "format": "double"
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
       "NearbyTier": {
         "enum": [
           "Town",
@@ -4132,6 +4169,16 @@
             "items": {
               "$ref": "#/components/schemas/FlatListing"
             }
+          },
+          "surroundings": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/OfferSurroundings"
+              }
+            ]
           }
         }
       },
@@ -4260,6 +4307,28 @@
                 "$ref": "#/components/schemas/Spread"
               }
             ]
+          }
+        }
+      },
+      "OfferSurroundings": {
+        "required": [
+          "importedAt",
+          "nearest"
+        ],
+        "type": "object",
+        "properties": {
+          "importedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "nearest": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NearbyPointOfInterest"
+            }
           }
         }
       },
@@ -4471,6 +4540,26 @@
         "enum": [
           "Wikidata",
           null
+        ]
+      },
+      "PointOfInterestCategory": {
+        "enum": [
+          "Supermarket",
+          "ParcelLocker",
+          "TransitStop",
+          "RailStation",
+          "Pharmacy",
+          "Gym",
+          "SwimmingPool",
+          "Park",
+          "Forest",
+          "Cinema",
+          "Bar",
+          "Restaurant",
+          "Clinic",
+          "Hospital",
+          "Parking",
+          "IndustrialWorks"
         ]
       },
       "PriceFenceBasis": {

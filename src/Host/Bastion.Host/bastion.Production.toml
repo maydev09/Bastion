@@ -4,3 +4,6 @@ Path = "/data/logs"
 
 [Modules.Housing.RawCaptures]
 Path = "/data/raw/housing"
+
+[Modules.Housing.Jobs.ImportPointsOfInterest]
+Directory = "/data/osm"

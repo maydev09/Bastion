@@ -15,6 +15,7 @@ type KnownJob =
   | "ReparseOffers"
   | "ImportPlaces"
   | "LinkPlaces"
+  | "ImportPointsOfInterest"
   | "RecalculateDerivedData"
   | "RawCaptureRetention"
   | "FetchDetails";
@@ -30,6 +31,12 @@ const definitions: { name: KnownJob; group: JobGroup; icon: IconName; keys: stri
   { name: "ReparseOffers", group: "offers", icon: "refresh", keys: ["pages"] },
   { name: "ImportPlaces", group: "places", icon: "globe", keys: ["places"] },
   { name: "LinkPlaces", group: "places", icon: "pin", keys: ["linkedOffers"] },
+  {
+    name: "ImportPointsOfInterest",
+    group: "places",
+    icon: "flag",
+    keys: ["pointsOfInterest", "upToDate"],
+  },
   {
     name: "RecalculateDerivedData",
     group: "upkeep",

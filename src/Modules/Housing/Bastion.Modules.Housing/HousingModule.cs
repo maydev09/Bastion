@@ -12,6 +12,7 @@ using Bastion.Modules.Housing.Application.DerivedData;
 using Bastion.Modules.Housing.Application.FetchDetails;
 using Bastion.Modules.Housing.Application.ImportOffers;
 using Bastion.Modules.Housing.Application.ImportPlaces;
+using Bastion.Modules.Housing.Application.ImportPointsOfInterest;
 using Bastion.Modules.Housing.Application.LinkPlaces;
 using Bastion.Modules.Housing.Application.ListOffers;
 using Bastion.Modules.Housing.Application.ListPlaces;
@@ -19,11 +20,13 @@ using Bastion.Modules.Housing.Application.MarketStatistics;
 using Bastion.Modules.Housing.Application.MonthlyCosts;
 using Bastion.Modules.Housing.Application.OfferDuplicates;
 using Bastion.Modules.Housing.Application.StatisticsExclusions;
+using Bastion.Modules.Housing.Application.Surroundings;
 using Bastion.Modules.Housing.Application.Places;
 using Bastion.Modules.Housing.Application.RawCaptures;
 using Bastion.Modules.Housing.Application.ReparseOffers;
 using Bastion.Modules.Housing.Infrastructure.Files;
 using Bastion.Modules.Housing.Infrastructure.Jobs;
+using Bastion.Modules.Housing.Infrastructure.Osm;
 using Bastion.Modules.Housing.Infrastructure.OtoDom;
 using Bastion.Modules.Housing.Infrastructure.Repositories;
 using Bastion.Modules.Housing.Infrastructure.Wikidata;
@@ -103,6 +106,14 @@ public sealed class HousingModule : IModule
             .Bind(moduleSection.GetSection(CostComparisonOptions.Section))
             .ValidateDataAnnotations()
             .ValidateOnStart();
+        services.AddOptions<ImportPointsOfInterestOptions>()
+            .Bind(moduleSection.GetSection(ImportPointsOfInterestOptions.Section))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+        services.AddOptions<SurroundingsOptions>()
+            .Bind(moduleSection.GetSection(SurroundingsOptions.Section))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
         services.AddOptions<MarketStatisticsOptions>()
             .Bind(moduleSection.GetSection(MarketStatisticsOptions.Section))
             .ValidateDataAnnotations()
@@ -119,6 +130,12 @@ public sealed class HousingModule : IModule
             http.DefaultRequestHeaders.UserAgent.ParseAdd(wikidata.UserAgent);
         }).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AutomaticDecompression = DecompressionMethods.All });
         services.AddTransient<IPlaceSource, WikidataPlaceSource>();
+        // The download has its own time limit (DownloadTimeoutMinutes), longer than any HttpClient default.
+        services.AddHttpClient<IPointOfInterestSource, OsmPointOfInterestSource>(http =>
+        {
+            http.Timeout = Timeout.InfiniteTimeSpan;
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("Bastion/1.0");
+        });
 
         services.AddSingleton<IOfferRepository, OfferRepository>();
         services.AddSingleton<IPlaceRepository, PlaceRepository>();
@@ -127,6 +144,7 @@ public sealed class HousingModule : IModule
         services.AddSingleton<IStatisticsExclusionRepository, StatisticsExclusionRepository>();
         services.AddSingleton<IOfferDuplicateRepository, OfferDuplicateRepository>();
         services.AddSingleton<ICostComparisonRepository, CostComparisonRepository>();
+        services.AddSingleton<IPointOfInterestRepository, PointOfInterestRepository>();
         services.AddSingleton<IRawCaptureFileStorage, RawCaptureFileStorage>();
         services.AddSingleton<RawCaptureService>();
         // Singletons: DerivedDataService holds the lock that lets one calculation run at a time.
@@ -134,12 +152,14 @@ public sealed class HousingModule : IModule
         services.AddSingleton<StatisticsExclusionService>();
         services.AddSingleton<OfferDuplicateService>();
         services.AddSingleton<CostComparisonService>();
+        services.AddSingleton<SurroundingsService>();
         services.AddSingleton<DerivedDataService>();
         services.AddTransient<ImportOffersHandler>();
         services.AddTransient<FetchDetailsHandler>();
         services.AddTransient<ReparseOffersHandler>();
         services.AddTransient<ImportPlacesHandler>();
         services.AddTransient<LinkPlacesHandler>();
+        services.AddTransient<ImportPointsOfInterestHandler>();
         services.AddTransient<ListOffersHandler>();
         services.AddTransient<MarketStatisticsHandler>();
         services.AddTransient<ListPlacesHandler>();
@@ -155,6 +175,7 @@ public sealed class HousingModule : IModule
             .Add<RawCaptureRetentionJob>(RawCaptureRetentionJob.Name)
             .Add<ImportPlacesJob>(ImportPlacesJob.Name)
             .Add<LinkPlacesJob>(LinkPlacesJob.Name)
+            .Add<ImportPointsOfInterestJob>(ImportPointsOfInterestJob.Name)
             .Add<RecalculateDerivedDataJob>(RecalculateDerivedDataJob.Name);
     }
 
