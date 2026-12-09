@@ -1231,11 +1231,11 @@ public class HousingImportTests
         var best = await client.GetFromJsonAsync<PagedResult<OfferListItem>>("/api/housing/offers?scoreMin=95", Json);
         var byScore = await client.GetFromJsonAsync<PagedResult<OfferListItem>>("/api/housing/offers?sort=Score&direction=Descending&pageSize=3", Json);
         var dearest = await CardOf(client, "Similar 11");
-        var withoutComparison = new List<(string Title, CostComparisonItem? Comparison)>();
+        var others = new List<(string Title, CostComparisonItem? Comparison)>();
         var incomplete = await CardOf(client, "Fees not stated");
         foreach (var title in new[] { "Three rooms", "Much larger", "Far away", "Pokój do wynajęcia", "Alone" })
         {
-            withoutComparison.Add((title, (await CardOf(client, title)).CostComparison));
+            others.Add((title, (await CardOf(client, title)).CostComparison));
         }
 
         Assert.Multiple(() =>
@@ -1250,13 +1250,17 @@ public class HousingImportTests
                 "not the other rooms, a much larger area, a flat 33 km away or a room the statistics leave out");
             Assert.That(best!.Items.Select(o => o.Title), Is.EqualTo(new[] { "Cheap" }));
             Assert.That(byScore!.Items.Select(o => o.Title).First(), Is.EqualTo("Cheap"));
-            Assert.That(withoutComparison.Where(o => o.Comparison is not null).Select(o => o.Title), Is.Empty,
-                "too few similar offers, or left out of the statistics");
+            // Too few similar offers: an approximate score, pulled toward 50 so it does not outrank "Cheap". A room the
+            // statistics leave out gets none, and so does the much larger flat, whose 500 zł rent (5 zł/m²) is incomplete.
+            Assert.That(others.Where(o => o.Comparison is { IsApproximate: true }).Select(o => o.Title),
+                Is.EquivalentTo(new[] { "Three rooms", "Far away", "Alone" }));
+            Assert.That(others.Where(o => o.Comparison is null).Select(o => o.Title), Is.EquivalentTo(new[] { "Much larger", "Pokój do wynajęcia" }));
+            Assert.That(cheap.CostComparison.IsApproximate, Is.False);
             // The cheapest total of all, but an incomplete one: no score, and no comparable of the others.
             Assert.That((incomplete.MonthlyCost!.Certainty, incomplete.CostComparison), Is.EqualTo((MonthlyCostCertainty.Incomplete, (CostComparisonItem?)null)));
             Assert.That(cheap.MonthlyCost!.Certainty, Is.EqualTo(MonthlyCostCertainty.Complete));
 
-            Assert.That(run.Summary!.Counts["comparedOffers"], Is.EqualTo(12));
+            Assert.That(run.Summary!.Counts["comparedOffers"], Is.EqualTo(15));
         });
     }
 

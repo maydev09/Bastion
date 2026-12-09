@@ -6,10 +6,19 @@ import { useFormat } from "./useFormat";
 
 type Offer = components["schemas"]["OfferListItem"];
 
-// The score as a number in its band's color.
-export function ScoreBadge({ score, hint }: { score: number; hint?: string }) {
+// The score as a number in its band's color; an approximate one (few similar offers) with "≈".
+export function ScoreBadge({
+  score,
+  approximate,
+  hint,
+}: {
+  score: number;
+  approximate?: boolean;
+  hint?: string;
+}) {
   return (
     <span className={styles.score} data-band={findScoreBand(score)} title={hint}>
+      {approximate && "≈ "}
       {score}
     </span>
   );
@@ -30,11 +39,19 @@ export function ScoreCell({ offer: o }: { offer: Offer }) {
   return (
     <ScoreBadge
       score={comparison.score}
-      hint={t("comparison.cellHint", {
-        band: t(`comparison.band.${findScoreBand(comparison.score)}`),
-        typical: format.wholeMoney(comparison.expectedTotal, currency),
-        own: format.wholeMoney(o.monthlyCost.total, currency),
-      })}
+      approximate={comparison.isApproximate}
+      hint={[
+        t("comparison.cellHint", {
+          band: t(`comparison.band.${findScoreBand(comparison.score)}`),
+          typical: format.wholeMoney(comparison.expectedTotal, currency),
+          own: format.wholeMoney(o.monthlyCost.total, currency),
+        }),
+        comparison.isApproximate
+          ? t("comparison.approximateHint", { count: comparison.comparableCount })
+          : "",
+      ]
+        .filter(Boolean)
+        .join(" ")}
     />
   );
 }

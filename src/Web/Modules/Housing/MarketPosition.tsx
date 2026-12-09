@@ -20,7 +20,7 @@ const day = 24 * 60 * 60 * 1000;
 const typicalBand = 0.05;
 
 // Where the offer stands among similar ones: its comparables (the nearest offers with the same rooms and a similar area,
-// which its cost comparison is made of), else, without a comparison, the same room count in the same place, or in the
+// which its cost comparison is made of), else, without comparables, the same room count in the same place, or in the
 // voivodeship when the place has too few of them. Each value with a bar: the middle half of the similar offers, their
 // median and this offer.
 export function MarketPosition({ offer: o }: { offer: Offer }) {
@@ -42,20 +42,22 @@ export function MarketPosition({ offer: o }: { offer: Offer }) {
     voivodeship: o.voivodeship ? [o.voivodeship] : [],
   };
   const comparison = o.costComparison;
+  // An approximate score may rest on no comparables at all; the place's offers stand in for them then.
+  const comparedWith = comparison != null && comparison.comparableCount > 0 ? comparison : null;
   const comparablesFilter: OfferFilter = { ...noFilter, comparableTo: o.id };
-  const comparables = useSummary(comparablesFilter, comparison != null, false);
+  const comparables = useSummary(comparablesFilter, comparedWith != null, false);
   // The offer itself is left out of its group; a previous offer's values are never shown for this one.
   const local = useSummary(
     { ...placeFilter, excludeOffer: o.id },
-    comparison == null && o.placeId != null,
+    comparedWith == null && o.placeId != null,
     false,
   );
   const wider = local.data !== undefined && local.data.count < smallSample && o.voivodeship != null;
   const regional = useSummary({ ...voivodeshipFilter, excludeOffer: o.id }, wider, false);
-  const summary = comparison ? comparables.data : wider ? regional.data : local.data;
-  const groupFilter = comparison ? comparablesFilter : wider ? voivodeshipFilter : placeFilter;
+  const summary = comparedWith ? comparables.data : wider ? regional.data : local.data;
+  const groupFilter = comparedWith ? comparablesFilter : wider ? voivodeshipFilter : placeFilter;
 
-  if (comparison == null && o.placeId == null) {
+  if (comparedWith == null && o.placeId == null) {
     return (
       <Panel title={t("market.title")}>
         <p className={styles.muted}>{t("market.noPlace")}</p>
@@ -106,8 +108,8 @@ export function MarketPosition({ offer: o }: { offer: Offer }) {
       // Against the comparables: how their cost per m² spreads, around this offer's expected cost, so a bigger flat is
       // not "dearer" for its size and the typical value is the one its score rests on.
       spread:
-        comparison && summary.totalCostPerM2 && summary.totalCostPerM2.median > 0
-          ? centerSpread(summary.totalCostPerM2, comparison.expectedTotal)
+        comparedWith && summary.totalCostPerM2 && summary.totalCostPerM2.median > 0
+          ? centerSpread(summary.totalCostPerM2, comparedWith.expectedTotal)
           : summary.totalCost,
       show: estimate,
       better: "lower",
@@ -146,7 +148,7 @@ export function MarketPosition({ offer: o }: { offer: Offer }) {
       )}
       {comparison && o.monthlyCost != null && (
         <p className={styles.score}>
-          <ScoreBadge score={comparison.score} />
+          <ScoreBadge score={comparison.score} approximate={comparison.isApproximate} />
           <span>
             {t("market.score", {
               band: t(`comparison.band.${findScoreBand(comparison.score)}`),
@@ -156,9 +158,14 @@ export function MarketPosition({ offer: o }: { offer: Offer }) {
           </span>
         </p>
       )}
+      {comparison?.isApproximate && (
+        <p className={styles.muted}>
+          {t("market.approximate", { count: comparison.comparableCount })}
+        </p>
+      )}
       <div
         className={styles.rows}
-        data-uncertain={(comparison == null && summary.count < smallSample) || undefined}
+        data-uncertain={(comparedWith == null && summary.count < smallSample) || undefined}
       >
         {rows.map(({ label, value, spread, show, better }) => (
           <div key={label} className={styles.row}>
@@ -189,18 +196,18 @@ export function MarketPosition({ offer: o }: { offer: Offer }) {
         }}
         relative="path"
       >
-        {comparison
+        {comparedWith
           ? t("market.comparables", {
-              count: comparison.comparableCount,
-              km: format.number(Math.round(comparison.farthestKm * 10) / 10),
+              count: comparedWith.comparableCount,
+              km: format.number(Math.round(comparedWith.farthestKm * 10) / 10),
             })
           : summary.count < smallSample
             ? t("market.fewOffers", { group, count: summary.count })
             : t("market.group", { group, count: summary.count })}
       </Link>
-      {comparison && comparison.estimatedRentCount > 0 && (
+      {comparedWith && comparedWith.estimatedRentCount > 0 && (
         <p className={styles.note}>
-          {t("market.comparablesEstimated", { count: comparison.estimatedRentCount })}
+          {t("market.comparablesEstimated", { count: comparedWith.estimatedRentCount })}
         </p>
       )}
     </Panel>

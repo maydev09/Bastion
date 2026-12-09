@@ -125,7 +125,6 @@ MinDescriptionSimilarity = 0.8 # share of word triples in common (a flat listed 
 # together) and a similar area (values chosen on the stored offers 2026-12-02, see CostComparisonService).
 [Modules.Housing.CostComparisons]
 Comparables = 20      # the nearest ones, at most this many...
-MinComparables = 10   # ...at least this many, else no comparison...
 MaxDistanceKm = 25    # ...at most this far
 MaxAreaRatio = 1.25   # an area at most this many times larger or smaller
 
