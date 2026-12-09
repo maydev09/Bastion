@@ -12,7 +12,8 @@ public static partial class OfferText
     // offers one anywhere ("Od zaraz pokój w mieszkaniu 3 pokojowym", "Wynajmę pokój", "pokój jednoosobowy"), or one room
     // in a title that names no flat ("Nowoczesny pokój w centrum", "Komfortowy jednoosobowy pokój nr 3"). Not a room of a
     // flat named in its title ("3 POKÓJ DO PRACY", "pokój dla dziecka", "Szwoleżerów 1 pokój 22 m2"), nor "Pokój z osobną
-    // kuchnią", "Duży pokój, oddzielna kuchnia" or "Pokój/Kawalerka", which are flats of one room.
+    // kuchnią", "Duży pokój, oddzielna kuchnia" or "Pokój/Kawalerka", which are flats of one room; a shared kitchen ("Pokój z
+    // wspólną kuchnią") keeps it a room.
     public static bool IsRoom(string title) =>
         (Room().IsMatch(title) || LoneRoom().IsMatch(title)) && !FlatOfOneRoom().IsMatch(title);
 
@@ -57,7 +58,7 @@ public static partial class OfferText
     private static partial Regex LoneRoom();
 
     [GeneratedRegex(
-        @"\bpok[oó]j\s+(?:z|i|\+)\s+(?:\w+\s+)?(?:osobn\w*\s+|oddzieln\w*\s+)?(?:kuch|aneks)|(?:osobn|oddzieln)\w*\s+kuch|kawaler|studio|\bapartament\b",
+        @"^(?!.*wspóln).*?(?:\bpok[oó]j\s+(?:z|i|\+)\s+(?:\w+\s+)?(?:osobn\w*\s+|oddzieln\w*\s+)?(?:kuch|aneks)|(?:osobn|oddzieln)\w*\s+kuch|kawaler|studio|\bapartament\b)",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex FlatOfOneRoom();
 

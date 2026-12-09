@@ -20,6 +20,9 @@ public class OfferTextTests
     [TestCase("Do wynajęcia 1 x Pokój z 2020 ! Gdańsk Centrum")]
     [TestCase("4 pokoje jednoosobowe Limanowskiego")]
     [TestCase("2 oddzielne pokoje na Morenie 1850 zł za pokój")]
+    [TestCase("Pokój z dostępem do kuchni i łazienki")]
+    [TestCase("Pokój z wspólną kuchnią i łazienką")]
+    [TestCase("Pokój z kuchnią wspólną")]
     public void A_room_in_a_shared_flat_is_a_room(string title) => Assert.That(OfferText.IsRoom(title), Is.True);
 
     [TestCase("3 pokoje na wynajem | Po remoncie | Od zaraz")]
