@@ -147,6 +147,7 @@
         "sameReference": "Same seller number",
         "similarDescription": "Listed again",
         "comparedOffers": "Compared with similar offers",
+        "approximateScores": "Approximate score (fewer than 10 similar)",
         "incompleteCosts": "Incomplete cost, no score",
         "withoutComparison": "Too few similar offers"
       }
@@ -756,6 +757,9 @@
   "market": {
     "title": "Against the market",
     "incomplete": "No value-for-money score: the monthly cost is incomplete (see the fees).",
+    "approximate_zero": "Approximate score: no similar offers nearby, so the estimate is less sure and the score is pulled toward 50.",
+    "approximate_one": "Approximate score: only {{count}} similar offer nearby, so the estimate is less sure and the score is pulled toward 50.",
+    "approximate_other": "Approximate score: only {{count}} similar offers nearby, so the estimate is less sure and the score is pulled toward 50.",
     "loading": "Loading the comparison…",
     "noPlace": "The offer has no matched place, so there is nothing to compare it with.",
     "pricePerM2": "Price per m²",
@@ -783,6 +787,9 @@
   "comparison": {
     "cellHint": "Value for money: {{band}}. A flat like this usually costs {{typical}} here with the rent; this offer {{own}}.",
     "incompleteHint": "No score: the monthly cost is incomplete.",
+    "approximateHint_zero": "Approximate: no similar offers nearby.",
+    "approximateHint_one": "Approximate: only {{count}} similar offer nearby.",
+    "approximateHint_other": "Approximate: only {{count}} similar offers nearby.",
     "band": {
       "Overpriced": "overpriced",
       "Dearer": "dearer than typical",

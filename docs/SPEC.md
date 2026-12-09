@@ -151,8 +151,12 @@ Replaces the legacy flat offers scraper.
   the offer's comparables lie from their own expected costs. An incomplete cost gets no score and is no comparable: the
   model learns what such costs leave out on average, but not how much one of them does, and they filled the top of the
   score (2026-12-09: 41% of the scores 98 to 100; of 30 of those read by hand, 11 left bills or the rent out). The
-  comparables are the nearest offers the statistics count with a cost that is not incomplete (up to 20 within 25 km, at least 10) with the same rooms (4 and more together) and an area at most 1.25 times larger
-  or smaller, each flat once. The list shows the score in five colored bands (below 20, 20–39, 40–60, 61–80, above 80),
+  comparables are the nearest offers the statistics count with a cost that is not incomplete (up to 20 within 25 km) with the same rooms (4 and more together) and an area at most 1.25 times larger
+  or smaller, each flat once. The fewer comparables, the more the expected cost misses and the more it overrates
+  unusual flats and small places (2026-12-09, each flat priced without itself: 8.7% with 20, 12.3% with 5 to 9, 19.3%
+  with none, overrated by 16%), so the expected cost is corrected for that and the score is pulled toward 50 by how much
+  more it misses (like a rating with few votes); below 10 comparables the score is marked approximate. So every offer
+  with a complete cost gets a score, and the unsure ones do not fill the top. The list shows the score in five colored bands (below 20, 20–39, 40–60, 61–80, above 80),
   filters (quick picks 61+ and 81+) and sorts by it; the offer card gives the score with the expected
   and own monthly cost, and the comparables open as a list of their own. The score says whether a flat is cheap for
   what it is, not whether it is good (that needs the user's weights, place attractiveness). The offer card shows where the offer stands
