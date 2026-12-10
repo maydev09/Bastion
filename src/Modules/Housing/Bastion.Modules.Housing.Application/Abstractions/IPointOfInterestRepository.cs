@@ -12,7 +12,7 @@ public interface IPointOfInterestRepository
         IAsyncEnumerable<ParsedPointOfInterest> points, int minCount, double simplifyToleranceM, CancellationToken cancellationToken);
 
     // The nearest point of interest of every category to each offer's point, in a straight line (to an area's edge, 0 inside
-    // it); a category with none within maxDistanceM is left out.
+    // it); a category with none within maxDistanceM is left out. One statement: pass a few hundred offers at a time.
     Task<IReadOnlyList<OfferPointOfInterest>> FindNearestAsync(
         IReadOnlyList<OfferPoint> offers, double maxDistanceM, CancellationToken cancellationToken);
 
