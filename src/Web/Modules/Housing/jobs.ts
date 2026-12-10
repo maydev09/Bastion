@@ -35,7 +35,7 @@ const definitions: { name: KnownJob; group: JobGroup; icon: IconName; keys: stri
     name: "ImportPointsOfInterest",
     group: "places",
     icon: "flag",
-    keys: ["pointsOfInterest", "upToDate"],
+    keys: ["pointsOfInterest"],
   },
   {
     name: "RecalculateDerivedData",

@@ -4,9 +4,6 @@ namespace Bastion.Modules.Housing.Application.Abstractions;
 
 public interface IPointOfInterestRepository
 {
-    // When the last import that stored points of interest ended (the job's run history); null before the first one.
-    Task<DateTimeOffset?> GetLastImportedAtAsync(CancellationToken cancellationToken);
-
     // Loads the points into a temporary table as they come, then, when at least minCount could be read, replaces the
     // stored points of interest (and with them the offers' nearest ones) in one transaction; with fewer, nothing changes.
     // Outlines are simplified so that no point moves more than simplifyToleranceM; a shape the database cannot read is

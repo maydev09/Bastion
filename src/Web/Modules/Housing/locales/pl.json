@@ -130,12 +130,11 @@
     },
     "ImportPointsOfInterest": {
       "name": "Odśwież okolicę ofert",
-      "description": "Pobiera aktualną mapę Polski (ok. 2 GB), wybiera z niej sklepy, przystanki, parki, lasy i inne miejsca, a potem liczy od nowa okolicę wszystkich ofert. Zaplanowane uruchamia się raz na kwartał; ręcznie zawsze pobiera od nowa. Trwa kilka minut.",
+      "description": "Pobiera aktualną mapę Polski (ok. 2 GB), wybiera z niej sklepy, przystanki, parki, lasy i inne miejsca, a potem liczy od nowa okolicę wszystkich ofert. Uruchamia się samo raz na kwartał, w nocy; uruchomione ręcznie liczy kwartał od nowa. Trwa kilka minut.",
       "counts": {
         "pointsOfInterest": "Miejsca",
         "skipped": "Pominięte",
-        "measuredOffers": "Zmierzone oferty",
-        "upToDate": "Dane aktualne"
+        "measuredOffers": "Zmierzone oferty"
       }
     },
     "RecalculateDerivedData": {

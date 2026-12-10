@@ -25,10 +25,6 @@ public sealed class ImportPointsOfInterestOptions
     [Range(1, 1440)]
     public int DownloadTimeoutMinutes { get; set; } = 120;
 
-    // A scheduled run imports only when the newest import is older than this; a run started by hand always imports.
-    [Range(1, 365)]
-    public int MaxAgeDays { get; set; } = 91;
-
     // Fewer points of interest mean a broken extract; the stored ones are kept.
     [Range(1, int.MaxValue)]
     public int MinPointsOfInterest { get; set; } = 100_000;

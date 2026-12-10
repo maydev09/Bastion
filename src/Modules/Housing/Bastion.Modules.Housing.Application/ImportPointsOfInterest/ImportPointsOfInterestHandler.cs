@@ -10,22 +10,13 @@ public sealed class ImportPointsOfInterestHandler(
     IPointOfInterestSource source,
     IPointOfInterestRepository repository,
     DerivedDataService derivedData,
-    IOptions<ImportPointsOfInterestOptions> options,
-    TimeProvider time)
+    IOptions<ImportPointsOfInterestOptions> options)
 {
     public const string Incomplete = "housing.pointsOfInterestIncomplete";
 
-    // onlyWhenOld: a scheduled run imports only when the newest import is older than MaxAgeDays.
-    public async Task<ImportPointsOfInterestOutcome> Handle(bool onlyWhenOld, CancellationToken cancellationToken)
+    public async Task<ImportPointsOfInterestOutcome> Handle(CancellationToken cancellationToken)
     {
         var settings = options.Value;
-        if (onlyWhenOld
-            && await repository.GetLastImportedAtAsync(cancellationToken) is { } importedAt
-            && importedAt > time.GetUtcNow().AddDays(-settings.MaxAgeDays))
-        {
-            return new ImportPointsOfInterestOutcome(new ImportPointsOfInterestResult(true, 0, 0, 0), null);
-        }
-
         var fetched = await source.FetchAsync(cancellationToken);
         if (fetched.Extract is not { } extract)
         {
@@ -64,7 +55,7 @@ public sealed class ImportPointsOfInterestHandler(
 
             return new ImportPointsOfInterestOutcome(
                 new ImportPointsOfInterestResult(
-                    false, replaced.StoredCount, extract.SkippedCount + replaced.SkippedCount, derived.Surroundings.OfferCount),
+                    replaced.StoredCount, extract.SkippedCount + replaced.SkippedCount, derived.Surroundings.OfferCount),
                 null);
         }
     }

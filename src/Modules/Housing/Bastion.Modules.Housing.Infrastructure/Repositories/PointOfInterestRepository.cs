@@ -18,13 +18,6 @@ public sealed class PointOfInterestRepository(NpgsqlDataSource db) : IPointOfInt
     // Replacing some 650 000 rows (and the offers' nearest ones with them) takes longer than a command's default 30 s.
     private const int PublishTimeoutSeconds = 30 * 60;
 
-    // A run that found the data recent enough imported nothing, and says so with "upToDate" instead of the counts.
-    private const string LastImportedAtSql = """
-        SELECT max(finished_at)
-        FROM housing.job_run
-        WHERE job = @Job AND status = @Succeeded AND summary->>'pointsOfInterest' IS NOT NULL
-        """;
-
     // An import loads into this temporary table first, already in metres and simplified (outlines; a point stays as it
     // is), and replaces the stored points only once all of them have come and there are enough. Only this transaction
     // sees it, and it is dropped with the transaction.
@@ -97,15 +90,6 @@ public sealed class PointOfInterestRepository(NpgsqlDataSource db) : IPointOfInt
         """;
 
     private static readonly int[] Categories = Enum.GetValues<PointOfInterestCategory>().Select(c => (int)c).ToArray();
-
-    public async Task<DateTimeOffset?> GetLastImportedAtAsync(CancellationToken cancellationToken)
-    {
-        await using var connection = await db.OpenConnectionAsync(cancellationToken);
-        return await connection.ExecuteScalarAsync<DateTimeOffset?>(new CommandDefinition(
-            LastImportedAtSql,
-            new { Job = ImportPointsOfInterestJob.Name, Succeeded = (int)JobRunStatus.Succeeded },
-            cancellationToken: cancellationToken));
-    }
 
     public async Task<PointOfInterestReplaceResult> ReplaceAsync(
         IAsyncEnumerable<ParsedPointOfInterest> points, int minCount, double simplifyToleranceM, CancellationToken cancellationToken)
