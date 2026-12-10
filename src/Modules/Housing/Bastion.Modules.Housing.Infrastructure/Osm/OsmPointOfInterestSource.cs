@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Bastion.Modules.Housing.Application.Abstractions;
 using Bastion.Modules.Housing.Application.ImportPointsOfInterest;
 using Microsoft.Extensions.Hosting;
@@ -11,7 +12,7 @@ namespace Bastion.Modules.Housing.Infrastructure.Osm;
 // object a line (about 1 GB, read as it comes, never stored; see OsmPointOfInterestExtract). Both files are deleted
 // afterwards unless KeepExtract.
 // Geofabrik is a download service, not a scraped portal, so no robots.txt rules apply.
-public sealed class OsmPointOfInterestSource(
+public sealed partial class OsmPointOfInterestSource(
     HttpClient http,
     IOptions<ImportPointsOfInterestOptions> options,
     IHostEnvironment environment,
@@ -36,13 +37,25 @@ public sealed class OsmPointOfInterestSource(
         var files = new OsmPointOfInterestExtract(osmium, extract, filtered, settings.KeepExtract, settings.MinForestHectares, logger);
         try
         {
-            if (!(settings.KeepExtract && File.Exists(extract)) && await DownloadAsync(extract, cancellationToken) is { } failure)
+            var started = Stopwatch.GetTimestamp();
+            if (!(settings.KeepExtract && File.Exists(extract)))
             {
-                await files.DisposeAsync();
-                return PointOfInterestFetchResult.Failed(failure);
+                if (await DownloadAsync(extract, cancellationToken) is { } failure)
+                {
+                    await files.DisposeAsync();
+                    return PointOfInterestFetchResult.Failed(failure);
+                }
+
+                var downloadSeconds = SecondsSince(started);
+                var downloadMb = SizeMb(extract);
+                LogDownloaded(logger, settings.ExtractUrl, downloadMb, downloadSeconds);
             }
 
+            started = Stopwatch.GetTimestamp();
             await osmium.RunAsync(["tags-filter", extract, .. OsmPointsOfInterest.FilterExpressions, "--overwrite", "-o", filtered], cancellationToken);
+            var filterSeconds = SecondsSince(started);
+            var filteredMb = SizeMb(filtered);
+            LogFiltered(logger, filteredMb, filterSeconds);
             return new PointOfInterestFetchResult(files);
         }
         catch (OsmiumException e)
@@ -88,4 +101,14 @@ public sealed class OsmPointOfInterestSource(
             File.Delete(part);
         }
     }
+
+    private static int SecondsSince(long started) => (int)Stopwatch.GetElapsedTime(started).TotalSeconds;
+
+    private static long SizeMb(string path) => new FileInfo(path).Length / 1_000_000;
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Points of interest: downloaded {Url} ({SizeMb} MB) in {Seconds} s")]
+    private static partial void LogDownloaded(ILogger logger, Uri url, long sizeMb, int seconds);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Points of interest: osmium cut the extract to our categories ({SizeMb} MB) in {Seconds} s")]
+    private static partial void LogFiltered(ILogger logger, long sizeMb, int seconds);
 }
