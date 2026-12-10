@@ -1,15 +1,18 @@
+using System.Diagnostics;
 using Bastion.BuildingBlocks.Jobs;
 using Bastion.Modules.Housing.Application.Abstractions;
 using Bastion.Modules.Housing.Domain;
 using Bastion.Modules.Housing.Infrastructure.Jobs;
 using Dapper;
+using Microsoft.Extensions.Logging;
 using Npgsql;
 
 namespace Bastion.Modules.Housing.Infrastructure.Repositories;
 
 // PostGIS does the geometry (ADR 0022): points of interest are stored in metres (EPSG:2180), offers' points come in as
 // longitude and latitude (EPSG:4326) and the nearest point goes back in them.
-public sealed class PointOfInterestRepository(NpgsqlDataSource db) : IPointOfInterestRepository
+public sealed partial class PointOfInterestRepository(NpgsqlDataSource db, ILogger<PointOfInterestRepository> logger)
+    : IPointOfInterestRepository
 {
     // Rows per INSERT: big enough to be quick, small enough for one statement.
     private const int InsertBatchSize = 5_000;
@@ -97,6 +100,7 @@ public sealed class PointOfInterestRepository(NpgsqlDataSource db) : IPointOfInt
         // Without a commit, disposing the transaction rolls it back: too few points, or reading broke off, change nothing.
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
         await connection.ExecuteAsync(new CommandDefinition(CreateStagingSql, transaction: transaction, cancellationToken: cancellationToken));
+        var started = Stopwatch.GetTimestamp();
 
         var read = 0;
         var stored = 0;
@@ -114,14 +118,20 @@ public sealed class PointOfInterestRepository(NpgsqlDataSource db) : IPointOfInt
 
         stored += await InsertStagingAsync(connection, transaction, batch, simplifyToleranceM, cancellationToken);
         var result = new PointOfInterestReplaceResult(stored, read - stored);
+        var loadSeconds = SecondsSince(started);
+        LogLoaded(logger, result.StoredCount, result.SkippedCount, loadSeconds);
         if (stored < minCount)
         {
+            LogTooFew(logger, stored, minCount);
             return result;
         }
 
+        started = Stopwatch.GetTimestamp();
         await connection.ExecuteAsync(new CommandDefinition(
             PublishSql, transaction: transaction, commandTimeout: PublishTimeoutSeconds, cancellationToken: cancellationToken));
         await transaction.CommitAsync(cancellationToken);
+        var replaceSeconds = SecondsSince(started);
+        LogReplaced(logger, replaceSeconds);
         return result;
     }
 
@@ -190,4 +200,16 @@ public sealed class PointOfInterestRepository(NpgsqlDataSource db) : IPointOfInt
             GeoJsons = batch.Select(p => p.GeoJson).ToArray(),
         }, transaction, cancellationToken: cancellationToken));
     }
+
+    private static int SecondsSince(long started) => (int)Stopwatch.GetElapsedTime(started).TotalSeconds;
+
+    // Loading reads osmium's export as it comes, so its time includes the export.
+    [LoggerMessage(Level = LogLevel.Information, Message = "Points of interest: loaded {Stored} ({Skipped} with a shape the database could not read) in {Seconds} s")]
+    private static partial void LogLoaded(ILogger logger, int stored, int skipped, int seconds);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Points of interest: only {Stored} loaded, fewer than {MinCount}; the stored ones are kept")]
+    private static partial void LogTooFew(ILogger logger, int stored, int minCount);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Points of interest: replaced the stored ones in {Seconds} s; the offers are measured next")]
+    private static partial void LogReplaced(ILogger logger, int seconds);
 }
