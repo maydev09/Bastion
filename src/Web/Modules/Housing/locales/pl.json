@@ -36,6 +36,10 @@
     "hours_few": "{{count}} godziny",
     "hours_many": "{{count}} godzin",
     "hours_other": "{{count}} godziny",
+    "days_one": "dzień",
+    "days_few": "{{count}} dni",
+    "days_many": "{{count}} dni",
+    "days_other": "{{count}} dnia",
     "duration": {
       "seconds": "{{seconds}} s",
       "minutes": "{{minutes}} min {{seconds}} s",

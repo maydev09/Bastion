@@ -91,6 +91,47 @@ public class HousingJobsTests
     }
 
     [Test]
+    public async Task An_interval_counts_from_the_last_run_so_a_restart_does_not_move_it()
+    {
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 1, 15, 12, 0, 0, TimeSpan.Zero));
+        // The run before the application (re)started.
+        await Sql("""
+            INSERT INTO housing.job_run (job, trigger, status, queued_at, started_at, finished_at)
+            VALUES ('ImportNewOffers', 2, 3, '2026-01-15 11:55:00+00', '2026-01-15 11:55:00+00', '2026-01-15 11:56:00+00')
+            """);
+        await using var factory = App(s => s.Replace(ServiceDescriptor.Singleton<TimeProvider>(clock)).AddSingleton(NoVpn()))
+            .WithWebHostBuilder(b => b.UseSetting("Modules:Housing:Jobs:ImportNewOffers:Every", "00:10:00"));
+        using var client = factory.CreateClient();
+
+        clock.Advance(TimeSpan.FromMinutes(5));
+        var run = await JobRuns.WaitForFinish(client, Import);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(run.Trigger, Is.EqualTo(JobTrigger.Schedule));
+            Assert.That(run.QueuedAt, Is.EqualTo(new DateTimeOffset(2026, 1, 15, 12, 5, 0, TimeSpan.Zero)));
+        });
+    }
+
+    [Test]
+    public async Task A_failed_run_of_a_long_interval_is_tried_again_a_day_later()
+    {
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 1, 15, 12, 0, 0, TimeSpan.Zero));
+        await Sql("""
+            INSERT INTO housing.job_run (job, trigger, status, queued_at, started_at, finished_at, error_code)
+            VALUES ('ImportNewOffers', 2, 4, '2026-01-14 13:00:00+00', '2026-01-14 13:00:00+00', '2026-01-14 13:01:00+00', 'x')
+            """);
+        await using var factory = App(s => s.Replace(ServiceDescriptor.Singleton<TimeProvider>(clock)).AddSingleton(NoVpn()))
+            .WithWebHostBuilder(b => b.UseSetting("Modules:Housing:Jobs:ImportNewOffers:Every", "91.00:00:00"));
+        using var client = factory.CreateClient();
+
+        clock.Advance(TimeSpan.FromHours(1));
+        var run = await JobRuns.WaitForFinish(client, Import);
+
+        Assert.That(run.QueuedAt, Is.EqualTo(new DateTimeOffset(2026, 1, 15, 13, 0, 0, TimeSpan.Zero)));
+    }
+
+    [Test]
     public async Task An_import_outside_its_hours_waits_for_the_start_of_the_next_window()
     {
         // 23:55 in Warsaw (UTC+1 in January); the import runs every 10 minutes from 06:00 until midnight.
@@ -324,6 +365,15 @@ public class HousingJobsTests
             .UseSetting($"ConnectionStrings:{DatabaseStatusEndpoint.ConnectionStringName}", DatabaseSetup.AppConnectionString)
             .UseSetting("Modules:Housing:RawCaptures:Path", _rawPath)
             .ConfigureTestServices(services ?? (_ => { })));
+
+    // An import then fails at once, before any request.
+    private static IVpnCheck NoVpn()
+    {
+        var noVpn = Substitute.For<IVpnCheck>();
+        noVpn.EnsureTunnelAsync(default!, default)
+            .ThrowsAsyncForAnyArgs(new ScrapingException(ScrapingException.VpnRequired, "no VPN in tests"));
+        return noVpn;
+    }
 
     private static async Task Sql(string sql)
     {

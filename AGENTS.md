@@ -71,7 +71,8 @@ Spend effort only on what solves a real problem the maintainer has today
   module's Infrastructure, registered in the module root with `AddJobs(schema, moduleSection).Add<TJob>(name)` (PascalCase name)
   and mapped with `MapJobs(schema)`; the module's migrations create `<schema>.job_run`. Everything about one job sits
   in its section `[Modules.<Module>.Jobs.<name>]`: an optional schedule, either `DailyAt` (in the time zone from
-  `[Jobs] TimeZone`) or an interval `Every` (only between `From` and `Until` when they are set), an optional `TimeLimit`
+  `[Jobs] TimeZone`) or an interval `Every` (counted from the job's last run in `job_run`, so a restart does not move it; a
+  run that did not succeed is tried again after at most a day; only between `From` and `Until` when they are set), an optional `TimeLimit`
   (the run gets `JobContext.Deadline` and takes no new work after it), and the job's own settings (an options class with
   `Section = "Jobs:<name>"`). Settings shared by several jobs keep their own section.
   A collecting job leaves complete data when it ends: the housing jobs `ImportNewOffers` and `SyncAllOffers` read the
