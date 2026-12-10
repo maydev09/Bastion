@@ -306,6 +306,9 @@ Update the matching file in the same change that makes it outdated:
   versions older than 7 days (`min-release-age`). Never override these flags; CI installs
   with `npm ci` and checks registry signatures. Add a package only when it is really needed.
 - Playwright Firefox (needed for live scraping): `scripts/install-playwright-firefox.sh`.
+- osmium (reads the OpenStreetMap extract): `scripts/osmium.sh <osmium arguments>` runs the version pinned in the
+  Dockerfile's `osmium` stage in Docker, for developers, tests and CI; the image runs it natively. Paths must lie inside the
+  repository. Never install another version for Bastion. The extract kept locally: `src/Host/Bastion.Host/data/osm/`.
 - Server: `scripts/server-setup.sh` (as root, repository cloned to `/opt/bastion`) installs Docker,
   turns on automatic Debian security updates, creates the encrypted secrets and the `bastion`
   systemd service (`deploy/`). Idempotent; run it again after changes.

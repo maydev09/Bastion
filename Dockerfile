@@ -1,5 +1,13 @@
 # One image with the backend and the frontend (ADR 0011).
 
+# osmium reads the OpenStreetMap extract (housing surroundings). Pinned here once: production runs this stage's
+# osmium, and scripts/osmium.sh runs the same stage on developer machines and in CI, so every place has one version.
+# First in the file: the legacy builder builds every stage up to its target.
+FROM mcr.microsoft.com/dotnet/aspnet:10.0.15-noble AS osmium
+ARG OSMIUM_VERSION=1.16.0
+RUN apt-get update && apt-get install --yes --no-install-recommends "osmium-tool=${OSMIUM_VERSION}-*" \
+    && rm -rf /var/lib/apt/lists/*
+
 FROM node:24.22.3-trixie-slim AS web
 WORKDIR /src
 COPY package.json package-lock.json .npmrc ./
@@ -24,7 +32,7 @@ RUN dotnet publish src/Host/Bastion.Host --configuration Release --runtime linux
     -p:PullRequestNumber="$PULL_REQUEST_NUMBER" -p:RepositoryUrl="$REPOSITORY_URL" --output /app \
     && mv /app/.playwright /playwright
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0.15-noble
+FROM osmium
 # iproute2: the VPN check runs `ip route get` (ADR 0019).
 RUN apt-get update && apt-get install --yes --no-install-recommends iproute2 && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
