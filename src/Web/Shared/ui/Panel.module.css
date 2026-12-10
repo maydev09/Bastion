@@ -19,11 +19,13 @@
   padding: var(--space-3) var(--space-4);
 }
 
+/* Takes the height left in its column, but never less than a readable piece: with more panels above it the page
+   scrolls instead of squeezing it to a line. */
 .fill {
   display: flex;
   flex: 1;
   flex-direction: column;
-  min-height: 0;
+  min-height: 20rem;
 }
 
 .scroll {

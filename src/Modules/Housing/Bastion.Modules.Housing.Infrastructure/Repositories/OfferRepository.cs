@@ -1,10 +1,12 @@
 using System.Text.Json;
+using Bastion.BuildingBlocks.Jobs;
 using Bastion.Modules.Housing.Application.Abstractions;
 using Bastion.Modules.Housing.Application.Currencies;
 using Bastion.Modules.Housing.Application.ListOffers;
 using Bastion.Modules.Housing.Application.MonthlyCosts;
 using Bastion.Modules.Housing.Application.Places;
 using Bastion.Modules.Housing.Domain;
+using Bastion.Modules.Housing.Infrastructure.Jobs;
 using Bastion.Platform.Abstractions;
 using Dapper;
 using Microsoft.Extensions.Options;
@@ -329,6 +331,18 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
         LEFT JOIN housing.offer_duplicate d ON d.offer_id = o.id
         WHERE EXISTS (SELECT 1 FROM housing.offer_duplicate WHERE first_offer_id = flat.first_offer_id)
         ORDER BY o.created_at, o.id;
+
+        -- The offer's surroundings, the nearest first; whether any points of interest are stored, and when the last import
+        -- that stored them ended (the job's run history).
+        SELECT p.category, i.name, i.osm_element, p.distance_m, p.latitude, p.longitude
+        FROM housing.offer_point_of_interest p
+        JOIN housing.point_of_interest i ON i.id = p.point_of_interest_id
+        WHERE p.offer_id = @Id
+        ORDER BY p.distance_m, p.category;
+
+        SELECT EXISTS (SELECT 1 FROM housing.point_of_interest) AS has_points,
+            (SELECT max(finished_at) FROM housing.job_run
+             WHERE job = @PointsOfInterestJob AND status = @Succeeded AND summary->>'pointsOfInterest' IS NOT NULL) AS imported_at;
         """;
 
     private const string NearbySql = """
@@ -390,6 +404,14 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
             rent_to_students = CASE WHEN @RejectedValues::jsonb ? 'rent_to_students' THEN NULL ELSE COALESCE(@RentToStudents, rent_to_students) END
         WHERE source_id = @SourceId AND external_id = @ExternalId
         RETURNING id
+        """;
+
+    // An offer whose point moves loses its surroundings: the next recalculation measures it from the new point.
+    private const string ClearMovedSurroundingsSql = """
+        DELETE FROM housing.offer_point_of_interest p
+        USING housing.offer o
+        WHERE p.offer_id = o.id AND o.source_id = @SourceId AND o.external_id = @ExternalId
+          AND (o.latitude, o.longitude) IS DISTINCT FROM (COALESCE(@Latitude, o.latitude), COALESCE(@Longitude, o.longitude))
         """;
 
     // Replaces the part of the stored set the page knows (Replaced): the amenities, what the listing offers, or both.
@@ -1400,7 +1422,10 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
     public async Task<OfferListItem?> GetAsync(int id, CancellationToken cancellationToken)
     {
         await using var connection = await db.OpenConnectionAsync(cancellationToken);
-        await using var results = await connection.QueryMultipleAsync(new CommandDefinition(GetSql, new { Id = id }, cancellationToken: cancellationToken));
+        await using var results = await connection.QueryMultipleAsync(new CommandDefinition(
+            GetSql,
+            new { Id = id, PointsOfInterestJob = ImportPointsOfInterestJob.Name, Succeeded = (int)JobRunStatus.Succeeded },
+            cancellationToken: cancellationToken));
         var offer = results.Read<OfferListItem, MonthlyCostItem, RentEstimateItem, StatisticsExclusionItem, CostComparisonItem, OfferListItem>(
             AddCostAndExclusion, CostSplit).SingleOrDefault();
         if (offer is null)
@@ -1413,7 +1438,13 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
             .Select(c => new OfferChange(c.Id, c.ChangedAt, ReadFieldChanges(c.Changes)))
             .ToList();
         var listings = (await results.ReadAsync<FlatListing>()).ToList();
-        return (await WithNearbyAsync(connection, [offer with { Features = features, Changes = changes, Listings = listings }], cancellationToken))[0];
+        var nearest = (await results.ReadAsync<NearbyPointOfInterest>()).ToList();
+        var import = (await results.ReadAsync<(bool HasPoints, DateTimeOffset? ImportedAt)>()).Single();
+        // An offer with no nearest point of interest at all has not been measured yet: within 10 km of any point in Poland
+        // there is always some forest, stop or car park.
+        var surroundings = import.HasPoints ? new OfferSurroundings(import.ImportedAt, nearest.Count > 0, nearest) : null;
+        offer = offer with { Features = features, Changes = changes, Listings = listings, Surroundings = surroundings };
+        return (await WithNearbyAsync(connection, [offer], cancellationToken))[0];
     }
 
     private static OfferListItem AddCostAndExclusion(
@@ -1505,6 +1536,17 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
         string[] externalIds = [externalId];
         var before = recordChanges ? await ReadContentAsync(connection, transaction, capture.SourceId, externalIds, cancellationToken) : [];
+        if (details.Latitude is not null || details.Longitude is not null)
+        {
+            await connection.ExecuteAsync(new CommandDefinition(ClearMovedSurroundingsSql, new
+            {
+                SourceId = (int)capture.SourceId,
+                ExternalId = externalId,
+                details.Latitude,
+                details.Longitude,
+            }, transaction, cancellationToken: cancellationToken));
+        }
+
         var offerId = await connection.QuerySingleOrDefaultAsync<int?>(new CommandDefinition(SaveDetailsSql, new
         {
             SourceId = (int)capture.SourceId,

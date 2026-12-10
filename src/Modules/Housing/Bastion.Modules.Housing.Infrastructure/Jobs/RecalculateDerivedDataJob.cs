@@ -5,7 +5,8 @@ using Bastion.Modules.Housing.Domain;
 namespace Bastion.Modules.Housing.Infrastructure.Jobs;
 
 // The last step of every collecting run (ImportNewOffers, SyncAllOffers) on its own, started by hand: e.g. after the rules
-// of the monthly cost, of the statistics exclusions, of the duplicates or of the cost comparisons changed in the configuration.
+// of the monthly cost, of the statistics exclusions, of the duplicates, of the cost comparisons or of the surroundings changed
+// in the configuration.
 public sealed class RecalculateDerivedDataJob(DerivedDataService derivedData) : IJob
 {
     public const string Name = "RecalculateDerivedData";
@@ -41,6 +42,8 @@ public sealed class RecalculateDerivedDataJob(DerivedDataService derivedData) : 
             ["comparedOffers"] = comparisons.ComparedCount,
             ["approximateScores"] = comparisons.ApproximateCount,
             ["incompleteCosts"] = comparisons.IncompleteCount,
+            ["measuredOffers"] = result.Surroundings.OfferCount,
+            ["nearestPointsOfInterest"] = result.Surroundings.NearestCount,
         });
     }
 }

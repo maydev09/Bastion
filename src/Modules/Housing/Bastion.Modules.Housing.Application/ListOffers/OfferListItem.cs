@@ -149,4 +149,7 @@ public sealed record OfferListItem
     // flat posted twice under the seller's same number, or listed again after an earlier listing was removed. Empty when the
     // flat has no other listing. The statistics count the flat once.
     public IReadOnlyList<FlatListing> Listings { get; init; } = [];
+
+    // Only on the offer card: its nearest points of interest; null before the first import of them.
+    public OfferSurroundings? Surroundings { get; init; }
 }

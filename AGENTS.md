@@ -77,7 +77,8 @@ Spend effort only on what solves a real problem the maintainer has today
   `Section = "Jobs:<name>"`). Settings shared by several jobs keep their own section.
   A collecting job leaves complete data when it ends: the housing jobs `ImportNewOffers` and `SyncAllOffers` read the
   listing, then the detail pages that are due, then recalculate everything derived from the offers (group statistics,
-  monthly costs, statistics exclusions, duplicates, cost comparisons with the value-for-money score) through `DerivedDataService` (a few seconds; one at a time; it writes only rows
+  monthly costs, statistics exclusions, duplicates, cost comparisons with the value-for-money score, the nearest points of
+  interest of new and moved offers) through `DerivedDataService` (a few seconds; one at a time; it writes only rows
   that change). A new derived value joins that service, not a job of its own.
   A job that is renamed or replaced keeps its run history: a migration moves its runs to the successor when the work and
   the counts are the same (`UPDATE <schema>.job_run SET job = ...`); a job without one stays in the UI's job list
@@ -135,6 +136,10 @@ Spend effort only on what solves a real problem the maintainer has today
   gives the context (`Bastion/bastion_app password`, not `Bastion/Bastion: password of the
   bastion_app role`; `db-app-password`, not `db-app`). This applies to identifiers, files,
   folders, configuration keys and secret-store entries.
+  A name says what the thing holds, not only the step of a process it serves: orders loaded before they are checked
+  are `order_staging`, not `staging`; a bare process or generic word (`staging`, `temp`, `data`, `result`, `items`)
+  is never a whole name. The parent gives context only when the thing really sits in it (`Draft` inside an `Invoice`
+  class is fine; a temporary table belongs to no schema, so its name carries everything).
 - Method names start with a verb that says what they do (Clean Code): `BuildChangeMap`, not
   `Changes`; a bool method asks a question (`IsRemoved`, `AreEqual`). Nouns are for types,
   properties and variables.
@@ -272,6 +277,8 @@ Update the matching file in the same change that makes it outdated:
     (`{"build_year": "195014"}`) and clears the field, also a value stored from an earlier page (unlike
     a missing value, which never clears). An empty value is missing, not implausible. The parser never
     guesses a corrected value.
+- OpenStreetMap data (ODbL) is shown with "© OpenStreetMap contributors" and is never committed or published; test
+  extracts are made up.
 - Never hardcode user-specific preferences (search criteria, cities, price ranges,
   filters) in code or configuration files. They are data, managed by the user through the UI.
   Code and configuration only hold technical settings (e.g. delays, timeouts, URLs).

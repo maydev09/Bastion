@@ -216,7 +216,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Returns one stored offer with its place and the nearest big cities, also a removed one. sellerType says who lists it (Agency, Private, Developer); listings are every listing of the same flat by its seller, the first seen first (reason: SameReference when posted twice under the seller's same number, SimilarDescription when listed again after an earlier listing was removed), empty when the flat has no other listing. costComparison is the value for money: the expected monthly cost, the difference and a score 0 to 100 (see the offer list); /offers?comparableTo={id} lists the comparables. */
+        /** Returns one stored offer with its place and the nearest big cities, also a removed one. sellerType says who lists it (Agency, Private, Developer); listings are every listing of the same flat by its seller, the first seen first (reason: SameReference when posted twice under the seller's same number, SimilarDescription when listed again after an earlier listing was removed), empty when the flat has no other listing. costComparison is the value for money: the expected monthly cost, the difference and a score 0 to 100 (see the offer list); /offers?comparableTo={id} lists the comparables. surroundings.nearest is the nearest point of interest of each category (Supermarket, ParcelLocker: InPost only, TransitStop: bus or tram, RailStation: train or metro, Pharmacy, Gym, SwimmingPool: open to the public, Park, Forest: 10 ha or more, Cinema, Bar, Restaurant, Clinic, Hospital, Parking: public, IndustrialWorks), the nearest first; distanceM is in a straight line (not a walking route) from the offer's point to the nearest point of it, the edge for an area (its outline simplified to within 10 m); the offer's point may be off by locationRadiusM. A category with none within 10 km is missing. Data: © OpenStreetMap contributors as imported at surroundings.importedAt, every 3 months; osmElement opens at https://www.openstreetmap.org/{osmElement}. surroundings is null before the first import; surroundings.isMeasured is false while the offer has not been measured yet (removed before the first import, or during the minutes after an import while all offers are measured again): then nearest is empty and says nothing about what is near. */
         get: operations["GetHousingOffer"];
         put?: never;
         post?: never;
@@ -634,6 +634,17 @@ export interface components {
             /** Format: double */
             km: number;
         };
+        NearbyPointOfInterest: {
+            category: components["schemas"]["PointOfInterestCategory"];
+            name: null | string;
+            osmElement: string;
+            /** Format: int32 */
+            distanceM: number;
+            /** Format: double */
+            latitude: number;
+            /** Format: double */
+            longitude: number;
+        };
         /** @enum {unknown} */
         NearbyTier: "Town" | "CountySeat" | "VoivodeshipCapital" | "Metropolis" | "BigCity";
         /** @enum {unknown} */
@@ -824,6 +835,7 @@ export interface components {
             changes?: components["schemas"]["OfferChange"][];
             sellerType?: null | components["schemas"]["OfferSellerType"];
             listings?: components["schemas"]["FlatListing"][];
+            surroundings?: null | components["schemas"]["OfferSurroundings"];
         };
         /** @enum {unknown} */
         OfferSellerType: "Agency" | "Private" | "Developer" | null;
@@ -849,6 +861,12 @@ export interface components {
             };
             areaM2?: null | components["schemas"]["Spread"];
             daysListed?: null | components["schemas"]["Spread"];
+        };
+        OfferSurroundings: {
+            /** Format: date-time */
+            importedAt: null | string;
+            isMeasured: boolean;
+            nearest: components["schemas"]["NearbyPointOfInterest"][];
         };
         /** @enum {unknown} */
         OfferWindowFrame: "Plastic" | "Wooden" | "Aluminum" | null;
@@ -906,6 +924,8 @@ export interface components {
         };
         /** @enum {unknown} */
         PlaceSource: "Wikidata" | null;
+        /** @enum {unknown} */
+        PointOfInterestCategory: "Supermarket" | "ParcelLocker" | "TransitStop" | "RailStation" | "Pharmacy" | "Gym" | "SwimmingPool" | "Park" | "Forest" | "Cinema" | "Bar" | "Restaurant" | "Clinic" | "Hospital" | "Parking" | "IndustrialWorks";
         /** @enum {unknown} */
         PriceFenceBasis: "Country" | "PlaceSize" | "VoivodeshipPlaceSize" | "Place" | null;
         ProblemDetails: {

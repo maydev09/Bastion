@@ -21,6 +21,7 @@ import { OfferFeatures } from "./OfferFeatures";
 import { ExclusionNote } from "./StatisticsExclusion";
 import { FlatListings } from "./FlatListings";
 import { OfferPlace } from "./OfferPlace";
+import { OfferSurroundings } from "./OfferSurroundings";
 import { offersQuery } from "./offersQuery";
 import { readView, writeView } from "./offerView";
 import { rememberOpenedOffer } from "./openedOffer";
@@ -252,6 +253,7 @@ export function OfferDetail() {
           <OfferChanges offer={o} />
           <FlatListings offer={o} />
           <OfferDescription offer={o} />
+          <OfferSurroundings offer={o} />
         </div>
         <aside className={styles.facts}>
           <MarketPosition offer={o} />

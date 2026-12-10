@@ -32,6 +32,19 @@ MaxPages = 1000          # safety limit only; a run stopped by it marks no offer
 DailyAt = "04:00"        # after the database backup at 03:00
 RetentionDays = 30
 
+# Points of interest from OpenStreetMap (surroundings of offers), once a quarter at night; a run started by hand starts
+# the quarter anew. Downloads the Geofabrik extract of Poland (2.1 GB in December 2026), cuts it with osmium (about a
+# minute on a desktop) and measures every listed offer again. Directory and Osmium are set per environment.
+[Modules.Housing.Jobs.ImportPointsOfInterest]
+Every = "91.00:00:00"    # 91 days
+From = "04:30"           # after the database backup at 03:00 and RawCaptureRetention at 04:00
+Until = "06:00"          # before the first ImportNewOffers
+ExtractUrl = "https://download.geofabrik.de/europe/poland-latest.osm.pbf"
+DownloadTimeoutMinutes = 120
+MinPointsOfInterest = 100000  # fewer means a broken extract (about 600 000 in December 2026); the stored ones stay
+MinForestHectares = 10        # forests come in pieces (median 0.5 ha); 10 ha keeps 92% of the forest area
+SimplifyToleranceM = 10       # outlines simplified, no point moving more than this: distances to an edge stay this accurate
+
 # Without a schedule (buttons in the UI): ReparseOffers; ImportPlaces after a new census, then LinkPlaces so stored offers
 # get the new places; RecalculateDerivedData after the rules below changed (every collecting run ends with it anyway).
 
@@ -127,6 +140,10 @@ MinDescriptionSimilarity = 0.8 # share of word triples in common (a flat listed 
 Comparables = 20      # the nearest ones, at most this many...
 MaxDistanceKm = 25    # ...at most this far
 MaxAreaRatio = 1.25   # an area at most this many times larger or smaller
+
+# The nearest point of interest of each category to every listed offer, in a straight line from the offer's point.
+[Modules.Housing.Surroundings]
+MaxDistanceKm = 10   # farther counts as none nearby
 
 # The market view and the statistics tools (MarketStatisticsHandler).
 [Modules.Housing.MarketStatistics]

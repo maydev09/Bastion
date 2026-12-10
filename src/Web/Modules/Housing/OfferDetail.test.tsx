@@ -70,6 +70,67 @@ describe("OfferDetail", () => {
     expect(rows[1]).toContain(t("detail.tier.Metropolis"));
   });
 
+  it("shows the nearest place of each category, links it to OpenStreetMap and warns about works close by", async () => {
+    stubApi({
+      "/api/housing/offers/1": {
+        status: 200,
+        body: {
+          id: 1,
+          source: "OtoDom",
+          title: "Mieszkanie na Ursynowie",
+          url: "https://www.otodom.pl/pl/oferta/mieszkanie-ID1",
+          propertyType: "Apartment",
+          transaction: "Rent",
+          price: 3200,
+          priceCurrency: "PLN",
+          createdAt: "2026-11-16T10:00:00+00:00",
+          updatedAt: "2026-11-16T10:00:00+00:00",
+          latitude: 52.15,
+          longitude: 21.05,
+          locationRadiusM: 0,
+          surroundings: {
+            importedAt: "2026-12-09T04:35:00+00:00",
+            isMeasured: true,
+            nearest: [
+              {
+                category: "Supermarket",
+                name: "Lidl",
+                osmElement: "node/1",
+                distanceM: 304,
+                latitude: 52.1527,
+                longitude: 21.05,
+              },
+              {
+                category: "IndustrialWorks",
+                name: null,
+                osmElement: "way/7",
+                distanceM: 650,
+                latitude: 52.155,
+                longitude: 21.05,
+              },
+            ],
+          },
+        },
+      },
+    });
+
+    renderDetail();
+
+    const surroundings = await screen.findByRole("region", {
+      name: t("detail.surroundings.title"),
+    });
+    // Each category is a row: its name, then the distance and the nearest place.
+    const row = (category: "Supermarket" | "Cinema" | "IndustrialWorks") =>
+      within(surroundings).getByText(t(`detail.surroundings.category.${category}`)).parentElement!;
+    expect(row("Supermarket")).toHaveTextContent("300 m");
+    expect(within(row("Supermarket")).getByRole("link", { name: /Lidl/ })).toHaveAttribute(
+      "href",
+      "https://www.openstreetmap.org/node/1",
+    );
+    expect(row("Cinema")).toHaveTextContent(t("detail.surroundings.none"));
+    expect(row("IndustrialWorks")).toHaveTextContent(t("detail.surroundings.near"));
+  });
+
   it("says why the statistics leave the offer out and what is usual in its group", async () => {
     stubApi({
       "/api/housing/offers/1": {

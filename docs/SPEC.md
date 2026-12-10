@@ -102,6 +102,13 @@ Replaces the legacy flat offers scraper.
   Next to the official status the user sees a size by population, with thresholds from
   configuration. Matching is portal-neutral: each source turns its own location format into
   a hint that one matcher resolves.
+- **Surroundings:** the offer card lists the nearest place of each fixed category (supermarket, InPost parcel locker,
+  bus or tram stop, train or metro station, pharmacy, public parking, park, forest of 10 ha or more, gym, public swimming
+  pool, cinema, bar, restaurant, clinic, hospital, industrial works as a warning) with its distance in a straight line
+  from the offer's point, to the edge for an area, and a link to OpenStreetMap; the same comes through the API and MCP.
+  The places come from the OpenStreetMap extract of Poland (Geofabrik, ODbL: shown with "© OpenStreetMap contributors",
+  never committed or published), imported by a job every 3 months; every collecting run measures new and moved offers.
+  Walking times (a routing engine), a map on the card and filters by distance come later.
 - **Duplicates of one seller:** offers of one seller that list one flat are stored as one flat (`offer_duplicate`,
   recalculated at the end of every collecting run): posted twice under the seller's same number, or listed again after
   the earlier listing was removed, with a nearly unchanged description. Both offers stay; the offer list, the filter

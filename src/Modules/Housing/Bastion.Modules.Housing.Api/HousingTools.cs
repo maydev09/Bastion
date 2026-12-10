@@ -61,7 +61,7 @@ public sealed class HousingTools(MarketStatisticsHandler market, ListOffersHandl
 
     [McpServerTool(Name = "housing_get_offer", ReadOnly = true, Idempotent = true, OpenWorld = false, Destructive = false)]
     [Description("Returns one offer by id with everything stored about it: details from its page, description, amenities, "
-        + "change history, monthly cost and the nearest big cities; also a removed offer. costComparison is its value for money: "
+        + "change history, monthly cost, the nearest big cities and the nearest shops, stops, parks and the like; also a removed offer. costComparison is its value for money: "
         + "expectedTotal the expected monthly cost (PLN) from a pricing model of all counted offers (median regression of ln(monthly "
         + "cost) on area, rooms, build year, floor, building type, condition, furnished, seller type, amenities, heating and a "
         + "an incomplete cost, plus location effects), moved by its comparables, the nearest offers the statistics count (at most 20, within farthestKm, up to 25 km) "
@@ -75,7 +75,8 @@ public sealed class HousingTools(MarketStatisticsHandler market, ListOffersHandl
         + "housing_list_offers with comparableTo=<id> lists the comparables. sellerType says who lists it; listings "
         + "are every listing of the same flat by its seller, the first seen first (reason: SameReference when posted twice under "
         + "the seller's same number, SimilarDescription when listed again after an earlier listing was removed), so the first "
-        + "one tells how long the flat has been on the market and the prices show cuts between listings. Null when there is no such offer.")]
+        + "one tells how long the flat has been on the market and the prices show cuts between listings. "
+        + OfferEndpoints.SurroundingsDescription + " Null when there is no such offer.")]
     public Task<OfferListItem?> GetOffer(int id, CancellationToken cancellationToken = default) =>
         offers.Get(id, cancellationToken);
 

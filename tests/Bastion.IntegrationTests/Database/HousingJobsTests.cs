@@ -298,7 +298,7 @@ public class HousingJobsTests
             Assert.That(list!.Jobs.Select(j => j.Name), Is.EqualTo(new[]
             {
                 "ImportNewOffers", "SyncAllOffers", "ReparseOffers", "RawCaptureRetention", "ImportPlaces", "LinkPlaces",
-                "RecalculateDerivedData",
+                "ImportPointsOfInterest", "RecalculateDerivedData",
             }));
             var import = list.Jobs.Single(j => j.Name == "ImportNewOffers");
             Assert.That((import.Every, import.DailyAt), Is.EqualTo(((TimeSpan?)TimeSpan.FromMinutes(10), (TimeOnly?)null)));
