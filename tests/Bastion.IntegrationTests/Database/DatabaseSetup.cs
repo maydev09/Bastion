@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Configurations;
+using DotNet.Testcontainers.Images;
 using DotNet.Testcontainers.Networks;
 using Npgsql;
 using Testcontainers.PostgreSql;
@@ -26,14 +27,24 @@ public sealed partial class DatabaseSetup
     {
         var repo = FindRepositoryRoot();
         var compose = await File.ReadAllTextAsync(Path.Combine(repo, "compose.yaml"));
+        var postgresPassword = Guid.NewGuid().ToString("N");
         var ownerPassword = Guid.NewGuid().ToString("N");
         var appPassword = Guid.NewGuid().ToString("N");
 
+        // The database image of compose.yaml (PostgreSQL with PostGIS, db/Dockerfile), built like scripts/dev-up.sh builds it
+        // and kept, so the next run takes it from Docker's cache.
+        var image = new ImageFromDockerfileBuilder()
+            .WithDockerfileDirectory(Path.Combine(repo, "db"))
+            .WithName(ImageOf(compose, "bastion-db"))
+            .WithCleanUp(false)
+            .Build();
+        await image.CreateAsync();
+
         _network = new NetworkBuilder().Build();
-        _postgres = new PostgreSqlBuilder(ImageOf(compose, "postgres"))
+        _postgres = new PostgreSqlBuilder(image)
             .WithDatabase("bastion")
             .WithUsername("postgres")
-            .WithPassword(Guid.NewGuid().ToString("N"))
+            .WithPassword(postgresPassword)
             .WithNetwork(_network)
             .WithNetworkAliases("db")
             .WithResourceMapping(new FileInfo(Path.Combine(repo, "db/init/01-roles.sh")), "/docker-entrypoint-initdb.d/", fileMode: Executable)
@@ -42,7 +53,7 @@ public sealed partial class DatabaseSetup
             .Build();
         await _postgres.StartAsync();
 
-        await Migrate(repo, compose, ownerPassword);
+        await Migrate(repo, compose, postgresPassword, ownerPassword);
 
         AppConnectionString = ConnectionString("bastion_app", appPassword);
         OwnerConnectionString = ConnectionString("bastion_owner", ownerPassword);
@@ -62,13 +73,15 @@ public sealed partial class DatabaseSetup
         }
     }
 
-    private async Task Migrate(string repo, string compose, string ownerPassword)
+    private async Task Migrate(string repo, string compose, string postgresPassword, string ownerPassword)
     {
         var builder = new ContainerBuilder(ImageOf(compose, "dbmate"))
             .WithNetwork(_network)
             .WithEntrypoint("/bin/sh", "/migrate.sh")
             .WithCommand("up")
             .WithResourceMapping(new FileInfo(Path.Combine(repo, "db/migrate.sh")), "/")
+            .WithResourceMapping(new DirectoryInfo(Path.Combine(repo, "db/migrations")), "/platform/")
+            .WithResourceMapping(Encoding.UTF8.GetBytes(postgresPassword), "/run/secrets/db_postgres_password")
             .WithResourceMapping(Encoding.UTF8.GetBytes(ownerPassword), "/run/secrets/db_owner_password");
 
         var modules = Path.Combine(repo, "src/Modules");

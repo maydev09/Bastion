@@ -142,6 +142,9 @@ Spend effort only on what solves a real problem the maintainer has today
   Create a layer project only when it has code. Use cases are vertical slices in `Application/<UseCase>/`.
 - Application never uses SQL, Dapper, Npgsql or ASP.NET Core; it uses interfaces from
   `Application/Abstractions/`, implemented in `Infrastructure/`.
+- Geometry is PostGIS (docs/adr/0022-postgis-in-own-database-image.md): stored in metres (EPSG:2180), offers' points and
+  what the UI gets stay longitude and latitude. Extensions are enabled only by the platform migrations in `db/migrations`
+  (run as `postgres`); the database image is `db/Dockerfile`.
 - Data access: Dapper with plain SQL in Infrastructure repositories (`IOfferRepository` -> `OfferRepository`);
   no EF Core, no generic `IRepository<T>`.
   Migrations are `.sql` files run by dbmate (with `migrate:down`), one folder and schema per module.
@@ -282,7 +285,7 @@ Update the matching file in the same change that makes it outdated:
 
 - Build: `dotnet build Bastion.slnx`
 - Test: `dotnet test Bastion.slnx` (needs Docker: database tests use Testcontainers)
-- Database: `scripts/dev-up.sh` starts PostgreSQL and applies all migrations (passwords from
+- Database: `scripts/dev-up.sh` builds the database image (PostgreSQL with PostGIS, `db/Dockerfile`), starts it and applies all migrations (passwords from
   the local secret store) and stores the backend's connection string in the .NET user secrets. Migrations: `src/Modules/<Module>/Bastion.Modules.<Module>.Infrastructure/Migrations/`,
   `YYYYMMDDHHMMSS_description.sql` with `-- migrate:up` / `-- migrate:down`; schema = module
   folder in snake_case. Never edit an applied migration.
@@ -306,8 +309,8 @@ Update the matching file in the same change that makes it outdated:
 - Server: `scripts/server-setup.sh` (as root, repository cloned to `/opt/bastion`) installs Docker,
   turns on automatic Debian security updates, creates the encrypted secrets and the `bastion`
   systemd service (`deploy/`). Idempotent; run it again after changes.
-  The server runs the image CI published for the commit checked out in `/opt/bastion`
-  (`ghcr.io/maydev09/bastion:<commit>`): deploy = `sudo deploy/update.sh` (waits for the CI image of the newest
+  The server runs the images CI published for the commit checked out in `/opt/bastion`
+  (`ghcr.io/maydev09/bastion:<commit>` and the database's `ghcr.io/maydev09/bastion-db:<commit>`): deploy = `sudo deploy/update.sh` (waits for the CI image of the newest
   `master`, backs up, fast-forwards, runs `server-setup.sh`, waits until the app answers), rollback =
   `git checkout <commit>` + restart. Run Compose there only through `deploy/compose.sh`.
   Break glass, only while GitHub is down: `scripts/break-glass.sh deploy <user@server>` deploys the local `master`
@@ -315,8 +318,9 @@ Update the matching file in the same change that makes it outdated:
   `scripts/break-glass.sh push` pushes it to GitHub once it works (docs/disaster-recovery.md, D).
 - Backups (ADR 0020): `deploy/backup.sh` dumps the database nightly (`bastion-backup.timer`) and on
   demand (`systemctl start bastion-backup`); `scripts/backup-pull.sh <user@server>` copies the dumps to another machine.
-- Image: `docker build -t bastion .` (frontend, backend and Playwright Firefox in one image, ADR 0011).
+- Image: `docker build -t bastion .` (frontend, backend and Playwright Firefox in one image, ADR 0011); the database's:
+  `docker build -t bastion-db db` (PostgreSQL with PostGIS, ADR 0022; Compose and the tests build it themselves).
 - CI's checks: `scripts/check.sh backend|frontend|api-types` (what each CI job runs; also used by break glass).
 - CI (`.github/workflows/ci.yml`) runs the backend build, migrations on a fresh database and tests, frontend lint, tests and
   build, and fails when the committed OpenAPI document or `schema.ts` is out of date.
-  The `image` job builds the Docker image on pull requests and publishes it on master.
+  The `image` job builds the app's and the database's images on pull requests and publishes them on master.

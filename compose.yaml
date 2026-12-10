@@ -2,7 +2,9 @@ name: bastion
 
 services:
   db:
-    image: postgres:18
+    # PostgreSQL with PostGIS (db/Dockerfile, ADR 0022); built here, published by CI for the server.
+    build: db
+    image: bastion-db
     environment:
       POSTGRES_DB: bastion
       POSTGRES_PASSWORD_FILE: /run/secrets/db_postgres_password
@@ -30,9 +32,11 @@ services:
     entrypoint: ["/bin/sh", "/migrate.sh"]
     command: ["up"]
     secrets:
+      - db_postgres_password
       - db_owner_password
     volumes:
       - ./db/migrate.sh:/migrate.sh:ro
+      - ./db/migrations:/platform:ro
       - ./src/Modules:/modules:ro
     depends_on:
       db:

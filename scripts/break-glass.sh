@@ -20,6 +20,7 @@ server_checkout=/opt/bastion
 # The values CI uses (.github/workflows/ci.yml, job image).
 repository=maydev09/Bastion
 image_name=ghcr.io/maydev09/bastion
+db_image_name=ghcr.io/maydev09/bastion-db
 ruleset_name=protect-master
 
 # Runs on the server: <folder with the sent files> <commit>. The commit gets a ref of its own, so a
@@ -28,7 +29,7 @@ server_deploy=$(cat <<'REMOTE'
 set -euo pipefail
 dir="$1" commit="$2"
 sudo git -C /opt/bastion fetch --quiet "$dir/commit.bundle" "master:refs/deploy/$commit"
-echo "Loading the image..." >&2
+echo "Loading the images..." >&2
 sudo docker load --quiet --input "$dir/image.tar" >/dev/null
 rm -rf "$dir"
 sudo /opt/bastion/deploy/update.sh --local "$commit"
@@ -60,9 +61,10 @@ trap 'exit 1' INT TERM HUP
 deploy() {
   [[ -z "$(git status --porcelain)" ]] ||
     fail "There are uncommitted changes; commit them to master first, or stash them."
-  local commit image
+  local commit image db_image
   commit="$(git rev-parse --verify --quiet master)" || fail "No local master."
   image="$image_name:$commit"
+  db_image="$db_image_name:$commit"
   # GitHub's master as last fetched; the push afterwards needs the local master to contain it.
   git merge-base --is-ancestor origin/master master ||
     fail "GitHub's master has commits the local master lacks; bring them in first: git switch master && git merge origin/master"
@@ -76,21 +78,22 @@ deploy() {
   git archive "$commit" | tar --extract --directory "$temp/copy"
   "$temp/copy/scripts/check.sh" backend frontend api-types
 
-  # 2. The image, as CI's image job builds it.
+  # 2. The images, as CI's image job builds them.
   docker build --tag "$image" \
     --build-arg SOURCE_REVISION="$commit" \
     --build-arg SOURCE_REVISION_DATE="$(git show --no-patch --format=%cI "$commit")" \
     --build-arg PULL_REQUEST_NUMBER="$(git show --no-patch --format=%s "$commit" | sed -nE 's/.*\(#([0-9]+)\)$/\1/p')" \
     --build-arg REPOSITORY_URL="https://github.com/$repository" \
     "$temp/copy"
+  docker build --tag "$db_image" "$temp/copy/db"
 
   # 3. Send the commit and the image to a folder of the SSH user, then deploy them with sudo.
   #    /var/tmp, not /tmp: on Debian /tmp is in memory, too small for the image.
   git bundle create --quiet "$temp/commit.bundle" master
   server_dir="$(ssh "$server" "mktemp -d /var/tmp/bastion-break-glass.XXXXXX")"
   ssh "$server" "cat > $server_dir/commit.bundle" <"$temp/commit.bundle"
-  echo "Sending $image to $server..." >&2
-  docker save "$image" | ssh "$server" "cat > $server_dir/image.tar"
+  echo "Sending $image and $db_image to $server..." >&2
+  docker save "$image" "$db_image" | ssh "$server" "cat > $server_dir/image.tar"
   ssh -t "$server" "bash -c $(printf '%q' "$server_deploy") deploy $(printf '%q ' "$server_dir" "$commit")"
 
   if [[ "$commit" != "$(git rev-parse origin/master)" ]]; then

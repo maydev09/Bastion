@@ -4,7 +4,7 @@ set -euo pipefail
 repo="$(cd "$(dirname "$0")/.." && pwd)"
 source "$repo/scripts/dev-secrets.sh"
 
-docker compose --project-directory "$repo" up --detach --wait db
+docker compose --project-directory "$repo" up --detach --wait --build db
 docker compose --project-directory "$repo" run --rm migrate
 
 dotnet user-secrets set "ConnectionStrings:Bastion" \

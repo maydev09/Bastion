@@ -20,8 +20,9 @@ Both legacy projects already use PostgreSQL and the maintainer knows it well.
   stored as `text` with `CHECK`, not native enums (ADR 0014).
 
 ### Roles (least privilege)
-- `postgres` (superuser): only for the initial setup of the database and roles.
-  Never used by the application or by migrations.
+- `postgres` (superuser): only for the initial setup of the database and roles, and for the
+  platform migrations that enable extensions (ADR 0022). Never used by the application or by
+  module migrations.
 - `bastion_owner`: owns the database objects and the schemas; dbmate runs migrations
   as this role. It cannot log in from the application.
 - `bastion_app`: the application's role. Only `SELECT`, `INSERT`, `UPDATE`, `DELETE`
