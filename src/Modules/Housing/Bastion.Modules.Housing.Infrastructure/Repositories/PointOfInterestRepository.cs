@@ -11,9 +11,8 @@ namespace Bastion.Modules.Housing.Infrastructure.Repositories;
 // longitude and latitude (EPSG:4326) and the nearest point goes back in them.
 public sealed class PointOfInterestRepository(NpgsqlDataSource db) : IPointOfInterestRepository
 {
-    // Rows per INSERT and offers per nearest search: big enough to be quick, small enough for one statement.
+    // Rows per INSERT: big enough to be quick, small enough for one statement.
     private const int InsertBatchSize = 5_000;
-    private const int SearchBatchSize = 500;
 
     // Replacing some 650 000 rows (and the offers' nearest ones with them) takes longer than a command's default 30 s.
     private const int PublishTimeoutSeconds = 30 * 60;
@@ -138,23 +137,17 @@ public sealed class PointOfInterestRepository(NpgsqlDataSource db) : IPointOfInt
         IReadOnlyList<OfferPoint> offers, double maxDistanceM, CancellationToken cancellationToken)
     {
         await using var connection = await db.OpenConnectionAsync(cancellationToken);
-        var nearest = new List<OfferPointOfInterest>();
-        foreach (var batch in offers.Chunk(SearchBatchSize))
-        {
-            var rows = await connection.QueryAsync<(int OfferId, int Category, int PointOfInterestId, int DistanceM, double Latitude, double Longitude)>(
-                new CommandDefinition(FindNearestSql, new
-                {
-                    OfferIds = batch.Select(o => o.OfferId).ToArray(),
-                    Latitudes = batch.Select(o => o.Latitude).ToArray(),
-                    Longitudes = batch.Select(o => o.Longitude).ToArray(),
-                    Categories,
-                    MaxDistanceM = maxDistanceM,
-                }, cancellationToken: cancellationToken));
-            nearest.AddRange(rows.Select(r => new OfferPointOfInterest(
-                r.OfferId, (PointOfInterestCategory)r.Category, r.PointOfInterestId, r.DistanceM, r.Latitude, r.Longitude)));
-        }
-
-        return nearest;
+        var rows = await connection.QueryAsync<(int OfferId, int Category, int PointOfInterestId, int DistanceM, double Latitude, double Longitude)>(
+            new CommandDefinition(FindNearestSql, new
+            {
+                OfferIds = offers.Select(o => o.OfferId).ToArray(),
+                Latitudes = offers.Select(o => o.Latitude).ToArray(),
+                Longitudes = offers.Select(o => o.Longitude).ToArray(),
+                Categories,
+                MaxDistanceM = maxDistanceM,
+            }, cancellationToken: cancellationToken));
+        return rows.Select(r => new OfferPointOfInterest(
+            r.OfferId, (PointOfInterestCategory)r.Category, r.PointOfInterestId, r.DistanceM, r.Latitude, r.Longitude)).ToList();
     }
 
     public async Task SaveNearestAsync(
