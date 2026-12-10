@@ -56,10 +56,11 @@ Spend effort only on what solves a real problem the maintainer has today
   Stack (Vite, React Router, TanStack Query/Table, Base UI + CSS Modules, no Tailwind, API types
   generated from OpenAPI, one container): docs/adr/0011-frontend-stack.md.
   Never edit `src/Web/Shared/api/schema.ts` by hand; regenerate it.
-  Modules build screens from the components in `src/Web/Shared/ui/` and never import Base UI or
-  TanStack Table themselves; colors and spacing are only the tokens in `src/Web/App/global.css`
+  Modules build screens from the components in `src/Web/Shared/ui/` and never import Base UI,
+  TanStack Table, MapLibre or Lucide themselves (maps through `MapView`, icons through `Icon`); colors and spacing are only the tokens in `src/Web/App/global.css`
   (Noctalia palette, each color a `light-dark()` pair; the theme follows the system unless the
-  user picks one in the top bar). A shared component lays out its own parts (e.g. a label above its
+  user picks one in the top bar). The base map is the exception: it keeps the colors of its map style, and what we
+  draw over it uses our tokens. A shared component lays out its own parts (e.g. a label above its
   field) and never relies on its parent's gap; a page only spaces whole components. A list keeps its
   view (page, page size, sort order, filters) in the URL query, so a copied link opens the same view;
   the URL keys are the API's query parameters, and sorting, paging and filtering happen in the backend.

@@ -74,5 +74,18 @@
   },
   "dialog": {
     "close": "Zamknij"
+  },
+  "map": {
+    "title": "Mapa",
+    "loading": "Wczytywanie mapy…",
+    "zoomIn": "Przybliż",
+    "zoomOut": "Oddal",
+    "attribution": "Pokaż lub ukryj źródła mapy",
+    "zoomHelp": "Użyj Ctrl + kółko myszy, aby przybliżyć mapę",
+    "zoomHelpMac": "Użyj ⌘ + kółko myszy, aby przybliżyć mapę",
+    "moveHelpTouch": "Przesuń mapę dwoma palcami",
+    "unavailable": "Nie da się pokazać mapy: przeglądarka nie potrafi jej narysować (potrzebny jest WebGL 2) albo mapa się nie wczytała.",
+    "fullscreenEnter": "Pełny ekran",
+    "fullscreenExit": "Zamknij pełny ekran"
   }
 }

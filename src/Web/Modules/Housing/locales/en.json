@@ -461,7 +461,8 @@
       "source": "Data: © OpenStreetMap contributors, as of {{date}}.",
       "sourceUndated": "Data: © OpenStreetMap contributors.",
       "notImported": "The surroundings appear after the first refresh (the \"Refresh offer surroundings\" job).",
-      "notMeasured": "The surroundings of this offer are not measured yet. They appear after the next recalculation."
+      "notMeasured": "The surroundings of this offer are not measured yet. They appear after the next recalculation.",
+      "offerOnMap": "This offer"
     },
     "selfSufficient": "Everything is here: {{what}}.",
     "tier": {

@@ -129,6 +129,15 @@ describe("OfferDetail", () => {
     );
     expect(row("Cinema")).toHaveTextContent(t("detail.surroundings.none"));
     expect(row("IndustrialWorks")).toHaveTextContent(t("detail.surroundings.near"));
+
+    // The map shows the offer and each nearest place, which opens on OpenStreetMap.
+    expect(
+      await within(surroundings).findByRole("img", { name: t("detail.surroundings.offerOnMap") }),
+    ).toBeInTheDocument();
+    const onMap = within(surroundings).getByRole("link", {
+      name: `${t("detail.surroundings.category.Supermarket")} · Lidl · 300 m`,
+    });
+    expect(onMap).toHaveAttribute("href", "https://www.openstreetmap.org/node/1");
   });
 
   it("says why the statistics leave the offer out and what is usual in its group", async () => {
