@@ -477,7 +477,8 @@
       "source": "Dane: © OpenStreetMap contributors, stan na {{date}}.",
       "sourceUndated": "Dane: © OpenStreetMap contributors.",
       "notImported": "Okolica pojawi się po pierwszym odświeżeniu (zadanie „Odśwież okolicę ofert”).",
-      "notMeasured": "Okolica tej oferty nie jest jeszcze policzona. Pojawi się po najbliższym przeliczeniu."
+      "notMeasured": "Okolica tej oferty nie jest jeszcze policzona. Pojawi się po najbliższym przeliczeniu.",
+      "offerOnMap": "Ta oferta"
     },
     "selfSufficient": "Wszystko na miejscu: {{what}}.",
     "tier": {

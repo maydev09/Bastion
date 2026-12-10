@@ -1,3 +1,23 @@
+import {
+  Beer,
+  BusFront,
+  Clapperboard,
+  Dumbbell,
+  Factory,
+  Hospital,
+  House,
+  Package,
+  Pill,
+  ShoppingCart,
+  Stethoscope,
+  TrainFront,
+  TreeDeciduous,
+  Trees,
+  Utensils,
+  WavesLadder,
+  type LucideIcon,
+} from "lucide-react";
+
 // Small stroke icons drawn on a 16×16 grid; they inherit the text color.
 const paths = {
   first: "M11.5 4 7.5 8l4 4M4.5 4v8",
@@ -37,6 +57,8 @@ const paths = {
   sync: "M3 5.5h10M10.5 3 13 5.5 10.5 8M13 10.5H3M5.5 8 3 10.5 5.5 13",
   globe:
     "M8 14.5a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13ZM1.5 8h13M8 1.5c1.8 1.9 2.5 4.2 2.5 6.5s-.7 4.6-2.5 6.5M8 1.5C6.2 3.4 5.5 5.7 5.5 8s.7 4.6 2.5 6.5",
+  // A big P, as on a parking sign.
+  parking: "M5.5 13.5v-11h3.25a3.25 3.25 0 0 1 0 6.5H5.5",
   pin: "M8 14.5s4.5-4 4.5-8a4.5 4.5 0 0 0-9 0c0 4 4.5 8 4.5 8ZM8 8.25a1.75 1.75 0 1 0 0-3.5 1.75 1.75 0 0 0 0 3.5Z",
   // A push pin: keeps something in its place.
   pushPin: "M6 2.5h4l-.5 4 2 2v1h-7v-1l2-2ZM8 9.5V14",
@@ -56,9 +78,54 @@ const paths = {
   canceled: "M8 14.5a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13ZM3.4 12.6l9.2-9.2",
 };
 
-export type IconName = keyof typeof paths;
+// Places on a map, from Lucide (ISC license): too detailed to draw well on our grid.
+const places = {
+  beer: Beer,
+  bus: BusFront,
+  cinema: Clapperboard,
+  dumbbell: Dumbbell,
+  factory: Factory,
+  hospital: Hospital,
+  home: House,
+  parcel: Package,
+  pill: Pill,
+  cart: ShoppingCart,
+  stethoscope: Stethoscope,
+  train: TrainFront,
+  tree: TreeDeciduous,
+  trees: Trees,
+  utensils: Utensils,
+  pool: WavesLadder,
+} satisfies Record<string, LucideIcon>;
 
-export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
+export type IconName = keyof typeof paths | keyof typeof places;
+
+function isPlace(name: IconName): name is keyof typeof places {
+  return Object.hasOwn(places, name);
+}
+
+// Bold lines read better small on a busy background, e.g. on a map marker.
+export function Icon({
+  name,
+  size = 18,
+  bold = false,
+}: {
+  name: IconName;
+  size?: number;
+  bold?: boolean;
+}) {
+  if (isPlace(name)) {
+    const Place = places[name];
+    // Lucide draws on a 24×24 grid: 2.25 there is our 1.5 on 16×16 (and 3 our 2), so both sets have the same line.
+    return (
+      <Place
+        size={size}
+        strokeWidth={bold ? 3 : 2.25}
+        aria-hidden="true"
+        style={{ display: "block", flexShrink: 0 }}
+      />
+    );
+  }
   return (
     <svg
       viewBox="0 0 16 16"
@@ -66,7 +133,7 @@ export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
       height={size}
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.5"
+      strokeWidth={bold ? 2 : 1.5}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"

@@ -1,0 +1,79 @@
+.map {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 360px;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface-sunken);
+}
+
+/* The map library makes its element position: relative, so the size is set, not taken from inset. */
+.canvas {
+  width: 100%;
+  height: 100%;
+  /* Read by the map for the circle around an approximate point. */
+  color: var(--color-accent);
+}
+
+.top {
+  z-index: 1;
+}
+
+/* Filled markers with a light ring: readable over any part of the map. */
+.center,
+.marker {
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--color-surface-raised);
+  border-radius: 50%;
+  box-shadow: var(--shadow-popup);
+}
+
+.center {
+  width: 38px;
+  height: 38px;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.marker {
+  width: 34px;
+  height: 34px;
+  background: var(--color-text);
+  color: var(--color-surface-raised);
+  text-decoration: none;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--color-highlight);
+    color: var(--color-on-highlight);
+  }
+}
+
+/* Square like a road sign. */
+.sign {
+  border-radius: var(--radius);
+  background: var(--color-map-sign);
+  color: var(--color-on-map);
+}
+
+.nature {
+  background: var(--color-map-nature);
+  color: var(--color-on-map);
+}
+
+.health {
+  background: var(--color-error);
+  color: var(--color-on-error);
+}
+
+.warning {
+  background: var(--color-warning);
+  color: var(--color-surface-raised);
+}
+
+.unavailable {
+  margin: 0;
+  padding: var(--space-4);
+  color: var(--color-muted);
+}

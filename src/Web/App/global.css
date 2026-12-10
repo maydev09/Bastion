@@ -34,6 +34,10 @@
   --color-on-success: light-dark(#f0eff7, #062a1c);
   --color-on-error: light-dark(#f0eff7, #070722);
   --color-info: light-dark(#555e88, #a9aefe); /* secondary */
+  /* Map markers that must read like signs over any map, so stronger than the palette: road-sign blue and green. */
+  --color-map-sign: light-dark(#1d5bbf, #2f6fd6);
+  --color-map-nature: light-dark(#2f7a3a, #3a8f46);
+  --color-on-map: light-dark(#ffffff, #ffffff);
   --color-focus: light-dark(#5058b1, #a9aefe);
   --color-backdrop: light-dark(rgb(41 43 69 / 35%), rgb(3 3 15 / 65%)); /* behind a dialog */
   --shadow-popup:

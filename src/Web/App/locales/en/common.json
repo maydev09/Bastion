@@ -74,5 +74,18 @@
   },
   "dialog": {
     "close": "Close"
+  },
+  "map": {
+    "title": "Map",
+    "loading": "Loading the map…",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "attribution": "Show or hide the map's sources",
+    "zoomHelp": "Use Ctrl + scroll to zoom the map",
+    "zoomHelpMac": "Use ⌘ + scroll to zoom the map",
+    "moveHelpTouch": "Use two fingers to move the map",
+    "unavailable": "The map cannot be shown: the browser cannot draw it (it needs WebGL 2) or the map did not load.",
+    "fullscreenEnter": "Full screen",
+    "fullscreenExit": "Exit full screen"
   }
 }
