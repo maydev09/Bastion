@@ -157,9 +157,13 @@ export function describeSchedule(t: TFunction<"housing">, job: JobListItem): str
     : when;
 }
 
-// "10 minut", "4 godziny".
+// "10 minut", "4 godziny", "91 dni".
 function describeInterval(t: TFunction<"housing">, timeSpan: string): string {
   const minutes = Math.round(parseTimeSpan(timeSpan) / 60);
+  if (minutes % 1440 === 0) {
+    return t("jobs.days", { count: minutes / 1440 });
+  }
+
   return minutes % 60 === 0
     ? t("jobs.hours", { count: minutes / 60 })
     : t("jobs.minutes", { count: minutes });

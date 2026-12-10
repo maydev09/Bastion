@@ -9,7 +9,8 @@ using Microsoft.Extensions.Options;
 namespace Bastion.BuildingBlocks.Jobs;
 
 // One runner per module. Rules: the same job never runs twice at the same time, different
-// jobs may run in parallel, no retries, a scheduled run missed while the application was off is skipped.
+// jobs may run in parallel, no retries; a daily run missed while the application was off is skipped, an interval run
+// is counted from the last run in the database (IntervalSchedule).
 public sealed partial class JobRunner(
     string schema,
     IReadOnlyList<JobDefinition> jobs,
@@ -22,6 +23,9 @@ public sealed partial class JobRunner(
     ILogger<JobRunner> logger) : BackgroundService
 {
     private static readonly TimeSpan RetryDelay = TimeSpan.FromMinutes(1);
+
+    // An interval job checks its last run at least this often; Task.Delay also takes no more than about 49 days.
+    private static readonly TimeSpan MaxIntervalWait = TimeSpan.FromDays(1);
 
     private readonly Channel<JobRun> _queue = Channel.CreateUnbounded<JobRun>();
     private readonly SemaphoreSlim _lock = new(1, 1);
@@ -97,8 +101,7 @@ public sealed partial class JobRunner(
                 }
                 else if (schedule.Every is { } every)
                 {
-                    running.Add(ScheduleAsync(
-                        job.Name, now => IntervalSchedule.NextRun(now, every, schedule.From, schedule.Until, timeZone), stoppingToken));
+                    running.Add(ScheduleIntervalAsync(job.Name, startedAt, every, schedule.From, schedule.Until, timeZone, stoppingToken));
                 }
             }
         }
@@ -181,6 +184,51 @@ public sealed partial class JobRunner(
             catch (Exception e)
             {
                 LogScheduleFailed(logger, e, schema, job);
+            }
+        }
+    }
+
+    // Reads the last run again after every wait, so a manual run, a restart or a run that is still working moves the next one.
+    private async Task ScheduleIntervalAsync(
+        string job,
+        DateTimeOffset startedAt,
+        TimeSpan every,
+        TimeOnly? from,
+        TimeOnly? until,
+        TimeZoneInfo timeZone,
+        CancellationToken stoppingToken)
+    {
+        while (true)
+        {
+            try
+            {
+                var last = await runs.LatestAsync(job, stoppingToken);
+                var now = time.GetUtcNow();
+                var wait = IntervalSchedule.NextRun(now, startedAt, last, every, from, until, timeZone) - now;
+                if (wait > TimeSpan.Zero)
+                {
+                    await Task.Delay(wait < MaxIntervalWait ? wait : MaxIntervalWait, time, stoppingToken);
+                    continue;
+                }
+
+                await QueueAsync(job, JobTrigger.Schedule, stoppingToken);
+            }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+            {
+                return;
+            }
+            catch (Exception e)
+            {
+                // The database may not be ready yet, or be briefly down.
+                LogIntervalScheduleFailed(logger, e, schema, job);
+                try
+                {
+                    await Task.Delay(RetryDelay, time, stoppingToken);
+                }
+                catch (OperationCanceledException)
+                {
+                    return;
+                }
             }
         }
     }
@@ -297,6 +345,9 @@ public sealed partial class JobRunner(
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Scheduled run of job {Schema}/{Job} could not be queued; next try at the next scheduled time")]
     private static partial void LogScheduleFailed(ILogger logger, Exception exception, string schema, string job);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Schedule of job {Schema}/{Job} could not read its last run or queue a run; retrying in a minute")]
+    private static partial void LogIntervalScheduleFailed(ILogger logger, Exception exception, string schema, string job);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Unfinished runs of {Schema} could not be marked interrupted; retrying in a minute")]
     private static partial void LogMarkInterruptedFailed(ILogger logger, Exception exception, string schema);
