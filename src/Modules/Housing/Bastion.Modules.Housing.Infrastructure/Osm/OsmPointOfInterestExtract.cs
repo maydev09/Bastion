@@ -15,7 +15,7 @@ public sealed partial class OsmPointOfInterestExtract(
     public int SkippedCount { get; private set; }
 
     // An object that cannot be read is skipped and logged; osmium failing midway ends the reading.
-    public async IAsyncEnumerable<PointOfInterest> ReadAsync([EnumeratorCancellation] CancellationToken cancellationToken)
+    public async IAsyncEnumerable<ParsedPointOfInterest> ReadAsync([EnumeratorCancellation] CancellationToken cancellationToken)
     {
         string[] export = ["export", filtered, "-f", "geojsonseq", "--geometry-types=point,polygon", "-a", "type,id", "-o", "-"];
         await using var lines = osmium.ReadLinesAsync(export, cancellationToken).GetAsyncEnumerator(cancellationToken);
@@ -52,7 +52,7 @@ public sealed partial class OsmPointOfInterestExtract(
         }
     }
 
-    private PointOfInterest? ReadPoint(string line)
+    private ParsedPointOfInterest? ReadPoint(string line)
     {
         try
         {

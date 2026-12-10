@@ -27,18 +27,37 @@ public sealed class DerivedDataService(
         await _lock.WaitAsync(cancellationToken);
         try
         {
-            return new(
-                await costs.RecalculateAllAsync(cancellationToken),
-                await exclusions.RecalculateAllAsync(cancellationToken),
-                await duplicates.RecalculateAllAsync(cancellationToken),
-                await comparisons.RecalculateAllAsync(cancellationToken),
-                await surroundings.RecalculateAllAsync(cancellationToken));
+            return await RecalculateAsync(cancellationToken);
         }
         finally
         {
             _lock.Release();
         }
     }
+
+    // For an import that replaces what the calculations read (the points of interest): replace runs under the same lock
+    // and, when it reports a replacement, everything is recalculated before the lock is released, so no calculation
+    // writes results that point at data being replaced. Null when replace changed nothing.
+    public async Task<DerivedDataResult?> ReplaceAndRecalculateAsync(
+        Func<CancellationToken, Task<bool>> replace, CancellationToken cancellationToken)
+    {
+        await _lock.WaitAsync(cancellationToken);
+        try
+        {
+            return await replace(cancellationToken) ? await RecalculateAsync(cancellationToken) : null;
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
+    private async Task<DerivedDataResult> RecalculateAsync(CancellationToken cancellationToken) => new(
+        await costs.RecalculateAllAsync(cancellationToken),
+        await exclusions.RecalculateAllAsync(cancellationToken),
+        await duplicates.RecalculateAllAsync(cancellationToken),
+        await comparisons.RecalculateAllAsync(cancellationToken),
+        await surroundings.RecalculateAllAsync(cancellationToken));
 
     public void Dispose() => _lock.Dispose();
 }

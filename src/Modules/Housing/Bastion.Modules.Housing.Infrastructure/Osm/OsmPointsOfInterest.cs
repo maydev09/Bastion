@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Bastion.Modules.Housing.Application.Abstractions;
 using Bastion.Modules.Housing.Domain;
 
 namespace Bastion.Modules.Housing.Infrastructure.Osm;
@@ -37,7 +38,7 @@ public static class OsmPointsOfInterest
     // Null when the object is none of ours (osmium also exports the tagged nodes of outlines, e.g. a gate on a forest's
     // edge) or a forest smaller than minForestHectares. A line without a usable geometry throws FormatException.
     // The geometry goes on as osmium wrote it (GeoJSON); the database measures it.
-    public static PointOfInterest? Read(string line, double minForestHectares)
+    public static ParsedPointOfInterest? Read(string line, double minForestHectares)
     {
         using var document = JsonDocument.Parse(line.TrimStart('\x1e'));
         var feature = document.RootElement;
@@ -55,7 +56,7 @@ public static class OsmPointsOfInterest
         }
 
         var element = $"{ReadTag(properties, "@type")}/{properties.GetProperty("@id").GetInt64()}";
-        return new PointOfInterest(category, ReadTag(properties, "name"), element, geometry.GetRawText());
+        return new ParsedPointOfInterest(category, ReadTag(properties, "name"), element, geometry.GetRawText());
     }
 
     // The first rule that matches; an object with several of our tags (a park that is also a forest) gets one category.

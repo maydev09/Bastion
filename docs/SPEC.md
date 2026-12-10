@@ -107,7 +107,7 @@ Replaces the legacy flat offers scraper.
   pool, cinema, bar, restaurant, clinic, hospital, industrial works as a warning) with its distance in a straight line
   from the offer's point, to the edge for an area, and a link to OpenStreetMap; the same comes through the API and MCP.
   The places come from the OpenStreetMap extract of Poland (Geofabrik, ODbL: shown with "© OpenStreetMap contributors",
-  never committed or published), imported by a job every 4 weeks; every collecting run measures new and moved offers.
+  never committed or published), imported by a job every 3 months; every collecting run measures new and moved offers.
   Walking times (a routing engine), a map on the card and filters by distance come later.
 - **Duplicates of one seller:** offers of one seller that list one flat are stored as one flat (`offer_duplicate`,
   recalculated at the end of every collecting run): posted twice under the seller's same number, or listed again after

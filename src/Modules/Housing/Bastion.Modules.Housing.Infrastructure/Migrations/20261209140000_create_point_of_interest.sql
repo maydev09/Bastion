@@ -16,6 +16,20 @@ CREATE TABLE housing.point_of_interest (
 -- distance (geom <-> point) walks only that category's part of the index.
 CREATE INDEX ON housing.point_of_interest USING gist (category, geom);
 
+-- One point of interest's GeoJSON (longitude, latitude) in metres, its outline simplified so that no point moves more than
+-- tolerance_m; NULL when PostGIS cannot read or transform it, so one bad shape skips that point instead of failing the
+-- whole import.
+CREATE FUNCTION housing.read_point_of_interest_geom(geojson text, tolerance_m double precision)
+RETURNS geometry
+LANGUAGE plpgsql STRICT
+AS $$
+BEGIN
+    RETURN ST_SimplifyPreserveTopology(ST_Transform(ST_SetSRID(ST_GeomFromGeoJSON(geojson), 4326), 2180), tolerance_m);
+EXCEPTION WHEN OTHERS THEN
+    RETURN NULL;
+END
+$$;
+
 -- The nearest point of interest of each category to an offer's point (straight line), written for new and moved listed
 -- offers at the end of every collecting run and for all after every import; latitude and longitude: the nearest point
 -- of it (on an area's edge, or the offer's own point inside the area). A category with none within the search radius
@@ -33,5 +47,6 @@ CREATE TABLE housing.offer_point_of_interest (
 CREATE INDEX ON housing.offer_point_of_interest (point_of_interest_id);
 
 -- migrate:down
+DROP FUNCTION housing.read_point_of_interest_geom(text, double precision);
 DROP TABLE housing.offer_point_of_interest;
 DROP TABLE housing.point_of_interest;

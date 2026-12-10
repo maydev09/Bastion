@@ -78,7 +78,7 @@ public class OsmPointOfInterestSourceTests
         var source = CreateSource(new ExtractHandler(HttpStatusCode.OK, Extract));
 
         var fetch = await source.FetchAsync(CancellationToken.None);
-        var points = new List<PointOfInterest>();
+        var points = new List<ParsedPointOfInterest>();
         await using (var extract = fetch.Extract!)
         {
             await foreach (var point in extract.ReadAsync(CancellationToken.None))
@@ -99,7 +99,7 @@ public class OsmPointOfInterestSourceTests
                 (PointOfInterestCategory.Forest, "Las Testowy", "way/100"),
             }));
             // The forest keeps its whole outline for the database to measure.
-            Assert.That(points.Single(p => p.Category == PointOfInterestCategory.Forest).Geom, Does.Contain("Polygon"));
+            Assert.That(points.Single(p => p.Category == PointOfInterestCategory.Forest).GeoJson, Does.Contain("Polygon"));
             Assert.That(Directory.GetFiles(_directory), Is.Empty, "the extract and osmium's output are deleted");
         });
     }

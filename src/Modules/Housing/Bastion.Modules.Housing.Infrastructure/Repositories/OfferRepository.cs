@@ -406,6 +406,14 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
         RETURNING id
         """;
 
+    // An offer whose point moves loses its surroundings: the next recalculation measures it from the new point.
+    private const string ClearMovedSurroundingsSql = """
+        DELETE FROM housing.offer_point_of_interest p
+        USING housing.offer o
+        WHERE p.offer_id = o.id AND o.source_id = @SourceId AND o.external_id = @ExternalId
+          AND (o.latitude, o.longitude) IS DISTINCT FROM (COALESCE(@Latitude, o.latitude), COALESCE(@Longitude, o.longitude))
+        """;
+
     // Replaces the part of the stored set the page knows (Replaced): the amenities, what the listing offers, or both.
     private const string ReplaceFeaturesSql = """
         DELETE FROM housing.offer_feature WHERE offer_id = @OfferId AND feature = ANY(@Replaced);
@@ -1432,7 +1440,9 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
         var listings = (await results.ReadAsync<FlatListing>()).ToList();
         var nearest = (await results.ReadAsync<NearbyPointOfInterest>()).ToList();
         var import = (await results.ReadAsync<(bool HasPoints, DateTimeOffset? ImportedAt)>()).Single();
-        var surroundings = import.HasPoints ? new OfferSurroundings(import.ImportedAt, nearest) : null;
+        // An offer with no nearest point of interest at all has not been measured yet: within 10 km of any point in Poland
+        // there is always some forest, stop or car park.
+        var surroundings = import.HasPoints ? new OfferSurroundings(import.ImportedAt, nearest.Count > 0, nearest) : null;
         offer = offer with { Features = features, Changes = changes, Listings = listings, Surroundings = surroundings };
         return (await WithNearbyAsync(connection, [offer], cancellationToken))[0];
     }
@@ -1526,6 +1536,17 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
         string[] externalIds = [externalId];
         var before = recordChanges ? await ReadContentAsync(connection, transaction, capture.SourceId, externalIds, cancellationToken) : [];
+        if (details.Latitude is not null || details.Longitude is not null)
+        {
+            await connection.ExecuteAsync(new CommandDefinition(ClearMovedSurroundingsSql, new
+            {
+                SourceId = (int)capture.SourceId,
+                ExternalId = externalId,
+                details.Latitude,
+                details.Longitude,
+            }, transaction, cancellationToken: cancellationToken));
+        }
+
         var offerId = await connection.QuerySingleOrDefaultAsync<int?>(new CommandDefinition(SaveDetailsSql, new
         {
             SourceId = (int)capture.SourceId,

@@ -90,6 +90,7 @@ describe("OfferDetail", () => {
           locationRadiusM: 0,
           surroundings: {
             importedAt: "2026-12-09T04:35:00+00:00",
+            isMeasured: true,
             nearest: [
               {
                 category: "Supermarket",

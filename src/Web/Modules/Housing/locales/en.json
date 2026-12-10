@@ -124,7 +124,7 @@
     },
     "ImportPointsOfInterest": {
       "name": "Refresh offer surroundings",
-      "description": "Downloads the current map of Poland (about 2 GB), picks the shops, stops, parks, forests and other places, then measures the surroundings of every offer anew. Scheduled, it runs once every 4 weeks; started by hand it always downloads anew. Takes a few minutes.",
+      "description": "Downloads the current map of Poland (about 2 GB), picks the shops, stops, parks, forests and other places, then measures the surroundings of every offer anew. Scheduled, it runs once every 3 months; started by hand it always downloads anew. Takes a few minutes.",
       "counts": {
         "pointsOfInterest": "Places",
         "skipped": "Skipped",
@@ -461,7 +461,8 @@
       "approximate": "The offer's point is approximate (within {{km}} km), and so are the distances.",
       "source": "Data: © OpenStreetMap contributors, as of {{date}}.",
       "sourceUndated": "Data: © OpenStreetMap contributors.",
-      "notImported": "The surroundings appear after the first refresh (the \"Refresh offer surroundings\" job)."
+      "notImported": "The surroundings appear after the first refresh (the \"Refresh offer surroundings\" job).",
+      "notMeasured": "The surroundings of this offer are not measured yet. They appear after the next recalculation."
     },
     "selfSufficient": "Everything is here: {{what}}.",
     "tier": {

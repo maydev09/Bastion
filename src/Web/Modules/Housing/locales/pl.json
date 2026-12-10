@@ -130,7 +130,7 @@
     },
     "ImportPointsOfInterest": {
       "name": "Odśwież okolicę ofert",
-      "description": "Pobiera aktualną mapę Polski (ok. 2 GB), wybiera z niej sklepy, przystanki, parki, lasy i inne miejsca, a potem liczy od nowa okolicę wszystkich ofert. Zaplanowane uruchamia się raz na 4 tygodnie; ręcznie zawsze pobiera od nowa. Trwa kilka minut.",
+      "description": "Pobiera aktualną mapę Polski (ok. 2 GB), wybiera z niej sklepy, przystanki, parki, lasy i inne miejsca, a potem liczy od nowa okolicę wszystkich ofert. Zaplanowane uruchamia się raz na kwartał; ręcznie zawsze pobiera od nowa. Trwa kilka minut.",
       "counts": {
         "pointsOfInterest": "Miejsca",
         "skipped": "Pominięte",
@@ -477,7 +477,8 @@
       "approximate": "Punkt oferty jest przybliżony (do {{km}} km), więc odległości też.",
       "source": "Dane: © OpenStreetMap contributors, stan na {{date}}.",
       "sourceUndated": "Dane: © OpenStreetMap contributors.",
-      "notImported": "Okolica pojawi się po pierwszym odświeżeniu (zadanie „Odśwież okolicę ofert”)."
+      "notImported": "Okolica pojawi się po pierwszym odświeżeniu (zadanie „Odśwież okolicę ofert”).",
+      "notMeasured": "Okolica tej oferty nie jest jeszcze policzona. Pojawi się po najbliższym przeliczeniu."
     },
     "selfSufficient": "Wszystko na miejscu: {{what}}.",
     "tier": {

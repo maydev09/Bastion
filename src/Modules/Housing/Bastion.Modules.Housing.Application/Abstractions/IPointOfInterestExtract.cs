@@ -7,7 +7,7 @@ namespace Bastion.Modules.Housing.Application.Abstractions;
 public interface IPointOfInterestExtract : IAsyncDisposable
 {
     // Throws PointOfInterestReadException when reading breaks off; the points read so far must not be used.
-    IAsyncEnumerable<PointOfInterest> ReadAsync(CancellationToken cancellationToken);
+    IAsyncEnumerable<ParsedPointOfInterest> ReadAsync(CancellationToken cancellationToken);
 
     // Objects of our categories that could not be read (no geometry, an odd value); known once ReadAsync has ended.
     int SkippedCount { get; }

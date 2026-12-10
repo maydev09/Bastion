@@ -138,7 +138,10 @@ Its scraping traffic goes through a VPN container (ADR 0019); secrets are encryp
    on again. Until then the normal update refuses to run, so it cannot drop the deployed commit.
    See [docs/disaster-recovery.md](docs/disaster-recovery.md), section D.
 4. **Roll back:** `sudo git checkout <older commit>` and `sudo systemctl restart bastion`; the next
-   update returns to `master`.
+   update returns to `master`. A commit from before the database image with PostGIS (ADR 0022) runs a
+   database without it, which cannot read the stored surroundings (even the nightly backup fails); to go
+   back that far, restore the dump made before the update instead
+   ([docs/disaster-recovery.md](docs/disaster-recovery.md), section A).
 5. **Logs:** `sudo journalctl -u bastion -f`. When a container exits, the whole stack restarts;
    after 3 failed retries it stays stopped. Fix the cause, then
    `sudo systemctl reset-failed bastion && sudo systemctl start bastion`.

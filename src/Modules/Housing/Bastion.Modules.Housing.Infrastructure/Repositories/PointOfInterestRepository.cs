@@ -25,8 +25,6 @@ public sealed class PointOfInterestRepository(NpgsqlDataSource db) : IPointOfInt
         WHERE job = @Job AND status = @Succeeded AND summary->>'pointsOfInterest' IS NOT NULL
         """;
 
-    private const string NewestIdSql = "SELECT max(id) FROM housing.point_of_interest";
-
     // An import loads into this temporary table first, already in metres and simplified (outlines; a point stays as it
     // is), and replaces the stored points only once all of them have come and there are enough. Only this transaction
     // sees it, and it is dropped with the transaction.
@@ -39,11 +37,15 @@ public sealed class PointOfInterestRepository(NpgsqlDataSource db) : IPointOfInt
         ) ON COMMIT DROP
         """;
 
+    // A shape the database cannot read comes back NULL from read_point_of_interest_geom and is left out.
     private const string InsertStagingSql = """
         INSERT INTO point_of_interest_staging (category, name, osm_element, geom)
-        SELECT u.category, u.name, u.osm_element,
-            ST_SimplifyPreserveTopology(ST_Transform(ST_SetSRID(ST_GeomFromGeoJSON(u.geojson), 4326), 2180), @ToleranceM)
-        FROM unnest(@Categories, @Names, @OsmElements, @GeoJsons) AS u (category, name, osm_element, geojson)
+        SELECT r.category, r.name, r.osm_element, r.geom
+        FROM (
+            SELECT u.category, u.name, u.osm_element, housing.read_point_of_interest_geom(u.geojson, @ToleranceM) AS geom
+            FROM unnest(@Categories, @Names, @OsmElements, @GeoJsons) AS u (category, name, osm_element, geojson)
+        ) r
+        WHERE r.geom IS NOT NULL
         """;
 
     // The offers' nearest points of interest go with the old ones (ON DELETE CASCADE); the job measures them again at once.
@@ -53,10 +55,14 @@ public sealed class PointOfInterestRepository(NpgsqlDataSource db) : IPointOfInt
         SELECT category, name, osm_element, geom FROM point_of_interest_staging;
         """;
 
-    private const string OfferPointsSql = """
-        SELECT id AS offer_id, latitude, longitude
-        FROM housing.offer
-        WHERE removed_at IS NULL AND latitude IS NOT NULL AND longitude IS NOT NULL
+    // An offer with nothing of any category within the search radius has no rows either, so it is measured on every run;
+    // that takes milliseconds and hardly happens in Poland.
+    private const string UnmeasuredOfferPointsSql = """
+        SELECT o.id AS offer_id, o.latitude, o.longitude
+        FROM housing.offer o
+        WHERE o.removed_at IS NULL AND o.latitude IS NOT NULL AND o.longitude IS NOT NULL
+          AND NOT EXISTS (SELECT 1 FROM housing.offer_point_of_interest p WHERE p.offer_id = o.id)
+          AND EXISTS (SELECT 1 FROM housing.point_of_interest)
         """;
 
     // For every offer and category the nearest one by the GiST index (geom <-> point walks the index nearest first, so
@@ -77,25 +83,17 @@ public sealed class PointOfInterestRepository(NpgsqlDataSource db) : IPointOfInt
         WHERE n.distance_m <= @MaxDistanceM
         """;
 
+    // Another job may move an offer (which clears its surroundings) or an import replace the points of interest while
+    // the offers are measured: such an offer, or a deleted one, gets no row and is measured again next time.
     private const string SaveNearestSql = """
-        DELETE FROM housing.offer_point_of_interest p
-        WHERE p.offer_id = ANY(@OfferIds)
-          AND NOT EXISTS (SELECT 1 FROM unnest(@NearestOfferIds, @Categories) AS u (offer_id, category)
-                          WHERE u.offer_id = p.offer_id AND u.category = p.category);
-        INSERT INTO housing.offer_point_of_interest AS p (offer_id, category, point_of_interest_id, distance_m, latitude, longitude)
-        SELECT u.*
+        INSERT INTO housing.offer_point_of_interest (offer_id, category, point_of_interest_id, distance_m, latitude, longitude)
+        SELECT u.offer_id, u.category, u.point_of_interest_id, u.distance_m, u.latitude, u.longitude
         FROM unnest(@NearestOfferIds, @Categories, @PointOfInterestIds, @DistancesM, @Latitudes, @Longitudes)
             AS u (offer_id, category, point_of_interest_id, distance_m, latitude, longitude)
-        -- An offer deleted meanwhile, or a point of interest replaced by an import meanwhile, gets no row.
-        WHERE EXISTS (SELECT 1 FROM housing.offer o WHERE o.id = u.offer_id)
-          AND EXISTS (SELECT 1 FROM housing.point_of_interest i WHERE i.id = u.point_of_interest_id)
-        ON CONFLICT (offer_id, category) DO UPDATE SET
-            point_of_interest_id = excluded.point_of_interest_id,
-            distance_m = excluded.distance_m,
-            latitude = excluded.latitude,
-            longitude = excluded.longitude
-        WHERE (p.point_of_interest_id, p.distance_m, p.latitude, p.longitude)
-            IS DISTINCT FROM (excluded.point_of_interest_id, excluded.distance_m, excluded.latitude, excluded.longitude);
+        JOIN unnest(@OfferIds, @OfferLatitudes, @OfferLongitudes) AS m (offer_id, latitude, longitude) ON m.offer_id = u.offer_id
+        JOIN housing.offer o ON o.id = m.offer_id AND o.latitude = m.latitude AND o.longitude = m.longitude
+        WHERE EXISTS (SELECT 1 FROM housing.point_of_interest i WHERE i.id = u.point_of_interest_id)
+        ON CONFLICT (offer_id, category) DO NOTHING
         """;
 
     private static readonly int[] Categories = Enum.GetValues<PointOfInterestCategory>().Select(c => (int)c).ToArray();
@@ -109,51 +107,47 @@ public sealed class PointOfInterestRepository(NpgsqlDataSource db) : IPointOfInt
             cancellationToken: cancellationToken));
     }
 
-    public async Task<int?> GetNewestIdAsync(CancellationToken cancellationToken)
-    {
-        await using var connection = await db.OpenConnectionAsync(cancellationToken);
-        return await connection.ExecuteScalarAsync<int?>(new CommandDefinition(NewestIdSql, cancellationToken: cancellationToken));
-    }
-
-    public async Task<int> ReplaceAsync(
-        IAsyncEnumerable<PointOfInterest> points, int minCount, double simplifyToleranceM, CancellationToken cancellationToken)
+    public async Task<PointOfInterestReplaceResult> ReplaceAsync(
+        IAsyncEnumerable<ParsedPointOfInterest> points, int minCount, double simplifyToleranceM, CancellationToken cancellationToken)
     {
         await using var connection = await db.OpenConnectionAsync(cancellationToken);
         // Without a commit, disposing the transaction rolls it back: too few points, or reading broke off, change nothing.
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
         await connection.ExecuteAsync(new CommandDefinition(CreateStagingSql, transaction: transaction, cancellationToken: cancellationToken));
 
-        var count = 0;
-        var batch = new List<PointOfInterest>(InsertBatchSize);
+        var read = 0;
+        var stored = 0;
+        var batch = new List<ParsedPointOfInterest>(InsertBatchSize);
         await foreach (var point in points.WithCancellation(cancellationToken))
         {
             batch.Add(point);
-            count++;
+            read++;
             if (batch.Count == InsertBatchSize)
             {
-                await InsertStagingAsync(connection, transaction, batch, simplifyToleranceM, cancellationToken);
+                stored += await InsertStagingAsync(connection, transaction, batch, simplifyToleranceM, cancellationToken);
                 batch.Clear();
             }
         }
 
-        await InsertStagingAsync(connection, transaction, batch, simplifyToleranceM, cancellationToken);
-        if (count < minCount)
+        stored += await InsertStagingAsync(connection, transaction, batch, simplifyToleranceM, cancellationToken);
+        var result = new PointOfInterestReplaceResult(stored, read - stored);
+        if (stored < minCount)
         {
-            return count;
+            return result;
         }
 
         await connection.ExecuteAsync(new CommandDefinition(
             PublishSql, transaction: transaction, commandTimeout: PublishTimeoutSeconds, cancellationToken: cancellationToken));
         await transaction.CommitAsync(cancellationToken);
-        return count;
+        return result;
     }
 
-    public async Task<IReadOnlyList<OfferPoint>> ListOfferPointsAsync(CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<OfferPoint>> ListUnmeasuredOfferPointsAsync(CancellationToken cancellationToken)
     {
         await using var connection = await db.OpenConnectionAsync(cancellationToken);
         var rows = await connection.QueryAsync<(int OfferId, decimal Latitude, decimal Longitude)>(
-            new CommandDefinition(OfferPointsSql, cancellationToken: cancellationToken));
-        return rows.Select(r => new OfferPoint(r.OfferId, (double)r.Latitude, (double)r.Longitude)).ToList();
+            new CommandDefinition(UnmeasuredOfferPointsSql, cancellationToken: cancellationToken));
+        return rows.Select(r => new OfferPoint(r.OfferId, r.Latitude, r.Longitude)).ToList();
     }
 
     public async Task<IReadOnlyList<OfferPointOfInterest>> FindNearestAsync(
@@ -180,42 +174,43 @@ public sealed class PointOfInterestRepository(NpgsqlDataSource db) : IPointOfInt
     }
 
     public async Task SaveNearestAsync(
-        IReadOnlyList<int> offerIds, IReadOnlyList<OfferPointOfInterest> nearest, CancellationToken cancellationToken)
+        IReadOnlyList<OfferPoint> offers, IReadOnlyList<OfferPointOfInterest> nearest, CancellationToken cancellationToken)
     {
         await using var connection = await db.OpenConnectionAsync(cancellationToken);
-        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
         await connection.ExecuteAsync(new CommandDefinition(SaveNearestSql, new
         {
-            OfferIds = offerIds.ToArray(),
+            OfferIds = offers.Select(o => o.OfferId).ToArray(),
+            OfferLatitudes = offers.Select(o => o.Latitude).ToArray(),
+            OfferLongitudes = offers.Select(o => o.Longitude).ToArray(),
             NearestOfferIds = nearest.Select(n => n.OfferId).ToArray(),
             Categories = nearest.Select(n => (int)n.Category).ToArray(),
             PointOfInterestIds = nearest.Select(n => n.PointOfInterestId).ToArray(),
             DistancesM = nearest.Select(n => n.DistanceM).ToArray(),
             Latitudes = nearest.Select(n => n.Latitude).ToArray(),
             Longitudes = nearest.Select(n => n.Longitude).ToArray(),
-        }, transaction, cancellationToken: cancellationToken));
-        await transaction.CommitAsync(cancellationToken);
+        }, cancellationToken: cancellationToken));
     }
 
-    private static async Task InsertStagingAsync(
+    // Returns how many of the batch were stored (the rest had a shape the database could not read).
+    private static async Task<int> InsertStagingAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
-        List<PointOfInterest> batch,
+        List<ParsedPointOfInterest> batch,
         double simplifyToleranceM,
         CancellationToken cancellationToken)
     {
         if (batch.Count == 0)
         {
-            return;
+            return 0;
         }
 
-        await connection.ExecuteAsync(new CommandDefinition(InsertStagingSql, new
+        return await connection.ExecuteAsync(new CommandDefinition(InsertStagingSql, new
         {
             ToleranceM = simplifyToleranceM,
             Categories = batch.Select(p => (int)p.Category).ToArray(),
             Names = batch.Select(p => p.Name).ToArray(),
             OsmElements = batch.Select(p => p.OsmElement).ToArray(),
-            GeoJsons = batch.Select(p => p.Geom).ToArray(),
+            GeoJsons = batch.Select(p => p.GeoJson).ToArray(),
         }, transaction, cancellationToken: cancellationToken));
     }
 }

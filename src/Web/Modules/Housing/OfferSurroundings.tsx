@@ -50,6 +50,14 @@ export function OfferSurroundings({ offer: o }: { offer: Offer }) {
     );
   }
 
+  if (!surroundings.isMeasured) {
+    return (
+      <Panel title={t("detail.surroundings.title")} flush>
+        <p className={styles.notice}>{t("detail.surroundings.notMeasured")}</p>
+      </Panel>
+    );
+  }
+
   const nearest = new Map(surroundings.nearest.map((n) => [n.category, n]));
   return (
     <Panel title={t("detail.surroundings.title")} flush>

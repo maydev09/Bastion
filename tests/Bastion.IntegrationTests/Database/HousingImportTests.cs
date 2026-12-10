@@ -58,11 +58,11 @@ public class HousingImportTests
 
     // Around the Warszawa offer point (52.2297, 21.0122): Lidl about 300 m north (0.0027° of latitude), another supermarket
     // 2.2 km north, and a forest whose west edge runs about 198 m east (0.0029° of longitude at 52°N), its far side 2 km away.
-    private static readonly PointOfInterest Lidl = new(
+    private static readonly ParsedPointOfInterest Lidl = new(
         PointOfInterestCategory.Supermarket, "Lidl", "node/1", """{"type":"Point","coordinates":[21.0122,52.2324]}""");
-    private static readonly PointOfInterest FarSupermarket = new(
+    private static readonly ParsedPointOfInterest FarSupermarket = new(
         PointOfInterestCategory.Supermarket, "Far", "node/2", """{"type":"Point","coordinates":[21.0122,52.2500]}""");
-    private static readonly PointOfInterest Forest = new(
+    private static readonly ParsedPointOfInterest Forest = new(
         PointOfInterestCategory.Forest,
         null,
         "way/3",
@@ -214,12 +214,85 @@ public class HousingImportTests
             Assert.That(run.Status, Is.EqualTo(JobRunStatus.Succeeded), run.ErrorCode);
             Assert.That(run.Summary!.Counts["pointsOfInterest"], Is.EqualTo(3));
             Assert.That(card.Surroundings!.ImportedAt, Is.EqualTo(run.FinishedAt).Within(TimeSpan.FromSeconds(1)));
+            Assert.That(card.Surroundings.IsMeasured, Is.True);
             Assert.That(card.Surroundings.Nearest.Select(n => (n.Category, n.Name, n.OsmElement)), Is.EqualTo(new[]
             {
                 (PointOfInterestCategory.Forest, (string?)null, "way/3"),
                 (PointOfInterestCategory.Supermarket, "Lidl", "node/1"),
             }));
             Assert.That(card.Surroundings.Nearest.Select(n => n.DistanceM), Is.EqualTo(new[] { 198, 300 }).Within(2));
+        });
+    }
+
+    [Test]
+    public async Task A_shape_the_database_cannot_read_is_skipped_and_the_rest_imported()
+    {
+        await using var factory = App(WithFakes, FewPointsOfInterest);
+        using var client = factory.CreateClient();
+        _source.Pages = [[Small]];
+        _source.Details["1"] = new ParsedOfferDetails(Latitude: 52.2297m, Longitude: 21.0122m);
+        await RunImport(client);
+        var broken = new ParsedPointOfInterest(PointOfInterestCategory.Park, "Broken", "way/9", """{"type":"Polygon","coordinates":"x"}""");
+        _pointsOfInterest.FetchAsync(Arg.Any<CancellationToken>())
+            .Returns(_ => new PointOfInterestFetchResult(new ListExtract([Lidl, broken, Forest])));
+
+        var run = await JobRuns.Run(client, ImportPointsOfInterest);
+        var card = await GetCardAsync(client);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(run.Status, Is.EqualTo(JobRunStatus.Succeeded), run.ErrorCode);
+            Assert.That((run.Summary!.Counts["pointsOfInterest"], run.Summary.Counts["skipped"]), Is.EqualTo((2L, 1L)));
+            Assert.That(card.Surroundings!.Nearest.Select(n => n.Name), Does.Contain("Lidl"));
+        });
+    }
+
+    [Test]
+    public async Task Offer_without_measured_surroundings_says_so_instead_of_nothing_nearby()
+    {
+        await using var factory = App(WithFakes, FewPointsOfInterest);
+        using var client = factory.CreateClient();
+        await JobRuns.Run(client, ImportPointsOfInterest);
+        // No details yet, so no point to measure from.
+        _source.Pages = [[Small]];
+
+        await RunImport(client);
+        var card = await GetCardAsync(client);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(card.Surroundings!.IsMeasured, Is.False);
+            Assert.That(card.Surroundings.Nearest, Is.Empty);
+        });
+    }
+
+    [Test]
+    public async Task Recalculation_during_an_import_of_points_of_interest_waits_for_it()
+    {
+        await using var factory = App(WithFakes, FewPointsOfInterest);
+        using var client = factory.CreateClient();
+        _source.Pages = [[Small]];
+        _source.Details["1"] = new ParsedOfferDetails(Latitude: 52.2297m, Longitude: 21.0122m);
+        await RunImport(client);
+        await JobRuns.Run(client, ImportPointsOfInterest);
+        var extract = new HeldExtract([Lidl, FarSupermarket, Forest]);
+        _pointsOfInterest.FetchAsync(Arg.Any<CancellationToken>()).Returns(_ => new PointOfInterestFetchResult(extract));
+
+        var import = await JobRuns.Start(client, ImportPointsOfInterest);
+        await extract.Held.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        var recalculation = await JobRuns.Start(client, RecalculateDerivedData);
+        await Task.Delay(500);
+        var waiting = await client.GetFromJsonAsync<LatestJobRun>($"{RecalculateDerivedData}/runs/latest", Json);
+        extract.Release.SetResult();
+        var imported = await JobRuns.WaitForFinish(client, ImportPointsOfInterest, import.Id);
+        var recalculated = await JobRuns.WaitForFinish(client, RecalculateDerivedData, recalculation.Id);
+        var card = await GetCardAsync(client);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(waiting!.Run!.FinishedAt, Is.Null, "the recalculation waits while the import holds the lock");
+            Assert.That((imported.Status, recalculated.Status), Is.EqualTo((JobRunStatus.Succeeded, JobRunStatus.Succeeded)));
+            Assert.That(card.Surroundings!.Nearest.Select(n => n.Name), Does.Contain("Lidl"));
         });
     }
 
@@ -236,6 +309,26 @@ public class HousingImportTests
         var card = await GetCardAsync(client);
 
         Assert.That(card.Surroundings!.Nearest.Select(n => n.Name), Does.Contain("Lidl"));
+    }
+
+    [Test]
+    public async Task Offer_whose_point_moves_is_measured_again_from_the_new_point()
+    {
+        await using var factory = App(WithFakes, FewPointsOfInterest);
+        using var client = factory.CreateClient();
+        _source.Pages = [[Small]];
+        _source.Details["1"] = new ParsedOfferDetails(Latitude: 52.2297m, Longitude: 21.0122m);
+        await RunImport(client);
+        await JobRuns.Run(client, ImportPointsOfInterest);
+
+        // The details are due again and put the offer next to the far supermarket.
+        _source.Details["1"] = new ParsedOfferDetails(Latitude: 52.2500m, Longitude: 21.0122m);
+        await Sql("DELETE FROM housing.offer_detail_fetch");
+        await RunImport(client);
+        var card = await GetCardAsync(client);
+
+        var supermarket = card.Surroundings!.Nearest.Single(n => n.Category == PointOfInterestCategory.Supermarket);
+        Assert.That((supermarket.Name, supermarket.DistanceM), Is.EqualTo(("Far", 0)));
     }
 
     [TestCase(ExtractProblem.DownloadFails, OsmPointOfInterestSource.Unavailable)]
@@ -2477,11 +2570,11 @@ public class HousingImportTests
     }
 
     // An extract that gives these points; with BreaksOffAfterPoints reading then fails, as when osmium stops midway.
-    private sealed class ListExtract(IReadOnlyList<PointOfInterest> points, bool BreaksOffAfterPoints = false) : IPointOfInterestExtract
+    private sealed class ListExtract(IReadOnlyList<ParsedPointOfInterest> points, bool BreaksOffAfterPoints = false) : IPointOfInterestExtract
     {
         public int SkippedCount => 0;
 
-        public async IAsyncEnumerable<PointOfInterest> ReadAsync([EnumeratorCancellation] CancellationToken cancellationToken)
+        public async IAsyncEnumerable<ParsedPointOfInterest> ReadAsync([EnumeratorCancellation] CancellationToken cancellationToken)
         {
             foreach (var point in points)
             {
@@ -2494,6 +2587,29 @@ public class HousingImportTests
                 throw new PointOfInterestReadException(
                     new Failure(OsmPointOfInterestSource.Failed, "osmium export ended with exit code 1", FailureKind.Failed));
             }
+        }
+
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
+
+    // An extract that stops after its points until released, so a test can do something while an import is in the middle.
+    private sealed class HeldExtract(IReadOnlyList<ParsedPointOfInterest> points) : IPointOfInterestExtract
+    {
+        public TaskCompletionSource Held { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public int SkippedCount => 0;
+
+        public async IAsyncEnumerable<ParsedPointOfInterest> ReadAsync([EnumeratorCancellation] CancellationToken cancellationToken)
+        {
+            foreach (var point in points)
+            {
+                yield return point;
+            }
+
+            Held.SetResult();
+            await Release.Task.WaitAsync(cancellationToken);
         }
 
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;

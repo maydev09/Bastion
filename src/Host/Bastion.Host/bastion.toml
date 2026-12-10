@@ -39,7 +39,7 @@ RetentionDays = 30
 [Modules.Housing.Jobs.ImportPointsOfInterest]
 DailyAt = "04:30"
 ExtractUrl = "https://download.geofabrik.de/europe/poland-latest.osm.pbf"
-MaxAgeDays = 28
+MaxAgeDays = 91
 DownloadTimeoutMinutes = 120
 MinPointsOfInterest = 100000  # fewer means a broken extract (about 600 000 in December 2026); the stored ones stay
 MinForestHectares = 10        # forests come in pieces (median 0.5 ha); 10 ha keeps 92% of the forest area

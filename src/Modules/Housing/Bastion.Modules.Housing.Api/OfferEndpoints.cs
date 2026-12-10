@@ -21,9 +21,12 @@ public static class OfferEndpoints
         + "ParcelLocker: InPost only, TransitStop: bus or tram, RailStation: train or metro, Pharmacy, Gym, SwimmingPool: open to the "
         + "public, Park, Forest: 10 ha or more, Cinema, Bar, Restaurant, Clinic, Hospital, Parking: public, IndustrialWorks), the "
         + "nearest first; distanceM is in a straight line (not a walking route) from the offer's point to the nearest point of it, "
-        + "the edge for an area (outline points every 100 m); the offer's point may be off by locationRadiusM. A category with none "
-        + "within 10 km is missing. Data: © OpenStreetMap contributors as imported at surroundings.importedAt, every 4 weeks; "
-        + "osmElement opens at https://www.openstreetmap.org/{osmElement}. surroundings is null before the first import.";
+        + "the edge for an area (its outline simplified to within 10 m); the offer's point may be off by locationRadiusM. A category with none "
+        + "within 10 km is missing. Data: © OpenStreetMap contributors as imported at surroundings.importedAt, every 3 months; "
+        + "osmElement opens at https://www.openstreetmap.org/{osmElement}. surroundings is null before the first import; "
+        + "surroundings.isMeasured is false while the offer has not been measured yet (removed before the first import, or "
+        + "during the minutes after an import while all offers are measured again): then nearest is empty and says nothing "
+        + "about what is near.";
 
     public static void Map(IEndpointRouteBuilder app)
     {

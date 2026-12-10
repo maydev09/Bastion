@@ -3,7 +3,7 @@ using Bastion.Modules.Housing.Application.ImportPointsOfInterest;
 
 namespace Bastion.Modules.Housing.Infrastructure.Jobs;
 
-// Scheduled daily, but imports only when the newest import is older than MaxAgeDays (a schedule "every 4 weeks" would
+// Scheduled daily, but imports only when the newest import is older than MaxAgeDays (a schedule "every 3 months" would
 // start again with every deploy); started by hand it always imports.
 public sealed class ImportPointsOfInterestJob(ImportPointsOfInterestHandler handler) : IJob
 {

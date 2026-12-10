@@ -34,28 +34,38 @@ public sealed class ImportPointsOfInterestHandler(
 
         await using (extract)
         {
-            int count;
+            // The replacement and the measuring of every offer happen under the derived data's lock: a collecting run that
+            // ends meanwhile waits instead of saving nearest points that are being replaced.
+            var replaced = new PointOfInterestReplaceResult(0, 0);
+            DerivedDataResult? derived;
             try
             {
-                count = await repository.ReplaceAsync(
-                    extract.ReadAsync(cancellationToken), settings.MinPointsOfInterest, settings.SimplifyToleranceM, cancellationToken);
+                derived = await derivedData.ReplaceAndRecalculateAsync(
+                    async token =>
+                    {
+                        replaced = await repository.ReplaceAsync(
+                            extract.ReadAsync(token), settings.MinPointsOfInterest, settings.SimplifyToleranceM, token);
+                        return replaced.StoredCount >= settings.MinPointsOfInterest;
+                    },
+                    cancellationToken);
             }
             catch (PointOfInterestReadException e)
             {
                 return new ImportPointsOfInterestOutcome(null, e.Failure);
             }
 
-            if (count < settings.MinPointsOfInterest)
+            if (derived is null)
             {
                 return new ImportPointsOfInterestOutcome(null, new Failure(
                     Incomplete,
-                    $"The extract gave {count} points of interest, fewer than {settings.MinPointsOfInterest}",
+                    $"The extract gave {replaced.StoredCount} points of interest, fewer than {settings.MinPointsOfInterest}",
                     FailureKind.Failed));
             }
 
-            var derived = await derivedData.RecalculateAllAsync(cancellationToken);
             return new ImportPointsOfInterestOutcome(
-                new ImportPointsOfInterestResult(false, count, extract.SkippedCount, derived.Surroundings.OfferCount), null);
+                new ImportPointsOfInterestResult(
+                    false, replaced.StoredCount, extract.SkippedCount + replaced.SkippedCount, derived.Surroundings.OfferCount),
+                null);
         }
     }
 }
