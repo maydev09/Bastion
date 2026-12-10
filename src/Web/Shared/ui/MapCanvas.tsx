@@ -12,7 +12,7 @@ import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import { useEffect, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
-import { useColorScheme } from "../useColorScheme";
+import { readColorScheme, useColorScheme, type ColorScheme } from "../useColorScheme";
 import { Icon } from "./Icon";
 import type { MapPoint, MapViewProps } from "./MapView";
 import styles from "./MapView.module.css";
@@ -48,10 +48,15 @@ export default function MapCanvas({ center, centerLabel, radiusM, markers }: Map
     return element;
   }, []);
   const markerElements = useMemo(() => markers.map(() => document.createElement("div")), [markers]);
+  const mapRef = useRef<MapLibre | null>(null);
+  // The theme the map's style is drawn for. A theme change swaps only the style, so the view and fullscreen stay.
+  const shownSchemeRef = useRef<ColorScheme>("light");
 
   useEffect(() => {
     const container = containerRef.current!;
     const radius = radiusM ?? 0;
+    const scheme = readColorScheme();
+    shownSchemeRef.current = scheme;
     // Throws when the browser cannot draw the map (no WebGL 2); MapView then says so.
     const map = new MapLibre({
       container,
@@ -73,40 +78,43 @@ export default function MapCanvas({ center, centerLabel, radiusM, markers }: Map
         "CooperativeGesturesHandler.MobileHelpText": t("map.moveHelpTouch"),
       },
     });
+    mapRef.current = map;
     const abort = new AbortController();
-    if (scheme === "dark") {
-      map.once("style.load", () => void addPlaces(map, abort.signal));
-    }
+    // Every style, the first one and each after a theme change, starts without our layers.
+    map.on("style.load", () => {
+      if (radius > 0) {
+        // Map layers take no CSS variables; the container's text color is the accent, resolved for the theme.
+        drawRadius(map, center, radius, getComputedStyle(container).color);
+      }
+      if (shownSchemeRef.current === "dark") {
+        void addPlaces(map, abort.signal, () => shownSchemeRef.current === "dark");
+      }
+    });
+    const fullscreen = new FullscreenControl();
+    // In fullscreen there is no page to scroll, so the wheel zooms the map.
+    fullscreen.on("fullscreenstart", () => map.cooperativeGestures.disable());
+    fullscreen.on("fullscreenend", () => map.cooperativeGestures.enable());
     map.addControl(new NavigationControl({ showCompass: false }));
-    map.addControl(new FullscreenControl());
+    map.addControl(fullscreen);
     new Marker({ element: centerElement }).setLngLat(toLngLat(center)).addTo(map);
     markers.forEach((marker, i) => {
       new Marker({ element: markerElements[i] }).setLngLat(toLngLat(marker)).addTo(map);
     });
-    if (radius > 0) {
-      map.on("load", () => {
-        // Map layers take no CSS variables; the container's text color is the accent, resolved for the theme.
-        const color = getComputedStyle(container).color;
-        map.addSource("radius", { type: "geojson", data: drawCircle(center, radius) });
-        map.addLayer({
-          id: "radius",
-          type: "fill",
-          source: "radius",
-          paint: { "fill-color": color, "fill-opacity": 0.12 },
-        });
-        map.addLayer({
-          id: "radius-edge",
-          type: "line",
-          source: "radius",
-          paint: { "line-color": color, "line-width": 1.5, "line-dasharray": [2, 2] },
-        });
-      });
-    }
     return () => {
       abort.abort();
       map.remove();
+      mapRef.current = null;
     };
-  }, [scheme, center, radiusM, markers, centerElement, markerElements, t]);
+  }, [center, radiusM, markers, centerElement, markerElements, t]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (map && shownSchemeRef.current !== scheme) {
+      shownSchemeRef.current = scheme;
+      // Not a diff: a whole new style fires style.load, which adds our layers again.
+      map.setStyle(styleUrls[scheme], { diff: false });
+    }
+  }, [scheme]);
 
   return (
     <>
@@ -138,9 +146,14 @@ export default function MapCanvas({ center, centerLabel, radiusM, markers }: Map
 }
 
 // Liberty's layers of places (shops, stops...), with the label colors of Fiord. Without them the map still works.
-async function addPlaces(map: MapLibre, signal: AbortSignal) {
+// The colors are Fiord's own, not our palette: the base map keeps the colors of its style (AGENTS.md).
+async function addPlaces(map: MapLibre, signal: AbortSignal, isStillWanted: () => boolean) {
   try {
     const liberty: StyleSpecification = await (await fetch(styleUrls.light, { signal })).json();
+    // The theme may have changed back while the request ran.
+    if (!isStillWanted()) {
+      return;
+    }
     for (const layer of liberty.layers) {
       if (layer.type === "symbol" && layer.id.startsWith("poi")) {
         map.addLayer({
@@ -156,6 +169,23 @@ async function addPlaces(map: MapLibre, signal: AbortSignal) {
   } catch {
     // Left without places: the request failed or the map is gone.
   }
+}
+
+// A dashed circle where the real place may lie.
+function drawRadius(map: MapLibre, center: MapPoint, radiusM: number, color: string) {
+  map.addSource("radius", { type: "geojson", data: drawCircle(center, radiusM) });
+  map.addLayer({
+    id: "radius",
+    type: "fill",
+    source: "radius",
+    paint: { "fill-color": color, "fill-opacity": 0.12 },
+  });
+  map.addLayer({
+    id: "radius-edge",
+    type: "line",
+    source: "radius",
+    paint: { "line-color": color, "line-width": 1.5, "line-dasharray": [2, 2] },
+  });
 }
 
 function toLngLat(point: MapPoint): [number, number] {

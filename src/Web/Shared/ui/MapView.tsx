@@ -35,7 +35,11 @@ export function MapView(props: MapViewProps) {
   const { t } = useTranslation();
   return (
     <div className={styles.map}>
-      <ErrorBoundary fallback={<p className={styles.unavailable}>{t("map.unavailable")}</p>}>
+      {/* A new place tries again, e.g. after the map's file failed to load once. */}
+      <ErrorBoundary
+        key={`${props.center.latitude},${props.center.longitude}`}
+        fallback={<p className={styles.unavailable}>{t("map.unavailable")}</p>}
+      >
         <Suspense fallback={<Spinner label={t("map.loading")} />}>
           <MapCanvas {...props} />
         </Suspense>

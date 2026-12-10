@@ -32,7 +32,9 @@ vi.mock("maplibre-gl", () => ({
     }
   },
   NavigationControl: class {},
-  FullscreenControl: class {},
+  FullscreenControl: class {
+    on() {}
+  },
   setWorkerUrl() {},
 }));
 
