@@ -83,14 +83,16 @@ public sealed record OfferListItem
     // Who lists the offer (from its detail page).
     public OfferSellerType? SellerType { get; init; }
 
+    // How the flat is heated (from its detail page): with its own gas or electric heating the tenant usually pays for heating
+    // on top of MonthlyCost.
+    public Heating? Heating { get; init; }
+
     // From BuildingFloors to Features only on the offer card (GetAsync); the list does not show them.
     public int? BuildingFloors { get; init; }
 
     public int? BuildYear { get; init; }
 
     public BuildingType? BuildingType { get; init; }
-
-    public Heating? Heating { get; init; }
 
     public Condition? Condition { get; init; }
 

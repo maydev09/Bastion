@@ -94,7 +94,7 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
         o.area_m2, o.rooms, o.created_at, o.updated_at, o.external_created_at, o.external_updated_at,
         o.place_id, p.name AS place_name, p.kind AS place_kind, p.role AS place_role, p.voivodeship, p.county, p.municipality,
         p.population, p.population_year, p.population_source, o.rent, o.rent_currency, o.furnished,
-        o.deposit, o.deposit_currency, o.available_from, o.floor, o.floor_position, o.seller_type,
+        o.deposit, o.deposit_currency, o.available_from, o.floor, o.floor_position, o.seller_type, o.heating,
         coalesce(dp.name, d.name) AS district, CASE WHEN dp.id IS NOT NULL THEN d.name END AS neighborhood,
         (SELECT (c.changes -> 'price' ->> 0)::numeric
          FROM housing.offer_change c
@@ -300,7 +300,7 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
     private const string GetSql = $"""
         SELECT {OfferColumns},
             o.building_floors,
-            o.build_year, o.building_type, o.heating, o.condition, o.latitude, o.longitude, o.location_radius_m,
+            o.build_year, o.building_type, o.condition, o.latitude, o.longitude, o.location_radius_m,
             o.description, o.window_frame, o.building_material, o.energy_certificate,
             o.rent_to_students, f.fetched_at AS details_fetched_at, {CostColumns}, {ExclusionColumns}, {ComparisonColumns}
         FROM housing.offer o

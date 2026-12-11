@@ -154,6 +154,9 @@ Replaces the legacy flat offers scraper.
   total the description states ("łącznie 2 766 zł miesięcznie + prąd", with its quote; at least the price, not the first
   amount of a sum, not paid once, not per person), never used in the cost or the score: a seller's total often holds
   utilities or a parking space, and letting it win would make an offer that lists them look dearer than a silent one.
+  Every offer in the API and MCP, also on the list, carries the heating the portal states: with its own gas or electric
+  heating the tenant usually pays for heating on top, so such a cost is lower than that of a flat whose rent holds it; the
+  cost stays as it is (the score's pricing model already counts the heating).
   The cost of a listed offer follows the market with every collecting run; a removed offer keeps the cost of the time
   it was listed, so statistics over time compare each offer with its own market. Above the list,
   the typical price, price per m², rent (known rents only: the field or the description), total monthly cost and area of
