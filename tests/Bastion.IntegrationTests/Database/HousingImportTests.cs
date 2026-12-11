@@ -1169,17 +1169,21 @@ public class HousingImportTests
             Flat("3", "Low price, higher fees", 1500m, null),
             Flat("4", "Field above the price", 3000m, 3634m),
             Flat("5", "Czynsz w cenie | 3 pokoje", 8000m, null),
+            Flat("6", "Amounts that disagree", 1500m, null),
         ]];
         _source.Details["1"] = new ParsedOfferDetails(Description: "Koszt wynajmu 1300 zł + 900 zł czynsz z mediami.");
         _source.Details["2"] = new ParsedOfferDetails(RentAmount: 1000m, RentCurrency: Currency.Pln, Description: "1300 zł - czynsz administracyjny, prąd, gaz, internet.");
         _source.Details["3"] = new ParsedOfferDetails(Description: "Kwota najmu odstępne 1500 zł + opłata na rzecz spółdzielni 1530 zł w tym zaliczka na ogrzewanie.");
         _source.Details["4"] = new ParsedOfferDetails(RentAmount: 3634m, RentCurrency: Currency.Pln, Description: "Czynsz najmu: 3000 zł Czynsz administracyjny: 634 zł");
         _source.Details["5"] = new ParsedOfferDetails(Description: "Mieszkanie blisko metra.");
+        _source.Details["6"] = new ParsedOfferDetails(Description: "Czynsz administracyjny 400 zł, od stycznia czynsz do wspólnoty 450 zł. Opłata na rzecz spółdzielni 1600 zł.");
         await RunDetails(client);
 
         var list = (await client.GetFromJsonAsync<PagedResult<OfferListItem>>("/api/housing/offers?sort=TotalCost&direction=Ascending", Json))!.Items;
 
-        Assert.That(list.Select(o => (o.Title, o.MonthlyCost?.Total, o.MonthlyCost?.RentSource)), Is.EqualTo(new (string, decimal?, RentSource?)[]
+        // Amounts below the price that disagree leave the rent unknown; the one above them is no answer.
+        Assert.That(list.Single(o => o.Title == "Amounts that disagree").MonthlyCost?.RentSource, Is.Not.EqualTo(RentSource.Description));
+        Assert.That(list.Where(o => o.Title != "Amounts that disagree").Select(o => (o.Title, o.MonthlyCost?.Total, o.MonthlyCost?.RentSource)), Is.EqualTo(new (string, decimal?, RentSource?)[]
         {
             // The amount with utilities is what the tenant is told to pay, closer than an estimate of the rent alone...
             ("With utilities", 2200m, RentSource.Description),

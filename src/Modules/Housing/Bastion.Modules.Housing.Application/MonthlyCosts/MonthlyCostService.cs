@@ -173,9 +173,15 @@ public sealed class MonthlyCostService(
     // A low price with higher fees ("odstępne 1500 zł + opłata na rzecz spółdzielni 1530 zł", "cena najmu 950 zł, opłaty
     // administracyjne 1 150 zł"): an amount above the price counts only right after its own label, and only when nothing else
     // gives the rent (2026-12-11: of 7 listed offers estimated instead, 4 like these, all scored 97 to 100; the other 3 were a
-    // deposit or a total, read before a label or after a joined one).
+    // deposit or a total, read before a label or after a joined one). Amounts below the price that disagree leave the rent
+    // unknown: an amount above them is no answer.
     private RentInDescription.Mention? PickAmountAbovePrice(IReadOnlyList<RentInDescription.Mention> amounts, decimal price, decimal? areaM2)
     {
+        if (amounts.Any(m => m.Amount < price))
+        {
+            return null;
+        }
+
         var plausible = amounts.Where(m => m.FollowsLabel && m.Amount > price && IsPlausible(m.Amount, price, areaM2)).ToList();
         return plausible.Select(m => m.Amount).Distinct().Count() == 1 ? plausible[0] : null;
     }

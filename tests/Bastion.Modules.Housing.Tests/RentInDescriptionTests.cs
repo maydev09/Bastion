@@ -48,6 +48,7 @@ public class RentInDescriptionTests
     [TestCase("Opłaty miesięczne 1700 zł czynsz najmu 900 zł zaliczka na czynsz do administracji koszty mediów", 900)]
     [TestCase("Opłaty: 3000 zł + 750 zł zaliczka na czynsz administracyjny + prąd", 750)]
     [TestCase("KOSZTY: 2000 PLN czynsz najmu 850 PLN czynsz administracyjny 150 PLN zaliczka na prąd Zainteresowany?", 850)]
+    [TestCase("KOSZTY: 2000 PLN czynsz najmu 850 PLN czynsz administracyjny (w tym: woda, c.o.) 150 PLN zaliczka na prąd Zapraszamy", 850)]
     public void Reads_the_amount_before_the_label_in_a_list_of_amounts_first(string description, decimal amount)
     {
         var reading = RentInDescription.Read(null, description);
@@ -62,6 +63,7 @@ public class RentInDescriptionTests
     [TestCase("2 200 zł plus opłaty administracyjne")]
     [TestCase("Mieszkanie zostało odmalowane w 2024 Czynsz dla spółdzielni zawiera zaliczki na ogrzewanie.")]
     [TestCase("Wolne od 2026 Czynsz administracyjny według rozliczenia.")]
+    [TestCase("Kaucja: 2000 zł Czynsz administracyjny 600 zł zaliczka na prąd wg zużycia")]
     public void The_deposit_the_price_or_a_year_before_the_label_is_no_rent(string description)
     {
         var reading = RentInDescription.Read(null, description);
@@ -190,6 +192,7 @@ public class RentInDescriptionTests
     [TestCase("Opłaty eksploatacyjne (media + Wi-Fi): 500 zł", 500)]
     [TestCase("czynsz administracyjny 1300 zł - ryczałt z mediami", 1300)]
     [TestCase("Opłaty dodatkowe: 1.500 zł - zaliczka na czynsz administracyjny, prąd, Internet Kaucja: 6.500 zł", 1500)]
+    [TestCase("Cena 2500 zł + opłaty 200 zł za prąd i internet", 200)]
     public void Reads_an_amount_with_utilities_apart(string description, decimal expected)
     {
         var reading = RentInDescription.Read(null, description);
@@ -204,11 +207,14 @@ public class RentInDescriptionTests
     [TestCase("Cena najmu wraz z czynszem administracyjnym: 4 400 zł miesięcznie.", false)]
     [TestCase("Czynsz najmu: 1 700 zł. Łącznie najem i wskazana opłata administracyjna wynoszą 2 049,28 zł miesięcznie.", false)]
     [TestCase("1700 zł – miesięczny koszt najmu 450 zł – czynsz administracyjny 2000 zł – kaucja zwrotna", false)]
+    [TestCase("1700 zł – miesięczny koszt najmu 450 zł – czynsz administracyjny 2000 zł – Kaucja zwrotna", false)]
+    [TestCase("Opłaty 1200 zł miesięcznie opłaty administracyjne i media 1600zł prąd według zużycia", true)]
+    [TestCase("Cena 1300 zł, czynsz z mediami 2200 zł.", false)]
     public void Tells_whether_the_amount_follows_its_own_label(string description, bool followsLabel)
     {
         var reading = RentInDescription.Read(null, description);
 
-        Assert.That(reading.Amounts[^1].FollowsLabel, Is.EqualTo(followsLabel));
+        Assert.That(reading.Amounts.Concat(reading.AmountsWithUtilities).Last().FollowsLabel, Is.EqualTo(followsLabel));
     }
 
     [Test]
