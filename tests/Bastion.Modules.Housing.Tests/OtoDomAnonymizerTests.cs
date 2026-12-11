@@ -86,6 +86,54 @@ public class OtoDomAnonymizerTests
         });
     }
 
+    [TestCase("Dzwoń 600 100 200 lub pisz")]
+    [TestCase("Dzwoń 600-100-200 lub pisz")]
+    [TestCase("Dzwoń 600100200 lub pisz")]
+    [TestCase("Dzwoń +48 600 100 200 lub pisz")]
+    [TestCase("Dzwoń 0048600100200 lub pisz")]
+    [TestCase("Dzwoń tel.600 100 200 lub pisz")]
+    [TestCase("Dzwoń 600 100 200. Zapraszam")]
+    [TestCase("Dzwoń 600x100x200 lub pisz")]
+    [TestCase("Dzwoń .6.0.0.1.0 .0.2.0.0. lub pisz")]
+    [TestCase("Dzwoń 6- 0-0-1-0-0-2-0-0 lub pisz")]
+    [TestCase("Dzwoń (12) 345 67 89 lub pisz")]
+    [TestCase("Dzwoń 012/423-05-04 lub pisz")]
+    [TestCase("Dzwoń 600*100*200 lub pisz")]
+    [TestCase("Dzwoń 600X100X200 lub pisz")]
+    [TestCase("Dzwoń 600 100 200 / 601 200 300 lub pisz")]
+    [TestCase("Dzwoń 600 100 200 - 601 200 300 lub pisz")]
+    [TestCase("Dzwoń 600_100_200 lub pisz")]
+    [TestCase("Dzwoń 600 - 100 - 200 lub pisz")]
+    [TestCase("Dzwoń 600&nbsp;100&nbsp;200 lub pisz")]
+    [TestCase("Dzwoń +44 7549 771459 lub pisz")]
+    [TestCase("Dzwoń 004917630151566 lub pisz")]
+    public void Masks_a_phone_number_however_it_is_written(string text)
+    {
+        Assert.That(OtoDomAnonymizer.MaskContacts(text, "***"), Does.StartWith("Dzwoń ").And.Contain("***").And.Not.Match(@"\d.*\d"));
+    }
+
+    [TestCase("Czynsz 2 500 zł + 600 zł opłat, kaucja 2.400zł.")]
+    [TestCase("Dostępne od 01.12.2026 - 31.12.2027.")]
+    [TestCase("Konto 12 1020 1026 0000 1202 0012 3456.")]
+    [TestCase("Pokoje 12 m2, 14 m2 i 20 m2, 3 piętro z 10.")]
+    [TestCase("Autobusy 105, 194, 197, 713 i 716.")]
+    [TestCase("Opłaty 2400 + 600 + 50 zł.")]
+    [TestCase("Cena C1-11 - 599 064 zł.")]
+    public void Keeps_prices_dates_and_other_numbers(string text)
+    {
+        Assert.That(OtoDomAnonymizer.MaskContacts(text, "***"), Is.EqualTo(text));
+    }
+
+    // AnonymizeStoredData writes a stored page again only when anonymizing it once more changes it.
+    [TestCase("otodom-listing.html")]
+    public void Anonymizing_a_page_twice_changes_nothing_more(string sample)
+    {
+        var html = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Samples", sample));
+        var once = OtoDomAnonymizer.Anonymize(html, "***");
+
+        Assert.That(OtoDomAnonymizer.Anonymize(once, "***"), Is.EqualTo(once));
+    }
+
     [Test]
     public void Parser_reads_the_same_offers_from_a_masked_page()
     {

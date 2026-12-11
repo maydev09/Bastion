@@ -111,6 +111,17 @@
         "detailPages": "Strony szczegółów"
       }
     },
+    "AnonymizeStoredData": {
+      "name": "Zanonimizuj zapisane dane ponownie",
+      "description": "Maskuje numery telefonów i adresy e-mail, które wcześniejsze reguły przepuściły: w zapisanych stronach oraz w tytułach, opisach i historii zmian ofert. Uruchom po ulepszeniu reguł anonimizacji; zmienia tylko to, co zamaskuje.",
+      "counts": {
+        "pages": "Strony",
+        "anonymizedPages": "Zanonimizowane strony",
+        "failedPages": "Nieudane strony",
+        "anonymizedOffers": "Zanonimizowane oferty",
+        "anonymizedChanges": "Zanonimizowane zmiany"
+      }
+    },
     "ImportPlaces": {
       "name": "Pobierz słownik miejscowości",
       "description": "Pobiera z Wikidata słownik miejscowości: miasto czy wieś, liczba mieszkańców, najbliższe większe miasta. Oferty zostają bez zmian. Trwa minutę lub dwie.",

@@ -68,6 +68,7 @@ const paths = {
   calculator:
     "M3.5 1.5h9v13h-9ZM5.5 4h5v2.5h-5ZM5.5 9h.01M8 9h.01M10.5 9h.01M5.5 11.5h.01M8 11.5h.01M10.5 11.5h.01",
   trash: "M2.5 4h11M6 4V2.5h4V4M4 4l.75 10h6.5L12 4M6.75 6.5v5M9.25 6.5v5",
+  shield: "M8 1.5l5 2v4c0 3-2.2 5.3-5 7-2.8-1.7-5-4-5-7v-4Z",
   flag: "M3.5 14.5V2M3.5 2.5h8.5l-2 3 2 3H3.5",
   // Run states: a ring with what happened inside.
   succeeded: "M8 14.5a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13ZM5.5 8.25l1.75 1.75 3.25-3.5",

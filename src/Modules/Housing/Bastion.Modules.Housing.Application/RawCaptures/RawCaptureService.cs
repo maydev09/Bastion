@@ -39,6 +39,14 @@ public sealed class RawCaptureService(
             : new RawPage(capture.Url, capture.Kind, capture.ContentType, capture.HttpStatus, content);
     }
 
+    // Stores the page again, e.g. masked by newer anonymization rules.
+    public async Task ReplaceAsync(RawCapture capture, byte[] content, CancellationToken cancellationToken)
+    {
+        await files.WriteAsync(capture, content, cancellationToken);
+        // Not canceled once the file is replaced: the row must describe the file on disk.
+        await repository.UpdateContentAsync(capture.Id, content.Length, Convert.ToHexStringLower(SHA256.HashData(content)), CancellationToken.None);
+    }
+
     public async Task<RetentionResult> DeleteExpiredAsync(CancellationToken cancellationToken)
     {
         var firstKeptDay = DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime).AddDays(-retention.Value.RetentionDays);

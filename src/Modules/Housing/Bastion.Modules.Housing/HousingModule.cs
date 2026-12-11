@@ -6,6 +6,7 @@ using Bastion.BuildingBlocks.Scraping;
 using Bastion.Modules.Housing.Api;
 using Bastion.Modules.Housing.Application;
 using Bastion.Modules.Housing.Application.Abstractions;
+using Bastion.Modules.Housing.Application.AnonymizeStoredData;
 using Bastion.Modules.Housing.Application.CostComparisons;
 using Bastion.Modules.Housing.Application.Currencies;
 using Bastion.Modules.Housing.Application.DerivedData;
@@ -145,6 +146,7 @@ public sealed class HousingModule : IModule
         services.AddSingleton<IOfferDuplicateRepository, OfferDuplicateRepository>();
         services.AddSingleton<ICostComparisonRepository, CostComparisonRepository>();
         services.AddSingleton<IPointOfInterestRepository, PointOfInterestRepository>();
+        services.AddSingleton<IOfferTextRepository, OfferTextRepository>();
         services.AddSingleton<IRawCaptureFileStorage, RawCaptureFileStorage>();
         services.AddSingleton<RawCaptureService>();
         // Singletons: DerivedDataService holds the lock that lets one calculation run at a time.
@@ -157,6 +159,7 @@ public sealed class HousingModule : IModule
         services.AddTransient<ImportOffersHandler>();
         services.AddTransient<FetchDetailsHandler>();
         services.AddTransient<ReparseOffersHandler>();
+        services.AddTransient<AnonymizeStoredDataHandler>();
         services.AddTransient<ImportPlacesHandler>();
         services.AddTransient<LinkPlacesHandler>();
         services.AddTransient<ImportPointsOfInterestHandler>();
@@ -172,6 +175,7 @@ public sealed class HousingModule : IModule
             .Add<ImportNewOffersJob>(ImportNewOffersJob.Name)
             .Add<SyncAllOffersJob>(SyncAllOffersJob.Name)
             .Add<ReparseOffersJob>(ReparseOffersJob.Name)
+            .Add<AnonymizeStoredDataJob>(AnonymizeStoredDataJob.Name)
             .Add<RawCaptureRetentionJob>(RawCaptureRetentionJob.Name)
             .Add<ImportPlacesJob>(ImportPlacesJob.Name)
             .Add<LinkPlacesJob>(LinkPlacesJob.Name)
