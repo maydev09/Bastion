@@ -137,7 +137,9 @@ public sealed class MonthlyCostService(
     // The one total the description states that is at least the price (a smaller one is the rent or a part: "opłaty
     // eksploatacyjne łącznie 1200 zł"); several different ones (with and without parking, for one or two persons, two
     // flats in one listing) leave it out. An amount equal to the price is kept: the price then holds the rent already
-    // ("Odstępne: 1700 zł, Czynsz administracyjny: 450 zł, Łącznie: 2150 zł" with 2 150 zł as the price).
+    // ("Odstępne: 1700 zł, Czynsz administracyjny: 450 zł, Łącznie: 2150 zł" with 2 150 zł as the price). Under half the
+    // cost's total it is a part, not the whole, and the price is implausible ("razem 200 zł" for parking with a price of
+    // 1 zł); a price holding the rent is at least half its price plus the rent.
     private static MonthlyCost AddDescriptionTotal(MonthlyCost cost, CostInput offer)
     {
         if (cost.Currency != Currency.Pln || offer.Price is not { } price)
@@ -145,7 +147,9 @@ public sealed class MonthlyCostService(
             return cost;
         }
 
-        var totals = TotalInDescription.Read(offer.Title, offer.Description).Where(t => t.Amount >= price).ToList();
+        var totals = TotalInDescription.Read(offer.Title, offer.Description)
+            .Where(t => t.Amount >= price && t.Amount >= cost.Total / 2)
+            .ToList();
         return totals.Select(t => t.Amount).Distinct().Count() == 1
             ? cost with { DescriptionTotal = totals[0].Amount, DescriptionTotalQuote = totals[0].Quote }
             : cost;

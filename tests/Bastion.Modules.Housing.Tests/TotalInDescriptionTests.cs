@@ -22,6 +22,8 @@ public class TotalInDescriptionTests
     [TestCase("120 zł – zaliczka na gaz Łączna wysokość zaliczek dla dwóch osób: 1100 zł Łączny miesięczny koszt dla dwóch osób: 3070 zł", 3070)]
     [TestCase("Prąd – ok. 80 zł miesięcznie. Łączny koszt miesięczny – ok. 1 930 zł. Kaucja zwrotna – 3 000 zł.", 1930)]
     [TestCase("Łączna suma opłat miesięcznych wynosi 3550 zł. Miejsce w garażu podziemnym dodatkowo płatne 100 zł.", 3550)]
+    [TestCase("Łącznie 3 300 zł miesięcznie + 300 zł za miejsce w garażu (opcjonalnie).", 3300)]
+    [TestCase("Łączna kwota wpłat miesięcznych: 3 000 zł, płatna do 10. dnia miesiąca.", 3000)]
     public void Reads_the_monthly_total(string description, decimal amount)
     {
         var totals = TotalInDescription.Read(null, description);
@@ -36,6 +38,7 @@ public class TotalInDescriptionTests
     [TestCase("Łączny koszt wynajmu z garażem 4500 zł + czynsz administracyjny około 1200 zł.")]
     [TestCase("Kaucja zwrotna: 4 000 zł. Łączna kwota do wpłaty przy rozpoczęciu najmu: 6 400 zł.")]
     [TestCase("Łączne koszty początkowe: 7.060 zł.")]
+    [TestCase("ŁĄCZNIE: 4100 ZŁ + OPŁATY ZA MEDIA I EKSPLOATACJĘ ZA PIERWSZY MIESIĄC.")]
     [TestCase("Dwa miejsca postojowe: 200 zł miesięcznie łącznie Kaucja: 2 700 zł")]
     [TestCase("Całkowity koszt najmu 5000 zł + ok. czynsz (1260 zł) + opłata za zużycie prądu (ok. 180 zł)")]
     [TestCase("Całkowity koszt miesięczny to 2500 zł, dodatkowo płatny czynsz 1200 zł (zawiera zaliczki na wodę).")]

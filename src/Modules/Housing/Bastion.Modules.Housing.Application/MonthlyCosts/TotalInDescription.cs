@@ -45,13 +45,16 @@ public static partial class TotalInDescription
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Total();
 
-    // A sum paid once, not a month: the deposit, the first payment, the notary.
+    // A sum paid once, not a month: the deposit, the payment at the start, the notary, the commission. Not a word that may
+    // name the monthly payments too ("Łączna kwota wpłat miesięcznych", "od pierwszego miesiąca").
     [GeneratedRegex(
-        @"kaucj|depozyt|wpłat|podpisani|początk|pierwsz|notari|prowizj|wynagrodzeni|jednoraz",
+        @"kaucj|depozyt|do\s+wpłaty|wpłat\w*\s+(?:na\s+start|przy|początkow)|podpisani|początkow|pierwsz\w*\s+(?:wpłat|płatnoś)|notari|prowizj|wynagrodzeni|jednoraz",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex DueOnce();
 
-    [GeneratedRegex(@"^\s*(?:do\s+wpłaty|przy\s+podpisaniu|na\s+start|jednorazow)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(
+        @"^\s*(?:do\s+wpłaty|przy\s+podpisaniu|na\s+start|jednorazow)|^[^.;\d]{0,60}za\s+pierwszy\s+miesiąc",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex DueOnceAfter();
 
     // Between the word and the amount: a list's dash or bullet before an item's name ("Całkowity koszt wynajmu: - najem
@@ -69,10 +72,11 @@ public static partial class TotalInDescription
 
     // The amount is the first of a sum, a number or the admin rent added to it: "2500 zł (czynsz najmu) + 675 zł",
     // "5000 zł + ok. czynsz (1260 zł)", "2500 zł/ miesiąc. Do tego 500 zł", "2500 zł, dodatkowo płatny czynsz 1200 zł"
-    // ("dodatkowo" only before the rent: "Miejsce w garażu dodatkowo płatne 100 zł" is an option). Utilities by usage after
-    // a "+" leave the total as it is ("Łącznie: 2 150 zł miesięcznie + opłaty za energię").
+    // ("dodatkowo" only before the rent: "Miejsce w garażu dodatkowo płatne 100 zł" is an option, and so is an amount the
+    // text calls optional: "Łącznie 3 300 zł + 300 zł za garaż (opcjonalnie)"). Utilities by usage after a "+" leave the
+    // total as it is ("Łącznie: 2 150 zł miesięcznie + opłaty za energię").
     [GeneratedRegex(
-        @"^[^;\d+]{0,40}?(?:(?:\+|\bplus\b|\bdo\s+tego\b)\s*(?:(?:ok\.?|około|miesięczn\w*)\s*)*\d|(?:\+|\bplus\b|\bdo\s+tego\b|\bdodatkowo\b)\s*(?:(?:płatn\w*|ok\.?|około|miesięczn\w*|:)\s*)*"
+        @"^[^;\d+]{0,40}?(?:(?:\+|\bplus\b|\bdo\s+tego\b)\s*(?:(?:ok\.?|około|miesięczn\w*)\s*)*\d(?![^.;+]{0,50}(?:opcjonaln|na\s+życzenie|w\s+opcji))|(?:\+|\bplus\b|\bdo\s+tego\b|\bdodatkowo\b)\s*(?:(?:płatn\w*|ok\.?|około|miesięczn\w*|:)\s*)*"
         + @"(?:czynsz|opłat\w*\s+(?:administracyjn|eksploatacyjn|czynszow|(?:do|dla)\s+(?:wspólnot|spółdzielni|administracji)|na\s+rzecz)))",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex FirstOfSum();
