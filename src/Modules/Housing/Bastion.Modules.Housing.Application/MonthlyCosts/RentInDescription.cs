@@ -13,11 +13,18 @@ namespace Bastion.Modules.Housing.Application.MonthlyCosts;
 // number of tenants ("780 zł (1-2 os.)"), unlike one per person ("300 zł/os.").
 public static partial class RentInDescription
 {
-    // Quote: the words around the amount, as the text writes them, so the user can check it.
-    public sealed record Mention(decimal Amount, string Quote);
+    // Quote: the words around the amount, as the text writes them, so the user can check it. FollowsLabel: the amount stands
+    // right after a label of its own ("opłata na rzecz spółdzielni 1530 zł"), not before one, where it may end the previous
+    // item, nor after a label joined to the price ("z czynszem administracyjnym: 4 400 zł", "najem i opłata administracyjna
+    // wynoszą 2 049 zł"), where it is the total, nor before "kaucja" ("czynsz administracyjny 2000 zł – kaucja zwrotna"), where
+    // it may be the deposit.
+    public sealed record Mention(decimal Amount, string Quote, bool FollowsLabel = false);
 
-    // Amounts: every admin rent the text states, in its order; Included: the text says the rent is in the price or there is none.
-    public sealed record Reading(IReadOnlyList<Mention> Amounts, bool Included, string? IncludedQuote);
+    // Amounts: every admin rent the text states, in its order; AmountsWithUtilities: every amount the text gives for the admin
+    // rent together with utilities ("opłaty administracyjne i media 1 600 zł", "900 zł czynsz z mediami"), which the monthly
+    // cost takes only when nothing else gives the rent; Included: the text says the rent is in the price or there is none.
+    public sealed record Reading(
+        IReadOnlyList<Mention> Amounts, IReadOnlyList<Mention> AmountsWithUtilities, bool Included, string? IncludedQuote);
 
     private const int LookAhead = 140;
 
@@ -28,6 +35,7 @@ public static partial class RentInDescription
         // the amount of an item stands before its label, and the one after the label is the next item's.
         var isAmountFirstList = AmountFirstList().IsMatch(text);
         var amounts = new List<Mention>();
+        var amountsWithUtilities = new List<Mention>();
         string? includedQuote = null;
         foreach (Match label in Label().Matches(text))
         {
@@ -38,63 +46,90 @@ public static partial class RentInDescription
                 continue;
             }
 
-            if (isAmountFirstList && ListedAmount().Match(text[Math.Max(0, label.Index - 40)..label.Index]) is { Success: true } listed)
+            var start = Math.Max(0, label.Index - 40);
+            if (isAmountFirstList && ListedAmount().Match(text[start..label.Index]) is { Success: true } listed)
             {
                 // The item runs up to the next amount: "czynsz administracyjny (w tym zaliczki na wszystkie media) 1 000 PLN".
                 var digit = rest.AsSpan().IndexOfAnyInRange('0', '9');
                 var listedItem = digit < 0 ? rest : rest[..digit];
-                if (!PerPerson().IsMatch(listedItem) && !WithUtilities().IsMatch(listedItem) && !WithParking().IsMatch(listedItem)
-                    && !UtilitiesAfterLabel().IsMatch(listedItem) && ReadAmount(listed) is var listedAmount and > 0)
+                if (!PerPerson().IsMatch(listedItem) && !WithParking().IsMatch(listedItem) && ReadAmount(listed) is var listedAmount and > 0)
                 {
-                    var listedStart = Math.Max(0, label.Index - 40) + listed.Index;
-                    amounts.Add(new Mention(listedAmount, Quote(text, listedStart, label.Index + label.Length - listedStart)));
+                    var listedStart = start + listed.Index;
+                    var mention = new Mention(listedAmount, Quote(text, listedStart, label.Index + label.Length - listedStart));
+                    var holdsUtilities = WithUtilities().IsMatch(label.Value + listedItem) || UtilitiesAfterLabel().IsMatch(listedItem);
+                    (holdsUtilities ? amountsWithUtilities : amounts).Add(mention);
                 }
 
                 continue;
             }
 
-            if (AmountAfter().Match(rest) is { Success: true } after)
+            // The words after the amount up to the end of its item ("…700 zł - Zaliczka na prąd" is the next item, not the
+            // rent's). An advance named right after the amount makes it the next item's ("1600 PLN opłaty dla Wspólnoty
+            // Mieszkaniowej 250 PLN zaliczka na prąd"): the rent's amount is then the one before the label. After a colon the
+            // amount is the label's ("Czynsz administracyjny: 1000 zł zaliczka media").
+            var after = AmountAfter().Match(rest);
+            var gap = after.Success ? rest[..after.Groups["whole"].Index] : "";
+            var tail = after.Success ? rest[(after.Index + after.Length)..] : "";
+            tail = tail[..FindItemEnd(tail)];
+            var isNextItemsAdvance = after.Success && AdvanceNamedAfter().IsMatch(tail) && !gap.Contains(':');
+            if (after.Success && !isNextItemsAdvance)
             {
-                // The words up to the amount, and those after it up to the end of its item ("…700 zł - Zaliczka na prąd" is
-                // the next item, not the rent's).
-                var gap = rest[..after.Groups["whole"].Index];
-                var tail = rest[(after.Index + after.Length)..];
-                tail = tail[..FindItemEnd(tail)];
                 if (PerPerson().IsMatch(gap) || PerPerson().IsMatch(tail) || PerM2().IsMatch(tail)
-                    || Utilities().IsMatch(gap) || UtilitiesAfter().IsMatch(tail) || WithUtilities().IsMatch(gap + tail)
-                    || ParkingAfter().IsMatch(tail) || WithParking().IsMatch(gap + tail) || AdvanceNamedAfter().IsMatch(tail))
+                    || ParkingAfter().IsMatch(tail) || WithParking().IsMatch(gap + tail))
                 {
                     continue;
                 }
 
                 var value = ReadAmount(after);
-                var quote = Quote(text, label.Index, label.Length + after.Index + after.Length);
-                if (value == 0)
+                var followsLabel = !JoinedToPrice().IsMatch(label.Value) && !JoinedBefore().IsMatch(text[start..label.Index])
+                    && !DepositAfter().IsMatch(tail);
+                var mention = new Mention(value, Quote(text, label.Index, label.Length + after.Index + after.Length), followsLabel);
+                if (Utilities().IsMatch(gap) || UtilitiesAfter().IsMatch(tail) || WithUtilities().IsMatch(label.Value + gap + tail))
                 {
-                    includedQuote ??= quote;
+                    if (value > 0)
+                    {
+                        amountsWithUtilities.Add(mention);
+                    }
+                }
+                else if (value == 0)
+                {
+                    includedQuote ??= mention.Quote;
                 }
                 else
                 {
-                    amounts.Add(new Mention(value, quote));
+                    amounts.Add(mention);
                 }
 
                 continue;
             }
 
-            // "950 zł czynsz do wspólnoty", "+ 750 czynsz administracyjny": the amount right before the label. Before
-            // "+ czynsz" or "+ opłaty eksploatacyjne" it is the price ("1150 zł + opłata eksploatacyjna"); a year after
-            // "w" or "roku" is a date ("odmalowane w 2024 Czynsz dla spółdzielni…").
-            var start = Math.Max(0, label.Index - 40);
-            var item = rest[..FindItemEnd(rest)];
+            // "950 zł czynsz do wspólnoty", "+ 750 czynsz administracyjny", "900 zł zaliczka na czynsz do administracji": the
+            // amount right before the label. Before "+ czynsz" or "+ opłaty eksploatacyjne" it is the price ("1150 zł + opłata
+            // eksploatacyjna"); a year after "w" or "roku" is a date ("odmalowane w 2024 Czynsz dla spółdzielni…"). After an
+            // advance named after the label the text lists "amount item", so the amount before is the label's even right after
+            // "czynsz najmu" ("2000 PLN czynsz najmu 850 PLN czynsz administracyjny 150 PLN zaliczka na prąd").
+            var labelItem = rest[..FindItemEnd(rest)];
+            var textBefore = text[start..label.Index];
+            var before = AdvanceBefore().Match(textBefore);
+            if (!before.Success && isNextItemsAdvance)
+            {
+                before = AmountOfItemBefore().Match(textBefore);
+            }
+
+            if (!before.Success)
+            {
+                before = AmountBefore().Match(textBefore);
+            }
+
             if (!IsAddedToPrice(text, label)
-                && !WithUtilities().IsMatch(item)
-                && !UtilitiesAfterLabel().IsMatch(item)
-                && !WithParking().IsMatch(item)
-                && AmountBefore().Match(text[start..label.Index]) is { Success: true } before
+                && !WithParking().IsMatch(labelItem)
+                && before.Success
                 && ReadAmount(before) is var amountBefore and > 0
                 && !IsYear(text[start..(start + before.Index)], before, amountBefore))
             {
-                amounts.Add(new Mention(amountBefore, Quote(text, start + before.Index, label.Index + label.Length - start - before.Index)));
+                var mention = new Mention(amountBefore, Quote(text, start + before.Index, label.Index + label.Length - start - before.Index));
+                var holdsUtilities = WithUtilities().IsMatch(label.Value + labelItem) || UtilitiesAfterLabel().IsMatch(labelItem);
+                (holdsUtilities ? amountsWithUtilities : amounts).Add(mention);
             }
         }
 
@@ -103,7 +138,7 @@ public static partial class RentInDescription
             includedQuote = Quote(text, noRent.Index, noRent.Length);
         }
 
-        return new Reading(amounts, includedQuote is not null, includedQuote);
+        return new Reading(amounts, amountsWithUtilities, includedQuote is not null, includedQuote);
     }
 
     // A bare year after a word of a date ("w 2024", "od roku 2019"); "+ 1950 czynsz administracyjny" is an amount.
@@ -150,16 +185,40 @@ public static partial class RentInDescription
     [GeneratedRegex(@"\s+")]
     private static partial Regex Spaces();
 
+    // "czynsz z mediami" is the admin rent with utilities ("1300 zł + 900 zł czynsz z mediami"); "+ opłaty" or "+ zaliczki"
+    // right before an amount is what comes on top of the price ("Czynsz: 3100 PLN + zaliczki: 912 PLN").
     [GeneratedRegex(
-        @"czynsz\w*\s+(?:administracyjn\w*|adm(?:in)?\.(?!\w)|adm\b|eksploatacyjn\w*|(?:do|dla)\s+(?:wspólnoty|spółdzielni(?:\s+mieszkaniowej)?|administracji|sm\b))"
-        + @"|opłat\w*\s+(?:administracyjn\w*|eksploatacyjn\w*|czynszow\w*|(?:do|dla)\s+(?:wspólnoty|spółdzielni(?:\s+mieszkaniowej)?|administracji))"
-        + @"|(?:\+|plus)\s*(?!czynsz\w*\s+najmu)czynsz\w*(?:\s+(?:administracyjn\w*|eksploatacyjn\w*))?",
+        @"czynsz\w*\s+(?:administracyjn\w*|adm(?:in)?\.(?!\w)|adm\b|eksploatacyjn\w*|(?:do|dla)\s+(?:wspólnoty|spółdzielni(?:\s+mieszkaniowej)?|administracji|sm\b)|(?:wraz\s+)?z\s+mediami)"
+        + @"|opłat\w*\s+(?:administracyjn\w*|eksploatacyjn\w*|czynszow\w*|(?:do|dla)\s+(?:wspólnoty|spółdzielni(?:\s+mieszkaniowej)?|administracji)|na\s+rzecz\s+(?:wspólnoty|spółdzielni)(?:\s+mieszkaniowej)?)"
+        + @"|(?:\+|plus)\s*(?!czynsz\w*\s+najmu)czynsz\w*(?:\s+(?:administracyjn\w*|eksploatacyjn\w*))?"
+        + @"|(?:\+|plus)\s*(?:opłat\w*|zaliczk\w*)(?=\s*:?\s*\d)",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Label();
 
-    // What may stand between the label and the amount: "wynosi", "wynoszą", "w wysokości", "w kwocie", "w cenie", a comma, "ok.", "miesięcznie", a short bracket.
+    // A label in the instrumental case is joined to the price: "razem z czynszem administracyjnym", "wraz z opłatami".
+    [GeneratedRegex(@"^(?:czynszem|opłat(?:ami|ą))\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex JoinedToPrice();
+
+    // The label is the second of two items the amount after it sums: "najem i wskazana opłata administracyjna wynoszą".
+    [GeneratedRegex(@"\b(?:najem|najmu|czynsz\w*|cen\w*|odstępne)\s+(?:i|oraz)\s+(?:\p{L}+\s+)?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex JoinedBefore();
+
+    // An amount with its currency right before the label, in a list of "amount item" without dashes.
     [GeneratedRegex(
-        @"^[\s:=\-–—,]*(?:\([^)]{0,40}\)\s*)?(?:wynos\w*|w\s+wysokości|w\s+kwocie|w\s+cenie(?=\s*\d)|to|około|ok\.?|ca\.?|~|aktualnie|obecnie|miesięcznie|mies\.?|:|,|\s|-|–)*"
+        @"(?<![\d.,]\s?)(?<whole>\d{1,3}(?:[ .]\d{3})+|\d+)(?:[,.](?<fraction>\d{1,2}))?\s*(?<currency>zł|zl|pln)\s*$",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex AmountOfItemBefore();
+
+    // The amount of an advance right before the label: "900 zł zaliczka na czynsz do administracji".
+    [GeneratedRegex(
+        @"(?<![\d.,]\s?)(?<whole>\d{1,3}(?:[ .]\d{3})+|\d+)(?:[,.](?<fraction>\d{1,2}))?\s*(?:zł|zl|pln|,-)?\s*(?:[-–—]\s*)?zaliczk\w*\s+(?:na|za)\s+$",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex AdvanceBefore();
+
+    // What may stand between the label and the amount: "wynosi", "wynoszą", "w wysokości", "w kwocie", "w cenie", a comma, "ok.",
+    // "miesięcznie", a short bracket, utilities joined to the label ("opłaty administracyjne i media 1600 zł").
+    [GeneratedRegex(
+        @"^[\s:=\-–—,]*(?:(?:i|oraz|wraz\s+z|z)\s+(?:media|mediami)\b)?[\s:=\-–—,]*(?:\([^)]{0,40}\)\s*)?(?:wynos\w*|w\s+wysokości|w\s+kwocie|w\s+cenie(?=\s*\d)|to|około|ok\.?|ca\.?|~|aktualnie|obecnie|miesięcznie|mies\.?|:|,|\s|-|–)*"
         + @"(?<whole>\d{1,3}(?:[ .]\d{3})+|\d+)(?:[,.](?<fraction>\d{1,2}))?\s*(?:zł|zl|pln|złotych|,-)",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex AmountAfter();
@@ -177,8 +236,12 @@ public static partial class RentInDescription
     private static partial Regex ItemSeparator();
 
     // The text says the admin rent is in the price, or that there is none; never after "nie" ("cena nie obejmuje czynszu").
+    // A bare "czynsz" in or with the price is the admin rent too ("Czynsz w cenie", "1650 zł, w cenie czynsz"), unless an
+    // amount follows ("piwnica w cenie Czynsz: ok 800 zł") or it is the owner's ("cena obejmuje czynsz właściciela").
     [GeneratedRegex(
-        @"(?<!\bnie\s+)(?:w\s+tym|zawiera\w*|obejmuj\w*|wliczon\w*|w\s+cen(?:ie|ę)(?:\s+najmu)?)(?:\s+(?:jest|są|już|również|także|zawart\w*|wliczon\w*))*\s*:?\s*(?:czynsz\s+najmu\s+(?:oraz|i)\s+)?czynsz\w*\s+(?:administracyjn\w*|adm\b|do\s+(?:spółdzielni|wspólnoty)|dla\s+(?:spółdzielni|wspólnoty))"
+        @"\bczynsz\s+(?:(?:jest|już)\s+)*(?:w\s+cenie|(?:wliczon|zawart|uwzględnion)\w*\s+w\s+cen\w*)(?!\s*(?:najmu\s*)?:?\s*\d)"
+        + @"|(?<!\bnie\s+)(?:cen\w*\s+(?:zawiera|obejmuje)|w\s+cenie(?:\s+najmu)?(?:\s+jest)?)\s+(?:już\s+)?czynsz\b(?!\s*(?:najmu|właściciel\w*|dla\s+właściciel\w*|:|\d))"
+        + @"|(?<!\bnie\s+)(?:w\s+tym|zawiera\w*|obejmuj\w*|wliczon\w*|w\s+cen(?:ie|ę)(?:\s+najmu)?)(?:\s+(?:jest|są|już|również|także|zawart\w*|wliczon\w*))*\s*:?\s*(?:czynsz\s+najmu\s+(?:oraz|i)\s+)?czynsz\w*\s+(?:administracyjn\w*|adm\b|do\s+(?:spółdzielni|wspólnoty)|dla\s+(?:spółdzielni|wspólnoty))"
         + @"|bezczynszow\w*|bez\s+(?:dodatkowego\s+)?czynszu|brak\s+(?:dodatkowego\s+)?czynszu|nie\s+ma\s+(?:dodatkowego\s+|żadnego\s+)?czynszu"
         + @"|nie\s+ma\s+(?:dodatkowych\s+|żadnych\s+)?opłat\s+(?:typu\s+czynsz|za\s+zarządzanie|do\s+(?:wspólnoty|spółdzielni))"
         + @"|brak\s+(?:dodatkowych\s+)?opłat\s+(?:administracyjnych|do\s+(?:wspólnoty|spółdzielni))|(?<![\d.,]\s?)0\s*zł\s+(?:czynszu(?!\s+najmu)|opłaty\s+administracyjnej|do\s+wspólnoty)",
@@ -203,10 +266,12 @@ public static partial class RentInDescription
     private static partial Regex ListedAmount();
 
     // Utilities joined to the label of an amount before it, so the amount holds them too: "1200 zł opłaty administracyjne
-    // oraz zaliczka na prąd", "1 000 zł – opłaty administracyjne i media". Not with an amount of their own ("oraz zaliczka
+    // oraz zaliczka na prąd", "1 000 zł – opłaty administracyjne i media", "1.500 zł - zaliczka na czynsz administracyjny,
+    // prąd, Internet". Not with an amount of their own ("oraz zaliczka
     // na prąd (120 zł/os)") or billed by usage ("i prąd wg zużycia"); "z zaliczkami na media" are the building's advances.
     [GeneratedRegex(
-        @"^\s*(?:oraz|i|wraz\s+z|razem\s+z)\s+(?:zaliczk\w*\s+(?:na|za)\s+(?:prąd|energi\w*|gaz\b|internet)|media|prąd|energi\w*\s+elektr|gaz\b|internet)"
+        @"^\s*(?:(?:oraz|i|wraz\s+z|razem\s+z)\s+(?:zaliczk\w*\s+(?:na|za)\s+(?:prąd|energi\w*|gaz\b|internet)|media|prąd|energi\w*\s+elektr|gaz\b|internet)"
+        + @"|,(?:(?!wg|według|zużyci|licznik|osobno|dodatkowo|płatn)[\p{L}.,\s]){0,40}?(?<!\p{L})(?<!zaliczk\w*\s+(?:na|za)\s+)(?:media|prąd|energi\w*\s+elektr|gaz|internet)\b)"
         + @"(?!\s*\(?\s*\d|[^.;]{0,25}(?:wg|według|zużyci|licznik|osobno|dodatkowo|płatn))",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex UtilitiesAfterLabel();
@@ -244,6 +309,12 @@ public static partial class RentInDescription
         @"^[^.;\n]{0,40}(?:/\s*os|(?:za|na|od)\s+(?:każd\w*\s+|jedn\w*\s+)?(?:os[oó]b\w*|os\b)|(?:za|od|na)\s+g[łl]ow\w*|każd\w*\s+os[oó]b\w*)",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex PerPerson();
+
+    // "Kaucja" without an amount of its own right after the amount: the amount may be the deposit's, in a list of "amount -
+    // item" ("czynsz administracyjny 2000 zł – kaucja zwrotna", "+ czynsz 4 000zł kaucja"), or the rent's ("opłaty
+    // administracyjne ok 750 zł - kaucja jednomiesięczna").
+    [GeneratedRegex(@"^\s*[-–—]?\s*(?:kaucj|depozyt)\w*(?![^.;\d]{0,25}\d)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex DepositAfter();
 
     // An amount per m² ("9,42 zł/mkw.") is a rate, not the rent.
     [GeneratedRegex(@"^\s*/\s*(?:m|mkw|m2|m²)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]

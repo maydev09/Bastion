@@ -6,10 +6,14 @@ using Microsoft.Extensions.Options;
 namespace Bastion.Modules.Housing.Application.MonthlyCosts;
 
 // The monthly cost of an offer is its price plus the admin rent, taken in this order (RentSource):
-// the amount the description states, when the rent field is missing, nominal, implausible or lower by a tenth or more (the
+// the amount the description states, when the rent field is missing, nominal, implausible, lower by a tenth or more (the
 // field often holds only the admin part, the text the whole charge: "opłaty eksploatacyjne: ok. 550 zł" with 100 zł in the
-// field); else the rent field when it is plausible; else the description saying the rent is included or none; else a
-// nominal field (0 or 1 zł) counts as no rent; else an estimate from similar offers nearby (RentEstimator).
+// field) or above the price (a total or a typo: 3 634 zł for "czynsz najmu 3000 zł, czynsz administracyjny 634 zł"; a field
+// above the price is right when the text says nothing else: "700 zł odstępne + 850 zł czynsz do wspólnoty"); else the rent
+// field when it is plausible; else the amount the description gives for the rent with utilities ("opłaty administracyjne i
+// media 900 zł": what the tenant is told to pay, closer than an estimate of the rent alone); else an amount above the price
+// right after its label (low price, higher fees); else the description saying the rent is included or none; else a nominal
+// field (0 or 1 zł) counts as no rent; else an estimate from similar offers nearby (RentEstimator).
 // The rent field is never changed. Rates, estimates and amounts read from descriptions are in PLN.
 public sealed class MonthlyCostService(
     IMonthlyCostRepository repository, IOptions<MonthlyCostOptions> options, IOptions<CurrencyRateOptions> currencies, TimeProvider time)
@@ -77,8 +81,8 @@ public sealed class MonthlyCostService(
         decimal? plausible = stated is { } rent && !IsNominal(rent) && IsPlausible(rent, price, offer.AreaM2) ? rent : null;
         var reading = currency == Currency.Pln ? RentInDescription.Read(offer.Title, offer.Description) : null;
         if (reading is not null
-            && PickAmount(reading, price, offer.AreaM2) is { } mention
-            && (plausible is null || mention.Amount >= plausible * DescriptionOverStated))
+            && PickAmount(reading.Amounts, price, offer.AreaM2) is { } mention
+            && (plausible is null || mention.Amount >= plausible * DescriptionOverStated || plausible > price))
         {
             return (CreateCost(offer, mention.Amount, RentSource.Description, price, currency, now, mention.Quote), null);
         }
@@ -91,6 +95,17 @@ public sealed class MonthlyCostService(
         if (reading is null)
         {
             return (null, null);
+        }
+
+        // Never instead of a plausible field: an offer that names its utilities would look dearer than one silent about them.
+        if (PickAmount(reading.AmountsWithUtilities, price, offer.AreaM2) is { } withUtilities)
+        {
+            return (CreateCost(offer, withUtilities.Amount, RentSource.Description, price, currency, now, withUtilities.Quote), null);
+        }
+
+        if (PickAmountAbovePrice([.. reading.Amounts, .. reading.AmountsWithUtilities], price, offer.AreaM2) is { } abovePrice)
+        {
+            return (CreateCost(offer, abovePrice.Amount, RentSource.Description, price, currency, now, abovePrice.Quote), null);
         }
 
         if (reading.Included)
@@ -149,9 +164,19 @@ public sealed class MonthlyCostService(
 
     // The one plausible amount the description states; two different ones leave the rent unknown. An amount as high as the
     // price is a total with the rent ("łącznie 2 310 zł", "czynsz najmu oraz opłata administracyjna wynoszą 2 049,28 zł").
-    private RentInDescription.Mention? PickAmount(RentInDescription.Reading reading, decimal price, decimal? areaM2)
+    private RentInDescription.Mention? PickAmount(IReadOnlyList<RentInDescription.Mention> amounts, decimal price, decimal? areaM2)
     {
-        var plausible = reading.Amounts.Where(m => m.Amount < price && IsPlausible(m.Amount, price, areaM2)).ToList();
+        var plausible = amounts.Where(m => m.Amount < price && IsPlausible(m.Amount, price, areaM2)).ToList();
+        return plausible.Select(m => m.Amount).Distinct().Count() == 1 ? plausible[0] : null;
+    }
+
+    // A low price with higher fees ("odstępne 1500 zł + opłata na rzecz spółdzielni 1530 zł", "cena najmu 950 zł, opłaty
+    // administracyjne 1 150 zł"): an amount above the price counts only right after its own label, and only when nothing else
+    // gives the rent (2026-12-11: of 7 listed offers estimated instead, 4 like these, all scored 97 to 100; the other 3 were a
+    // deposit or a total, read before a label or after a joined one).
+    private RentInDescription.Mention? PickAmountAbovePrice(IReadOnlyList<RentInDescription.Mention> amounts, decimal price, decimal? areaM2)
+    {
+        var plausible = amounts.Where(m => m.FollowsLabel && m.Amount > price && IsPlausible(m.Amount, price, areaM2)).ToList();
         return plausible.Select(m => m.Amount).Distinct().Count() == 1 ? plausible[0] : null;
     }
 
