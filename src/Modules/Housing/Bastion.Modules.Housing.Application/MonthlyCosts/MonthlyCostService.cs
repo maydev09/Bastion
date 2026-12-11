@@ -14,6 +14,7 @@ namespace Bastion.Modules.Housing.Application.MonthlyCosts;
 // media 900 zł": what the tenant is told to pay, closer than an estimate of the rent alone); else an amount above the price
 // right after its label (low price, higher fees); else the description saying the rent is included or none; else a nominal
 // field (0 or 1 zł) counts as no rent; else an estimate from similar offers nearby (RentEstimator).
+// Next to it the cost keeps the monthly total the description states (TotalInDescription), never used in it.
 // The rent field is never changed. Rates, estimates and amounts read from descriptions are in PLN.
 public sealed class MonthlyCostService(
     IMonthlyCostRepository repository, IOptions<MonthlyCostOptions> options, IOptions<CurrencyRateOptions> currencies, TimeProvider time)
@@ -56,7 +57,7 @@ public sealed class MonthlyCostService(
             var (cost, estimate) = CalculateCost(offer, estimator, now);
             if (cost is not null)
             {
-                costs.Add(cost);
+                costs.Add(AddDescriptionTotal(cost, offer));
             }
 
             if (estimate is not null)
@@ -131,6 +132,27 @@ public sealed class MonthlyCostService(
         }
 
         return (CreateCost(offer, rentEstimate, RentSource.Estimated, price, currency, now), estimate);
+    }
+
+    // The one total the description states that is at least the price (a smaller one is the rent or a part: "opłaty
+    // eksploatacyjne łącznie 1200 zł"); several different ones (with and without parking, for one or two persons, two
+    // flats in one listing) leave it out. An amount equal to the price is kept: the price then holds the rent already
+    // ("Odstępne: 1700 zł, Czynsz administracyjny: 450 zł, Łącznie: 2150 zł" with 2 150 zł as the price). Under half the
+    // cost's total it is a part, not the whole, and the price is implausible ("razem 200 zł" for parking with a price of
+    // 1 zł); a price holding the rent is at least half its price plus the rent.
+    private static MonthlyCost AddDescriptionTotal(MonthlyCost cost, CostInput offer)
+    {
+        if (cost.Currency != Currency.Pln || offer.Price is not { } price)
+        {
+            return cost;
+        }
+
+        var totals = TotalInDescription.Read(offer.Title, offer.Description)
+            .Where(t => t.Amount >= price && t.Amount >= cost.Total / 2)
+            .ToList();
+        return totals.Select(t => t.Amount).Distinct().Count() == 1
+            ? cost with { DescriptionTotal = totals[0].Amount, DescriptionTotalQuote = totals[0].Quote }
+            : cost;
     }
 
     private static MonthlyCost CreateCost(

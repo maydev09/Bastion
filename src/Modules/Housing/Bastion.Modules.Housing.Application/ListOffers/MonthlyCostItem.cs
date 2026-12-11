@@ -26,6 +26,13 @@ public sealed record MonthlyCostItem
     // The words of the description the rent was read from (Description, Included).
     public string? RentQuote { get; init; }
 
+    // The monthly total the description states ("Łącznie: 2 766 zł miesięcznie + prąd"), in Currency, and its words. Not
+    // part of Total: the seller's total often holds utilities by usage or a parking space. Null when the description states
+    // none, or several different ones.
+    public decimal? DescriptionTotal { get; init; }
+
+    public string? DescriptionTotalQuote { get; init; }
+
     // When the cost got its current value. Every collecting run calculates the costs of all listed offers again at its end
     // and writes only those that change, so an older time means the cost has not changed since.
     public required DateTimeOffset CalculatedAt { get; init; }

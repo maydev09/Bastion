@@ -46,13 +46,17 @@ public sealed class MonthlyCostRepository(NpgsqlDataSource db) : IMonthlyCostRep
         """;
 
     // Only rows whose values change are written, so a recalculation at the end of every collecting run leaves the rest as
-    // they are (and keeps their calculated_at: when the cost got its current value).
+    // they are (and keeps their calculated_at: when the cost got its current value). A new description total alone keeps
+    // calculated_at too: the cost itself did not change.
     private const string SaveSql = """
         DELETE FROM housing.monthly_cost WHERE offer_id = ANY(@OfferIds) AND NOT offer_id = ANY(@CostOfferIds);
-        INSERT INTO housing.monthly_cost AS c (offer_id, rent, rent_source, certainty, total, currency, rent_quote, calculated_at)
-        SELECT u.offer_id, u.rent, u.rent_source, u.certainty, u.total, u.currency, u.rent_quote, @CalculatedAt
-        FROM unnest(@CostOfferIds, @Rents, @RentSources, @Certainties, @Totals, @Currencies, @RentQuotes)
-            AS u (offer_id, rent, rent_source, certainty, total, currency, rent_quote)
+        INSERT INTO housing.monthly_cost AS c
+            (offer_id, rent, rent_source, certainty, total, currency, rent_quote, description_total, description_total_quote, calculated_at)
+        SELECT u.offer_id, u.rent, u.rent_source, u.certainty, u.total, u.currency, u.rent_quote, u.description_total,
+            u.description_total_quote, @CalculatedAt
+        FROM unnest(@CostOfferIds, @Rents, @RentSources, @Certainties, @Totals, @Currencies, @RentQuotes, @DescriptionTotals,
+                @DescriptionTotalQuotes)
+            AS u (offer_id, rent, rent_source, certainty, total, currency, rent_quote, description_total, description_total_quote)
         -- An offer deleted meanwhile gets no row.
         WHERE EXISTS (SELECT 1 FROM housing.offer o WHERE o.id = u.offer_id)
         ON CONFLICT (offer_id) DO UPDATE SET
@@ -62,9 +66,17 @@ public sealed class MonthlyCostRepository(NpgsqlDataSource db) : IMonthlyCostRep
             total = excluded.total,
             currency = excluded.currency,
             rent_quote = excluded.rent_quote,
-            calculated_at = excluded.calculated_at
-        WHERE (c.rent, c.rent_source, c.certainty, c.total, c.currency, c.rent_quote)
-            IS DISTINCT FROM (excluded.rent, excluded.rent_source, excluded.certainty, excluded.total, excluded.currency, excluded.rent_quote);
+            description_total = excluded.description_total,
+            description_total_quote = excluded.description_total_quote,
+            calculated_at = CASE
+                WHEN (c.rent, c.rent_source, c.certainty, c.total, c.currency, c.rent_quote)
+                    IS DISTINCT FROM (excluded.rent, excluded.rent_source, excluded.certainty, excluded.total, excluded.currency, excluded.rent_quote)
+                THEN excluded.calculated_at
+                ELSE c.calculated_at
+            END
+        WHERE (c.rent, c.rent_source, c.certainty, c.total, c.currency, c.rent_quote, c.description_total, c.description_total_quote)
+            IS DISTINCT FROM (excluded.rent, excluded.rent_source, excluded.certainty, excluded.total, excluded.currency,
+                excluded.rent_quote, excluded.description_total, excluded.description_total_quote);
 
         DELETE FROM housing.rent_estimate WHERE offer_id = ANY(@OfferIds) AND NOT offer_id = ANY(@EstimateOfferIds);
         INSERT INTO housing.rent_estimate AS e
@@ -141,6 +153,8 @@ public sealed class MonthlyCostRepository(NpgsqlDataSource db) : IMonthlyCostRep
             Totals = costs.Select(c => c.Total).ToArray(),
             Currencies = costs.Select(c => (int)c.Currency).ToArray(),
             RentQuotes = costs.Select(c => c.RentQuote).ToArray(),
+            DescriptionTotals = costs.Select(c => c.DescriptionTotal).ToArray(),
+            DescriptionTotalQuotes = costs.Select(c => c.DescriptionTotalQuote).ToArray(),
             EstimateOfferIds = estimates.Select(e => e.OfferId).ToArray(),
             RatesPerM2 = estimates.Select(e => e.RatePerM2).ToArray(),
             Bases = estimates.Select(e => (int?)e.Basis).ToArray(),
