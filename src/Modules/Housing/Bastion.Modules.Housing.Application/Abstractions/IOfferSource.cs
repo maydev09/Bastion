@@ -14,6 +14,9 @@ public interface IOfferSource
 
     RawPage Anonymize(RawPage page);
 
+    // A text read from a page earlier (a title, a description), masked as Anonymize masks it in a page.
+    string AnonymizeText(string text);
+
     // A listing page.
     ParseResult Parse(RawPage page);
 

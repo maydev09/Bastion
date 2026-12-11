@@ -105,6 +105,17 @@
         "detailPages": "Detail pages"
       }
     },
+    "AnonymizeStoredData": {
+      "name": "Anonymize stored data again",
+      "description": "Masks phone numbers and e-mail addresses that the earlier rules missed, in the stored pages and in the offers' titles, descriptions and change history. Run it after the anonymization rules were improved; it changes only what it masks.",
+      "counts": {
+        "pages": "Pages",
+        "anonymizedPages": "Anonymized pages",
+        "failedPages": "Failed pages",
+        "anonymizedOffers": "Anonymized offers",
+        "anonymizedChanges": "Anonymized changes"
+      }
+    },
     "ImportPlaces": {
       "name": "Fetch the place dictionary",
       "description": "Downloads the dictionary of places from Wikidata: town or village, population, the nearest bigger cities. Offers stay as they are. Takes a minute or two.",

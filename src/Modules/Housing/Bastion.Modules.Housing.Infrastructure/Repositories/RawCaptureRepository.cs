@@ -42,6 +42,15 @@ public sealed class RawCaptureRepository(NpgsqlDataSource db) : IRawCaptureRepos
         return rows.Select(r => r.ToCapture()).ToList();
     }
 
+    public async Task UpdateContentAsync(int id, int size, string sha256, CancellationToken cancellationToken)
+    {
+        await using var connection = await db.OpenConnectionAsync(cancellationToken);
+        await connection.ExecuteAsync(new CommandDefinition(
+            "UPDATE housing.raw_capture SET size = @Size, sha256 = @Sha256 WHERE id = @Id",
+            new { Id = id, Size = size, Sha256 = sha256 },
+            cancellationToken: cancellationToken));
+    }
+
     public async Task<int> DeleteFetchedBeforeAsync(DateTimeOffset time, CancellationToken cancellationToken)
     {
         await using var connection = await db.OpenConnectionAsync(cancellationToken);

@@ -248,7 +248,8 @@ Update the matching file in the same change that makes it outdated:
 - Scraping rules: every request goes through the
   scraping toolkit (robots.txt check, one request at a time per host, backoff on
   429/503). Never store personal data of private persons (raw pages are stored anonymized
-  by the portal's `IOfferSource.Anonymize`); store the link to the
+  by the portal's `IOfferSource.Anonymize`; after its rules learn more, the `AnonymizeStoredData` job masks what was
+  stored before: raw pages, titles, descriptions and their changes); store the link to the
   portal's offer or contact page instead. The one exception is the seller's account id on the portal
   (`offer.seller_id`, an opaque number), kept to recognize one flat listed twice; never a name, phone or photo. Scrapers never log in to a portal.
 - Before writing a scraper for a new portal, research its terms of service, `robots.txt`,

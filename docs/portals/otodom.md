@@ -36,7 +36,14 @@ In `__NEXT_DATA__` each listing item has `advertOwner` (name, contacts, photo) a
 `shortDescription` is free text. `pageProps` also holds our own `userSessionId`,
 `unconfirmedUserAuthToken` and the ad-tracking `cookiesCategorisation.dfp_user_id`. The offer cards in the HTML repeat the names. `OtoDomAnonymizer`
 masks the names, photos, contacts in free text and session values before a raw page is stored;
-the other fields of these objects (ids, types) stay.
+the other fields of these objects (ids, types) stay. Sellers hide phone numbers in descriptions (`572x540x993`,
+`.6.0.0 .1.0.0`, `7- 9-4-...`, `600*100*200`, `tel.600 100 200`), so in free text (descriptions) any nine digits with up to
+three separators between them are masked, and a number after + or 00; the HTML around the data is full of such numbers
+(timings, drawings, file names), so there only the numbers found in the free text and plainly written ones are masked.
+Measured 2026-12-11 on 38 130 local offers: 1 840 offers with numbers the earlier rule missed, no price, area or date
+among them; an agency's 9-digit offer number written in the text ("pytaj o ofertę numer ...") is masked too. A number
+disguised further (digits as words, "OO" for zeros, "|", "^", "=", four separators or more; a few dozen offers) is left as
+it is (maintainer 2026-12-11): every rule can be dodged, and wider rules start to mask prices.
 
 The detail page's `ad.owner` is the seller's account: a numeric `id` and a `type` (`agency`, `private`, `developer`),
 also for a private person. Bastion stores the id and the type with the offer (`offer.seller_id`, `seller_type`) to

@@ -45,7 +45,7 @@ public static partial class OtoDomAnonymizer
 
         if (root?["props"]?["pageProps"] is not JsonObject pageProps)
         {
-            return MaskContacts(html, anonymizationMask);
+            return MaskTexts(html, [], anonymizationMask);
         }
 
         foreach (var field in SessionFields.Where(pageProps.ContainsKey))
@@ -80,7 +80,7 @@ public static partial class OtoDomAnonymizer
                 {
                     if (item[field] is JsonValue value && value.TryGetValue<string>(out var text))
                     {
-                        item[field] = MaskContacts(text, anonymizationMask);
+                        item[field] = MaskFreeText(text, masked, anonymizationMask);
                     }
                 }
             }
@@ -113,7 +113,7 @@ public static partial class OtoDomAnonymizer
                 if (Node(pageProps, path[..^1]) is JsonObject parent
                     && parent[path[^1]] is JsonValue value && value.TryGetValue<string>(out var text))
                 {
-                    parent[path[^1]] = MaskContacts(text, anonymizationMask);
+                    parent[path[^1]] = MaskFreeText(text, masked, anonymizationMask);
                 }
             }
         }
@@ -172,16 +172,42 @@ public static partial class OtoDomAnonymizer
             html = html.Replace(text, anonymizationMask, StringComparison.Ordinal);
         }
 
-        return MaskContacts(html, anonymizationMask);
+        return StrictPhoneRegex().Replace(EmailRegex().Replace(html, anonymizationMask), anonymizationMask);
     }
 
-    private static string MaskContacts(string text, string anonymizationMask) =>
-        PhoneRegex().Replace(EmailRegex().Replace(text, anonymizationMask), anonymizationMask);
+    // The phone numbers found are added to the masked texts: the markup repeats the free text.
+    private static string MaskFreeText(string text, HashSet<string> masked, string anonymizationMask) =>
+        PhoneRegex().Replace(EmailRegex().Replace(text, anonymizationMask), phone =>
+        {
+            masked.Add(phone.Value);
+            return anonymizationMask;
+        });
+
+    // Masks e-mail addresses and phone numbers in a text the portal shows, such as a description stored earlier.
+    public static string MaskContacts(string text, string anonymizationMask) => MaskFreeText(text, [], anonymizationMask);
 
     [GeneratedRegex(@"[\w.+-]+@[\w-]+(\.[\w-]+)+")]
     private static partial Regex EmailRegex();
 
-    // 600 100 200, 600-100-200, 600100200, +48 600 100 200
+    // For the markup, which is full of numbers (timings, drawings, file names): only a number written plainly,
+    // 600 100 200, 600-100-200, 600100200 or +48 600 100 200.
     [GeneratedRegex(@"(?<![\d.,])(\+48[\s-]?)?\d{3}[\s-]?\d{3}[\s-]?\d{3}(?![\d.,])")]
+    private static partial Regex StrictPhoneRegex();
+
+    // Between the digits of a phone number in free text, as sellers hide their numbers from portals. Not a comma, a plus or
+    // a semicolon: they separate lists of bus lines and amounts ("2400 + 600 + 50").
+    private const string PhoneSeparator = @"(?:[\s.()x*#_/\-–—•]|&nbsp;)";
+
+    // In free text: nine digits, as a Polish number has (with 48 or a leading 0 before them), or a number after + or 00, with
+    // up to three separators between any two digits: 600 100 200, +48 600 100 200, (12) 345 67 89, 012/423-05-04, 600x100x200,
+    // 600*100*200, 600_100_200, .6.0.0 .1.0.0.2.0.0., 600 - 100 - 200, +44 7549 771459. A run of more digits (a date range,
+    // a bank account) is not a phone number, so no digit may stand within three separators before or after it; nor may an
+    // amount ("599 064 zł"). A number disguised further (digits as words, "OO" for zeros, four separators or more, "|", "^",
+    // "=") is left as it is (maintainer 2026-12-11): every rule can be dodged, and wider rules start to mask prices.
+    [GeneratedRegex(
+        @"(?<!\d" + PhoneSeparator + @"{0,3})"
+        + @"(?:(?:\+|00)" + PhoneSeparator + @"{0,2}\d(?:" + PhoneSeparator + @"{0,3}\d){8,13}"
+        + @"|(?:48" + PhoneSeparator + @"{0,3}|0" + PhoneSeparator + @"{0,2})?\d(?:" + PhoneSeparator + @"{0,3}\d){8})"
+        + @"(?!" + PhoneSeparator + @"{0,3}\d)(?!\s?(?i:zł|pln|eur))")]
     private static partial Regex PhoneRegex();
 }

@@ -297,7 +297,7 @@ public class HousingJobsTests
         {
             Assert.That(list!.Jobs.Select(j => j.Name), Is.EqualTo(new[]
             {
-                "ImportNewOffers", "SyncAllOffers", "ReparseOffers", "RawCaptureRetention", "ImportPlaces", "LinkPlaces",
+                "ImportNewOffers", "SyncAllOffers", "ReparseOffers", "AnonymizeStoredData", "RawCaptureRetention", "ImportPlaces", "LinkPlaces",
                 "ImportPointsOfInterest", "RecalculateDerivedData",
             }));
             var import = list.Jobs.Single(j => j.Name == "ImportNewOffers");

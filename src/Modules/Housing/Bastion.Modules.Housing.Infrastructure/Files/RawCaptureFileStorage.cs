@@ -20,9 +20,15 @@ public sealed class RawCaptureFileStorage(IOptions<RawCaptureOptions> options, I
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
 
         // The row is the source of truth: a file left from a deleted database (same id) is overwritten.
-        await using var output = new FileStream(file, FileMode.Create);
-        await using var zstd = new CompressionStream(output);
-        await zstd.WriteAsync(content, cancellationToken);
+        // Written next to it first, so a page stored again is never lost half-written.
+        var written = file + ".tmp";
+        await using (var output = new FileStream(written, FileMode.Create))
+        await using (var zstd = new CompressionStream(output))
+        {
+            await zstd.WriteAsync(content, cancellationToken);
+        }
+
+        File.Move(written, file, overwrite: true);
     }
 
     public async Task<byte[]?> ReadAsync(RawCapture capture, CancellationToken cancellationToken)

@@ -13,6 +13,7 @@ type KnownJob =
   | "ImportNewOffers"
   | "SyncAllOffers"
   | "ReparseOffers"
+  | "AnonymizeStoredData"
   | "ImportPlaces"
   | "LinkPlaces"
   | "ImportPointsOfInterest"
@@ -42,6 +43,12 @@ const definitions: { name: KnownJob; group: JobGroup; icon: IconName; keys: stri
     group: "upkeep",
     icon: "calculator",
     keys: ["excludedOffers", "estimatedRents"],
+  },
+  {
+    name: "AnonymizeStoredData",
+    group: "upkeep",
+    icon: "shield",
+    keys: ["anonymizedOffers"],
   },
   { name: "RawCaptureRetention", group: "upkeep", icon: "trash", keys: ["deletedCaptures"] },
   // Retired 2026-11-27: ImportNewOffers and SyncAllOffers fetch the detail pages now.

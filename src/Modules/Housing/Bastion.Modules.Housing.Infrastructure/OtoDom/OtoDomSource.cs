@@ -49,6 +49,8 @@ public sealed class OtoDomSource(ScrapingClient client, IOptions<OtoDomOptions> 
             OtoDomAnonymizer.Anonymize(Encoding.UTF8.GetString(page.Content), rawCaptures.Value.AnonymizationMask)),
     };
 
+    public string AnonymizeText(string text) => OtoDomAnonymizer.MaskContacts(text, rawCaptures.Value.AnonymizationMask);
+
     public ParseResult Parse(RawPage page)
     {
         try
