@@ -117,6 +117,13 @@ Replaces the legacy flat offers scraper.
   counts and the statistics show the flat once, as its newest listing, marked with the number of its other listings and
   since when it has been on the market; the offer card lists every listing of the flat (the dates and prices of each). Offers of one seller listed at the same time under different numbers are different
   flats (units of one building with a template text).
+- **Ranking by preferences:** a person tells an LLM what they want and how much each wish matters (must, important,
+  nice, rather not, must not); one MCP tool ranks the listed offers by attractiveness for those wishes, each with a
+  breakdown (the offer's value, its points, whether it is known) and the share of the wishes its data answers. Wishes
+  are amenities, yes/no attributes, sets of values (building type, condition, heating, seller), ranges (monthly cost,
+  price, area, rooms, floor, build year) and the value-for-money score; must and must not drop only an offer known to
+  break them, an unknown value keeps it, flagged. The wishes come with the request and are never stored; the ranking
+  reads stored values only (all of Poland in about 0.4 s on a developer machine). Not yet: distances, transparency, places, a UI.
 - **Duplicates across sellers and portals:** offers that are probably the same flat listed by different agencies or on
   different portals are grouped, so the list shows one entry with links to every source. A grouping is a suggestion:
   the user can confirm or split it.

@@ -1077,6 +1077,47 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
     }
 
     // The values of every condition BuildWhere may add.
+    public async Task<IReadOnlyList<RankingRow>> ListRankingRowsAsync(
+        OfferFilter filter, IReadOnlyList<PopulationRange> placeSizes, CancellationToken cancellationToken)
+    {
+        var sql = $"""
+            SELECT o.id, CASE WHEN mc.currency = @PriceCurrency THEN mc.total END AS total_cost_pln, mc.certainty, {PricePln} AS price_pln,
+                o.area_m2, o.rooms, {FloorNumber} AS floor, o.build_year, o.building_type, o.condition, o.heating, o.seller_type,
+                o.furnished, o.rent_to_students, df.fetched_at IS NOT NULL AS details_fetched, cc.score,
+                ARRAY(SELECT f.feature FROM housing.offer_feature f WHERE f.offer_id = o.id) AS feature_ids
+            FROM housing.offer o
+            LEFT JOIN housing.monthly_cost mc ON mc.offer_id = o.id
+            LEFT JOIN housing.cost_comparison cc ON cc.offer_id = o.id
+            LEFT JOIN housing.offer_detail_fetch df ON df.offer_id = o.id
+            WHERE {BuildWhere(filter, placeSizes)}
+            """;
+        await using var connection = await db.OpenConnectionAsync(cancellationToken);
+        var rows = await connection.QueryAsync<RankingRow>(
+            new CommandDefinition(sql, BuildParameters(filter, placeSizes), cancellationToken: cancellationToken));
+        return rows.AsList();
+    }
+
+    public async Task<IReadOnlyList<OfferListItem>> ListByIdsAsync(IReadOnlyList<int> ids, CancellationToken cancellationToken)
+    {
+        if (ids.Count == 0)
+        {
+            return [];
+        }
+
+        var sql = BuildListSql("o.id = ANY(@Ids)", "o.id");
+        var parameters = BuildParameters(new OfferFilter(), []);
+        parameters.Add("Ids", ids.ToArray());
+        parameters.Add("PageSize", ids.Count);
+        parameters.Add("Offset", 0);
+        await using var connection = await db.OpenConnectionAsync(cancellationToken);
+        await using var results = await connection.QueryMultipleAsync(new CommandDefinition(sql, parameters, cancellationToken: cancellationToken));
+        var items = results.Read<OfferListItem, MonthlyCostItem, RentEstimateItem, StatisticsExclusionItem, CostComparisonItem, OfferListItem>(
+            AddCostAndExclusion, CostSplit).ToList();
+        // The list query also counts its offers; read to free the connection for the nearby places.
+        await results.ReadSingleAsync<int>();
+        return await WithNearbyAsync(connection, items, cancellationToken);
+    }
+
     private DynamicParameters BuildParameters(OfferFilter filter, IReadOnlyList<PopulationRange> placeSizes)
     {
         var features = filter.Features.Distinct().Select(f => (int)f).ToArray();

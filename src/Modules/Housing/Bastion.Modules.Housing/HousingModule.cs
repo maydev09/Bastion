@@ -21,6 +21,7 @@ using Bastion.Modules.Housing.Application.ListPlaces;
 using Bastion.Modules.Housing.Application.MarketStatistics;
 using Bastion.Modules.Housing.Application.MonthlyCosts;
 using Bastion.Modules.Housing.Application.OfferDuplicates;
+using Bastion.Modules.Housing.Application.RankOffers;
 using Bastion.Modules.Housing.Application.StatisticsExclusions;
 using Bastion.Modules.Housing.Application.Surroundings;
 using Bastion.Modules.Housing.Application.Places;
@@ -165,6 +166,7 @@ public sealed class HousingModule : IModule
         services.AddTransient<LinkPlacesHandler>();
         services.AddTransient<ImportPointsOfInterestHandler>();
         services.AddTransient<ListOffersHandler>();
+        services.AddTransient<RankOffersHandler>();
         services.AddTransient<MarketStatisticsHandler>();
         services.AddTransient<ListPlacesHandler>();
 

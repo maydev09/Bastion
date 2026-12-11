@@ -2,8 +2,10 @@ using System.ComponentModel;
 using Bastion.Modules.Housing.Application.ListOffers;
 using Bastion.Modules.Housing.Application.ListPlaces;
 using Bastion.Modules.Housing.Application.MarketStatistics;
+using Bastion.Modules.Housing.Application.RankOffers;
 using Bastion.Platform.Abstractions;
 using Microsoft.AspNetCore.Http;
+using ModelContextProtocol;
 using ModelContextProtocol.Server;
 
 namespace Bastion.Modules.Housing.Api;
@@ -12,7 +14,7 @@ namespace Bastion.Modules.Housing.Api;
 // the numbers the UI shows. Every tool says what it returns; the filter is the one of the offer list (OfferFilterQuery).
 [McpServerToolType]
 public sealed class HousingTools(
-    MarketStatisticsHandler market, ListOffersHandler offers, ListPlacesHandler places, IHttpContextAccessor http)
+    MarketStatisticsHandler market, ListOffersHandler offers, RankOffersHandler ranking, ListPlacesHandler places, IHttpContextAccessor http)
 {
     // How to use the tools together, added to the server's instructions (the test of 2026-12-10: the clients learned it by
     // trial and error, at a cost of many calls).
@@ -22,7 +24,9 @@ public sealed class HousingTools(
         + "(housing_compare_market, housing_summarize_offers), then list offers (housing_list_offers; filter "
         + "countedInStatistics: true leaves out rooms, parking spaces, auctions, prices per person and implausible prices "
         + "or areas), and call housing_get_offer only for a short list: the list has no amenities, description, history "
-        + "or surroundings. Give the user an offer's cardUrl (its card in Bastion, which links on to the portal); url is the "
+        + "or surroundings. When the person says what they want and how much it matters (\"a balcony would be nice\", \"rather "
+        + "not the ground floor\"), rank with housing_rank_offers instead of filtering by hand. "
+        + "Give the user an offer's cardUrl (its card in Bastion, which links on to the portal); url is the "
         + "offer on the portal. "
         + "The value-for-money score is a hint, not a verdict: before recommending an offer read its description for a "
         + "monthly total, advance payments, a price per person, a promotion, VAT, a reservation or a commission. "
@@ -83,6 +87,37 @@ public sealed class HousingTools(
         [Description("Offers per page, at most 20.")] int pageSize = 10,
         CancellationToken cancellationToken = default) =>
         WithCardUrls(await offers.Handle(ToFilter(filter), ToPage(page, pageSize, MaxOffers), sort, direction, cancellationToken));
+
+    [McpServerTool(Name = "housing_rank_offers", ReadOnly = true, Idempotent = true, OpenWorld = false, Destructive = false)]
+    [Description("Ranks listed rental offers by how well they fit one person's preferences, best first: each item has "
+        + "attractiveness (score 0 to 100, coveragePercent, breakdown: per preference the offer's value, its points and whether "
+        + "it is known; an unknown is worth asking the seller about) and the offer as housing_list_offers gives it. Translate "
+        + "what the person says into preferences, one per wish, with the importance in their words: \"musi mieć balkon\" = "
+        + "{criterion: Feature, feature: Balcony, importance: Must}; \"balkon fajnie, nie musi\" = Feature Balcony Nice; "
+        + "\"do 3 000 zł, max 3 300\" = {criterion: TotalCostPln, importance: Important, idealMax: 3000, acceptableMax: 3300}; "
+        + "\"raczej nie parter\" = {criterion: Floor, importance: RatherNot, idealMax: 0}; \"tylko od osoby prywatnej\" = "
+        + "{criterion: SellerType, importance: Must, sellerTypes: [Private]}; \"liczy się cena\" = Score Important. Put hard "
+        + "limits the person states (place, rooms) in the filter. " + RankOffersHandler.Method)]
+    public async Task<OfferRanking> RankOffers(
+        [Description("The person's wishes, one per preference.")] IReadOnlyList<Preference> preferences,
+        [Description(FilterDescription)] OfferFilterQuery? filter = null,
+        int page = 1,
+        [Description("Offers per page, at most 20.")] int pageSize = 10,
+        CancellationToken cancellationToken = default)
+    {
+        if (preferences is null)
+        {
+            throw new McpException("preferences is required: one {criterion, importance, ...} per wish of the person.");
+        }
+
+        if (preferences.Select(p => p.FindProblem()).FirstOrDefault(p => p is not null) is { } problem)
+        {
+            throw new McpException(problem);
+        }
+
+        var ranked = await ranking.Handle(ToFilter(filter), preferences, ToPage(page, pageSize, MaxOffers), cancellationToken);
+        return ranked with { Items = ranked.Items.Select(r => r with { Offer = WithCardUrl(r.Offer) }).ToList() };
+    }
 
     [McpServerTool(Name = "housing_get_offer", ReadOnly = true, Idempotent = true, OpenWorld = false, Destructive = false)]
     [Description("Returns one offer by id with everything stored about it (url: on its portal, cardUrl: its card in Bastion): "

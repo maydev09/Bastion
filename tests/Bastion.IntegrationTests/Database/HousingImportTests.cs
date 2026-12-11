@@ -816,7 +816,7 @@ public class HousingImportTests
             Assert.That(tools.Select(t => t.Name), Is.SupersetOf(new[]
             {
                 "housing_compare_market", "housing_summarize_offers", "housing_list_offers", "housing_get_offer",
-                "housing_search_places", "housing_list_districts",
+                "housing_search_places", "housing_list_districts", "housing_rank_offers",
             }));
             Assert.That(tools.Select(t => t.ProtocolTool.Annotations?.ReadOnlyHint), Is.All.True);
             Assert.That(called.IsError, Is.Not.True);
@@ -873,6 +873,46 @@ public class HousingImportTests
             Assert.That(inPolishTime.GetProperty("totalCount").GetInt32(), Is.EqualTo(1));
             Assert.That(byDate.GetProperty("totalCount").GetInt32(), Is.EqualTo(1));
             Assert.That(place.GetProperty("population").GetInt32(), Is.EqualTo(Warszawa.Population));
+        });
+    }
+
+    [Test]
+    public async Task Mcp_ranks_offers_by_the_preferences_and_explains_each()
+    {
+        await using var factory = App(WithFakes);
+        using var http = factory.CreateClient();
+        _source.Pages = [[Small, Medium, Large]];
+        _source.Details["1"] = new ParsedOfferDetails(Features: [Feature.Balcony], Furnished: Answer.Yes);
+        _source.Details["3"] = new ParsedOfferDetails(Furnished: Answer.No);
+        _source.Details["2"] = new ParsedOfferDetails(Features: [Feature.Balcony]);
+        await RunImport(http);
+        var transport = new HttpClientTransport(new HttpClientTransportOptions { Endpoint = new Uri(http.BaseAddress!, "/mcp") }, http);
+        await using var mcp = await McpClient.CreateAsync(transport);
+        const string Preferences = """
+            [{ "criterion": "Furnished", "importance": "Must" },
+             { "criterion": "Feature", "feature": "Balcony", "importance": "Nice" }]
+            """;
+
+        var ranked = await mcp.CallToolAsync("housing_rank_offers", JsonSerializer.Deserialize<Dictionary<string, object?>>(
+            $$"""{ "preferences": {{Preferences}} }"""));
+        var invalid = await mcp.CallToolAsync("housing_rank_offers", JsonSerializer.Deserialize<Dictionary<string, object?>>(
+            """{ "preferences": [{ "criterion": "Feature", "importance": "Must" }] }"""));
+        var result = JsonDocument.Parse(((TextContentBlock)ranked.Content.Single()).Text).RootElement;
+        var items = result.GetProperty("items").EnumerateArray().ToList();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(ranked.IsError, Is.Not.True, ((TextContentBlock)ranked.Content.Single()).Text);
+            // The medium flat is not furnished, a Must: it drops out. The large one does not say whether it is furnished:
+            // it stays with 50 points for that wish, flagged as unknown.
+            Assert.That(items.Select(i => i.GetProperty("offer").GetProperty("title").GetString()), Is.EqualTo(new[] { "Small apartment", "Large apartment" }));
+            Assert.That(items.Select(i => i.GetProperty("attractiveness").GetProperty("score").GetInt32()), Is.EqualTo(new[] { 100, 63 }));
+            Assert.That(result.GetProperty("droppedCount").GetInt32(), Is.EqualTo(1));
+            var furnished = items[1].GetProperty("attractiveness").GetProperty("breakdown")[0];
+            Assert.That((furnished.GetProperty("criterion").GetString(), furnished.GetProperty("known").GetBoolean()), Is.EqualTo(("Furnished", false)));
+            Assert.That(items[0].GetProperty("offer").GetProperty("cardUrl").GetString(), Does.EndWith($"/housing/offers/{items[0].GetProperty("offer").GetProperty("id").GetInt32()}"));
+            Assert.That(invalid.IsError, Is.True);
+            Assert.That(((TextContentBlock)invalid.Content.Single()).Text, Does.Contain("feature"));
         });
     }
 
