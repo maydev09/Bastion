@@ -30,6 +30,10 @@ public sealed class ListOffersHandler(IOfferRepository repository, IOptions<Plac
     public async Task<OfferListItem?> Get(int id, CancellationToken cancellationToken) =>
         await repository.GetAsync(id, cancellationToken) is { } offer ? AddDerivedValues(offer) : null;
 
+    // The offers as the list shows them, also removed ones, in no particular order.
+    public async Task<IReadOnlyList<OfferListItem>> GetMany(IReadOnlyList<int> ids, CancellationToken cancellationToken) =>
+        (await repository.ListByIdsAsync(ids, cancellationToken)).Select(AddDerivedValues).ToList();
+
     private OfferListItem AddDerivedValues(OfferListItem offer) => offer with
     {
         PlaceSize = offer.Population is { } population ? sizes.Value.Of(offer.PlaceKind, population) : null,
