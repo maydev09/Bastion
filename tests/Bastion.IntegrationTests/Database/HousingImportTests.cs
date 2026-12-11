@@ -827,6 +827,56 @@ public class HousingImportTests
     }
 
     [Test]
+    public async Task Mcp_results_are_plain_and_compact()
+    {
+        await using var factory = App(WithFakes);
+        using var http = factory.CreateClient();
+        await JobRuns.Run(http, ImportPlaces);
+        _source.Pages = [[Small with { LocationKey = WarszawaKey }]];
+        _source.Details["1"] = new ParsedOfferDetails(
+            DepositAmount: 2200m, DepositCurrency: Currency.Pln, Floor: 2, SellerType: OfferSellerType.Private,
+            Description: "<p>Mieszkanie &quot;Słoneczne&quot;</p><ul><li>balkon</li><li>piwnica</li></ul>", Features: [Feature.Balcony]);
+        await RunDetails(http);
+        _source.Pages = [[Small with { LocationKey = WarszawaKey, PriceAmount = 2100m, PriceCurrency = Currency.Pln }]];
+        _source.Details["1"] = _source.Details["1"] with { Description = "<p>Mieszkanie &quot;Słoneczne&quot; od zaraz</p>" };
+        await RunDetails(http);
+        var id = (await http.GetFromJsonAsync<PagedResult<OfferListItem>>("/api/housing/offers", Json))!.Items.Single().Id;
+        var transport = new HttpClientTransport(new HttpClientTransportOptions { Endpoint = new Uri(http.BaseAddress!, "/mcp") }, http);
+        await using var mcp = await McpClient.CreateAsync(transport);
+
+        async Task<JsonElement> Call(string tool, string arguments)
+        {
+            var result = await mcp.CallToolAsync(tool, JsonSerializer.Deserialize<Dictionary<string, object?>>(arguments));
+            Assert.That(result.IsError, Is.Not.True, ((TextContentBlock)result.Content.Single()).Text);
+            return JsonDocument.Parse(((TextContentBlock)result.Content.Single()).Text).RootElement.Clone();
+        }
+
+        var item = (await Call("housing_list_offers", "{}")).GetProperty("items")[0];
+        var card = await Call("housing_get_offer", $$"""{ "id": {{id}} }""");
+        var changes = card.GetProperty("changes").EnumerateArray().SelectMany(c => c.GetProperty("changes").EnumerateArray()).ToList();
+        var inPolishTime = await Call("housing_list_offers", """{ "filter": { "addedSince": "2026-11-19T08:00:00+01:00" } }""");
+        var byDate = await Call("housing_list_offers", """{ "filter": { "addedSince": "2026-11-19" } }""");
+        var place = (await Call("housing_search_places", """{ "search": "warsz" }"""))[0];
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(mcp.ServerInstructions, Does.Contain("housing_get_offer"));
+            Assert.That(item.GetProperty("cardUrl").GetString(), Is.EqualTo($"{http.BaseAddress!.GetLeftPart(UriPartial.Authority)}/housing/offers/{id}"));
+            Assert.That(card.GetProperty("cardUrl").GetString(), Is.EqualTo(item.GetProperty("cardUrl").GetString()));
+            Assert.That(item.TryGetProperty("features", out _) || item.TryGetProperty("changes", out _) || item.TryGetProperty("listings", out _), Is.False);
+            Assert.That(item.TryGetProperty("description", out _), Is.False, "a null key is left out");
+            Assert.That((item.GetProperty("sellerType").GetString(), item.GetProperty("floor").GetInt32(), item.GetProperty("deposit").GetDecimal()),
+                Is.EqualTo(("Private", 2, 2200m)));
+            Assert.That(card.GetProperty("description").GetString(), Is.EqualTo("Mieszkanie \"Słoneczne\" od zaraz"));
+            Assert.That(changes.Select(c => c.GetProperty("field").GetString()), Does.Contain("description").And.Contain("price"));
+            Assert.That(changes.Single(c => c.GetProperty("field").GetString() == "description").TryGetProperty("before", out _), Is.False);
+            Assert.That(inPolishTime.GetProperty("totalCount").GetInt32(), Is.EqualTo(1));
+            Assert.That(byDate.GetProperty("totalCount").GetInt32(), Is.EqualTo(1));
+            Assert.That(place.GetProperty("population").GetInt32(), Is.EqualTo(Warszawa.Population));
+        });
+    }
+
+    [Test]
     public async Task Price_histogram_copes_with_a_price_far_beyond_the_others()
     {
         await using var factory = App(WithFakes);
@@ -852,11 +902,14 @@ public class HousingImportTests
 
         var since = Uri.EscapeDataString(medium.CreatedAt.ToString("O"));
         var added = await ListedTitles(client, $"?addedSince={since}");
+        var sameMomentInPoland = Uri.EscapeDataString(medium.CreatedAt.ToOffset(TimeSpan.FromHours(1)).ToString("O"));
+        var addedInPolishTime = await ListedTitles(client, $"?addedSince={sameMomentInPoland}");
         var counts = await Facets(client, $"?countAddedSince={since}&countAddedSince={Uri.EscapeDataString(At(0).ToString("O"))}");
 
         Assert.Multiple(() =>
         {
             Assert.That(added, Is.EqualTo(new[] { "Medium apartment" }));
+            Assert.That(addedInPolishTime, Is.EqualTo(new[] { "Medium apartment" }));
             Assert.That(counts.AddedSince, Is.EqualTo(new[] { 1, 2 }));
         });
     }
@@ -946,8 +999,8 @@ public class HousingImportTests
             Assert.That(byRent, Is.EqualTo(new[] { "Medium apartment", "Small apartment", "Large apartment" }));
             Assert.That((small.Rent, small.Furnished), Is.EqualTo(((decimal?)500m, (Answer?)Answer.Yes)));
             Assert.That(card!.Furnished, Is.EqualTo(Answer.No));
-            var change = card.Changes.SelectMany(c => c.Changes).Single(c => c.Field == "furnished");
-            Assert.That((change.Before.ToString(), change.After?.ToString()), Is.EqualTo(("Yes", "No")));
+            var change = card.Changes!.SelectMany(c => c.Changes).Single(c => c.Field == "furnished");
+            Assert.That((change.Before?.ToString(), change.After?.ToString()), Is.EqualTo(("Yes", "No")));
         });
     }
 
@@ -1268,7 +1321,7 @@ public class HousingImportTests
         {
             Assert.That(run.Summary!.Counts["duplicateOffers"], Is.EqualTo(2));
             Assert.That(again.SellerType, Is.EqualTo(OfferSellerType.Agency));
-            Assert.That(again.Listings.Select(l => (l.Price, l.Reason, l.RemovedAt is null)), Is.EqualTo(new (decimal?, OfferDuplicateReason?, bool)[]
+            Assert.That(again.Listings!.Select(l => (l.Price, l.Reason, l.RemovedAt is null)), Is.EqualTo(new (decimal?, OfferDuplicateReason?, bool)[]
             {
                 (3000m, null, false),
                 (3000m, OfferDuplicateReason.SameReference, true),
@@ -1348,7 +1401,7 @@ public class HousingImportTests
         await JobRuns.Run(client, Import);
         var card = await CardOf(client, "Listed again, posted twice");
 
-        Assert.That(card.Listings.Select(l => l.Reason), Is.EqualTo(new OfferDuplicateReason?[]
+        Assert.That(card.Listings!.Select(l => l.Reason), Is.EqualTo(new OfferDuplicateReason?[]
         {
             null, OfferDuplicateReason.SimilarDescription, OfferDuplicateReason.SameReference,
         }));

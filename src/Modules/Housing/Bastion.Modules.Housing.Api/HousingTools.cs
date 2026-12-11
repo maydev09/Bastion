@@ -3,6 +3,7 @@ using Bastion.Modules.Housing.Application.ListOffers;
 using Bastion.Modules.Housing.Application.ListPlaces;
 using Bastion.Modules.Housing.Application.MarketStatistics;
 using Bastion.Platform.Abstractions;
+using Microsoft.AspNetCore.Http;
 using ModelContextProtocol.Server;
 
 namespace Bastion.Modules.Housing.Api;
@@ -10,8 +11,25 @@ namespace Bastion.Modules.Housing.Api;
 // The read-only MCP tools of the housing module: thin callers of the same handlers as the HTTP endpoints, so an LLM gets
 // the numbers the UI shows. Every tool says what it returns; the filter is the one of the offer list (OfferFilterQuery).
 [McpServerToolType]
-public sealed class HousingTools(MarketStatisticsHandler market, ListOffersHandler offers, ListPlacesHandler places)
+public sealed class HousingTools(
+    MarketStatisticsHandler market, ListOffersHandler offers, ListPlacesHandler places, IHttpContextAccessor http)
 {
+    // How to use the tools together, added to the server's instructions (the test of 2026-12-10: the clients learned it by
+    // trial and error, at a cost of many calls).
+    public const string Instructions =
+        "housing_ tools: rental flats listed on Otodom, all of Poland (new offers every 10 minutes from 6:00 to midnight, "
+        + "all offers checked each night); nothing else (no sales, no other portal). Start with the market "
+        + "(housing_compare_market, housing_summarize_offers), then list offers (housing_list_offers; filter "
+        + "countedInStatistics: true leaves out rooms, parking spaces, auctions, prices per person and implausible prices "
+        + "or areas), and call housing_get_offer only for a short list: the list has no amenities, description, history "
+        + "or surroundings. Give the user an offer's cardUrl (its card in Bastion, which links on to the portal); url is the "
+        + "offer on the portal. "
+        + "The value-for-money score is a hint, not a verdict: before recommending an offer read its description for a "
+        + "monthly total, advance payments, a price per person, a promotion, VAT, a reservation or a commission. "
+        + "monthlyCost.certainty Complete means only that the admin rent is known; bills by usage are never included. "
+        + "Distances are in a straight line; a surroundings category is an OpenStreetMap tag, not checked (a Gym may be a "
+        + "small studio). A key missing from a result is not known (null).";
+
     // Compact answers: a few example offers, never thousands of rows.
     private const int MaxOffers = 20;
 
@@ -43,24 +61,26 @@ public sealed class HousingTools(MarketStatisticsHandler market, ListOffersHandl
 
     [McpServerTool(Name = "housing_list_offers", ReadOnly = true, Idempotent = true, OpenWorld = false, Destructive = false)]
     [Description("Returns listed rental offers that match the filter, with their price (PLN), area (m²), rooms, place, "
+        + "who lists it (sellerType), floor, deposit, availableFrom, "
         + "monthly cost (price plus admin rent, with where the rent comes from and its certainty: Incomplete when the rent is 0 or "
         + "below 7 zł/m², so bills or the rent come on top and the offer gets no score), why the statistics leave an offer out "
         + "(statisticsExclusion), the value for money (costComparison: expectedTotal the expected monthly cost, differencePercent "
         + "against it, -10 is 10% cheaper, score 0 to 100 with 50 typical and more better value; scoreMin=81 keeps the best fifth; "
         + "the filter comparableTo=<offer id> lists the offers an offer is compared with) "
-        + "and the link to the offer on its portal (url). A flat one seller listed more than once is one "
+        + "the link to the offer on its portal (url) and to its card in Bastion (cardUrl). A flat one seller listed more than once is one "
         + "offer, its newest listing, with otherListingCount and flatListedSince (on the market since). By default newest first; at most 20 per page.")]
-    public Task<PagedResult<OfferListItem>> ListOffers(
+    public async Task<PagedResult<OfferListItem>> ListOffers(
         [Description(FilterDescription)] OfferFilterQuery? filter = null,
         [Description("FirstSeen, Price, PricePerM2, AreaM2, Rooms, Rent, TotalCost or Score (value for money, Descending: the best first); offers without the value come last.")] OfferSort sort = OfferSort.FirstSeen,
         SortDirection direction = SortDirection.Descending,
         int page = 1,
         [Description("Offers per page, at most 20.")] int pageSize = 10,
         CancellationToken cancellationToken = default) =>
-        offers.Handle(ToFilter(filter), ToPage(page, pageSize, MaxOffers), sort, direction, cancellationToken);
+        WithCardUrls(await offers.Handle(ToFilter(filter), ToPage(page, pageSize, MaxOffers), sort, direction, cancellationToken));
 
     [McpServerTool(Name = "housing_get_offer", ReadOnly = true, Idempotent = true, OpenWorld = false, Destructive = false)]
-    [Description("Returns one offer by id with everything stored about it: details from its page, description, amenities, "
+    [Description("Returns one offer by id with everything stored about it (url: on its portal, cardUrl: its card in Bastion): "
+        + "details from its page, description, amenities, "
         + "change history, monthly cost, the nearest big cities and the nearest shops, stops, parks and the like; also a removed offer. costComparison is its value for money: "
         + "expectedTotal the expected monthly cost (PLN) from a pricing model of all counted offers (median regression of ln(monthly "
         + "cost) on area, rooms, build year, floor, building type, condition, furnished, seller type, amenities, heating and a "
@@ -77,13 +97,15 @@ public sealed class HousingTools(MarketStatisticsHandler market, ListOffersHandl
         + "the seller's same number, SimilarDescription when listed again after an earlier listing was removed), so the first "
         + "one tells how long the flat has been on the market and the prices show cuts between listings. "
         + OfferEndpoints.SurroundingsDescription + " Null when there is no such offer.")]
-    public Task<OfferListItem?> GetOffer(int id, CancellationToken cancellationToken = default) =>
-        offers.Get(id, cancellationToken);
+    public async Task<OfferListItem?> GetOffer(int id, CancellationToken cancellationToken = default) =>
+        await offers.Get(id, cancellationToken) is { } offer
+            ? WithCardUrl(offer) with { Description = HtmlText.ConvertToPlainText(offer.Description) }
+            : null;
 
     [McpServerTool(Name = "housing_search_places", ReadOnly = true, Idempotent = true, OpenWorld = false, Destructive = false)]
     [Description("Finds places (cities, towns, villages) whose name or a word of it starts with the search, diacritics "
-        + "ignored, most listed offers first. Returns their ids for the place filter, voivodeship, kind, population and "
-        + "number of listed offers.")]
+        + "ignored, most listed offers first. Returns their ids for the place filter, voivodeship, kind (Town: any place "
+        + "with town rights, Kraków included; Village: every other), population and number of listed offers.")]
     public Task<IReadOnlyList<PlaceListItem>> SearchPlaces(
         [Description("The start of the name, e.g. \"krak\".")] string search, CancellationToken cancellationToken = default) =>
         places.Search(search, cancellationToken);
@@ -94,6 +116,13 @@ public sealed class HousingTools(MarketStatisticsHandler market, ListOffersHandl
     public Task<IReadOnlyList<DistrictListItem>> ListDistricts(
         [Description("The place id from housing_search_places.")] int placeId, CancellationToken cancellationToken = default) =>
         places.ListDistricts(placeId, cancellationToken);
+
+    // Without an HTTP request (another transport) there is no address to link to.
+    private OfferListItem WithCardUrl(OfferListItem offer) =>
+        http.HttpContext is { } context ? OfferCardLinks.AddCardUrl(offer, context.Request) : offer;
+
+    private PagedResult<OfferListItem> WithCardUrls(PagedResult<OfferListItem> page) =>
+        http.HttpContext is { } context ? OfferCardLinks.AddCardUrls(page, context.Request) : page;
 
     private static OfferFilter ToFilter(OfferFilterQuery? filter) => filter?.ToFilter() ?? new OfferFilter();
 

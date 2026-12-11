@@ -80,7 +80,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Returns stored offers that match all given filters, by default newest first; offers without the sorted value come last. A flat one seller listed more than once is one offer, its newest listing: otherListingCount says how many other listings it has (the offer card lists them) and flatListedSince since when the flat has been on the market. Prices are in PLN (an offer priced in euro is compared and sorted at a fixed rate set in the configuration; it shows its own price and priceCurrency); priceMin/priceMax bound the price, totalCostMin/totalCostMax the monthly cost (price plus admin rent, offers without one left out), both in PLN and inclusive. monthlyCost.total is the price plus the admin rent a month (rentSource: Stated in the rent field; Description or Included as the description says, with rentQuote; Nominal for a field of 0 or 1 zł with nothing in the description, taken as 0; Estimated from the nearest offers of the same building type and the most local group of offers, with both shown); monthlyCost.certainty says whether the total is the whole cost: Complete (a stated rent high enough to hold the building's bills), Estimated, or Incomplete (a rent of 0 or below 7 zł/m²: the tenant pays heating, water and waste or the admin rent on top, by amounts not stated; such an offer gets no costComparison); place and voivodeship together match offers in any of them, and so do rooms and roomsMin; district and neighborhood take ids from /places/{id}/districts (a neighborhood has a parentId): a picked district narrows its place to the picked districts and takes in its neighborhoods, a picked neighborhood narrows its district the same way, and other picked places and districts stay whole; amenities match all of them unless featureMatch is Any, and withoutFeature takes offers whose fetched page does not mention them; a list filter of a detail-page attribute (buildingType, condition, windowFrame, buildingMaterial, energyCertificate) with the attribute in notStated also takes offers whose fetched page does not state it; statisticsExclusion says why the statistics leave an offer out (reason: Room, Parking, ImplausibleArea, ImplausiblePrice, Auction, PerPerson, RentForRenovation, UnusualPrice) with the usual price per m² of its group (fenceLowPerM2, fenceHighPerM2, PLN; basis and sampleSize name the group); countedInStatistics=true lists the offers the statistics count, exclusionReason those left out for these reasons, both together joined with OR; costComparison is the offer's value for money: expectedTotal is the expected monthly cost (PLN) from a pricing model of all counted offers (median regression of ln(monthly cost) on area, rooms, build year, floor, building type, condition, furnished, seller type, amenities, heating and an incomplete cost, plus voivodeship, place, district and neighborhood effects), moved by how far its comparables lie from their own expected costs; the comparables are the nearest offers the statistics count (at most 20, within farthestKm, up to 25 km) with the same rooms (4 and more together) and an area at most 1.25 times larger or smaller, each flat once; differencePercent is the offer against expectedTotal (-14.2 is 14.2% cheaper); score is its place among the compared flats (each by its newest listing) by expected / own cost, 0 to 100 (50 typical, more is better value; the model misses an offer's cost by about 9% (median) with 20 comparables and up to 19% without any, so the score is pulled toward 50 the fewer comparables it has, and isApproximate marks fewer than 10; a few points mean nothing); cheaperComparableCount how many comparables cost less per m², estimatedRentCount how many have an estimated rent; asking prices, not rents paid; farthestKm is 0 without comparables; null when the statistics leave the offer out or its cost is incomplete (an incomplete cost is no comparable either); scoreMin/scoreMax bound score, sort=Score orders by it, and comparableTo=<offer id> lists an offer's comparables; detailsFetchedAt is when the offer's detail page was last fetched (null: not yet), and detailsFetched=true or false lists offers with or without it. */
+        /** Returns stored offers that match all given filters, by default newest first; offers without the sorted value come last. url is the offer on its portal, cardUrl its card in the Bastion UI. A flat one seller listed more than once is one offer, its newest listing: otherListingCount says how many other listings it has (the offer card lists them) and flatListedSince since when the flat has been on the market. Prices are in PLN (an offer priced in euro is compared and sorted at a fixed rate set in the configuration; it shows its own price and priceCurrency); priceMin/priceMax bound the price, totalCostMin/totalCostMax the monthly cost (price plus admin rent, offers without one left out), both in PLN and inclusive. monthlyCost.total is the price plus the admin rent a month (rentSource: Stated in the rent field; Description or Included as the description says, with rentQuote; Nominal for a field of 0 or 1 zł with nothing in the description, taken as 0; Estimated from the nearest offers of the same building type and the most local group of offers, with both shown); monthlyCost.certainty says whether the total is the whole cost: Complete (a stated rent high enough to hold the building's bills), Estimated, or Incomplete (a rent of 0 or below 7 zł/m²: the tenant pays heating, water and waste or the admin rent on top, by amounts not stated; such an offer gets no costComparison); place and voivodeship together match offers in any of them, and so do rooms and roomsMin; district and neighborhood take ids from /places/{id}/districts (a neighborhood has a parentId): a picked district narrows its place to the picked districts and takes in its neighborhoods, a picked neighborhood narrows its district the same way, and other picked places and districts stay whole; amenities match all of them unless featureMatch is Any, and withoutFeature takes offers whose fetched page does not mention them; a list filter of a detail-page attribute (buildingType, condition, windowFrame, buildingMaterial, energyCertificate) with the attribute in notStated also takes offers whose fetched page does not state it; statisticsExclusion says why the statistics leave an offer out (reason: Room, Parking, ImplausibleArea, ImplausiblePrice, Auction, PerPerson, RentForRenovation, UnusualPrice) with the usual price per m² of its group (fenceLowPerM2, fenceHighPerM2, PLN; basis and sampleSize name the group); countedInStatistics=true lists the offers the statistics count, exclusionReason those left out for these reasons, both together joined with OR; costComparison is the offer's value for money: expectedTotal is the expected monthly cost (PLN) from a pricing model of all counted offers (median regression of ln(monthly cost) on area, rooms, build year, floor, building type, condition, furnished, seller type, amenities, heating and an incomplete cost, plus voivodeship, place, district and neighborhood effects), moved by how far its comparables lie from their own expected costs; the comparables are the nearest offers the statistics count (at most 20, within farthestKm, up to 25 km) with the same rooms (4 and more together) and an area at most 1.25 times larger or smaller, each flat once; differencePercent is the offer against expectedTotal (-14.2 is 14.2% cheaper); score is its place among the compared flats (each by its newest listing) by expected / own cost, 0 to 100 (50 typical, more is better value; the model misses an offer's cost by about 9% (median) with 20 comparables and up to 19% without any, so the score is pulled toward 50 the fewer comparables it has, and isApproximate marks fewer than 10; a few points mean nothing); cheaperComparableCount how many comparables cost less per m², estimatedRentCount how many have an estimated rent; asking prices, not rents paid; farthestKm is 0 without comparables; null when the statistics leave the offer out or its cost is incomplete (an incomplete cost is no comparable either); scoreMin/scoreMax bound score, sort=Score orders by it, and comparableTo=<offer id> lists an offer's comparables; detailsFetchedAt is when the offer's detail page was last fetched (null: not yet), and detailsFetched=true or false lists offers with or without it. */
         get: operations["ListHousingOffers"];
         put?: never;
         post?: never;
@@ -752,6 +752,7 @@ export interface components {
             source: components["schemas"]["Source"];
             title: string;
             url: string;
+            cardUrl?: null | string;
             propertyType: components["schemas"]["PropertyType"];
             transaction: components["schemas"]["Transaction"];
             /** Format: double */
@@ -794,6 +795,7 @@ export interface components {
             /** Format: int32 */
             floor?: null | number;
             floorPosition?: null | components["schemas"]["OfferFloorPosition"];
+            sellerType?: null | components["schemas"]["OfferSellerType"];
             /** Format: int32 */
             buildingFloors?: null | number;
             /** Format: int32 */
@@ -812,7 +814,7 @@ export interface components {
             /** Format: int32 */
             locationRadiusM?: null | number;
             description?: null | string;
-            features?: components["schemas"]["Feature"][];
+            features?: null | components["schemas"]["Feature"][];
             /** Format: date-time */
             detailsFetchedAt?: null | string;
             /** Format: int32 */
@@ -832,9 +834,8 @@ export interface components {
             populationYear?: null | number;
             populationSource?: null | components["schemas"]["PlaceSource"];
             nearby?: components["schemas"]["NearbyPlace"][];
-            changes?: components["schemas"]["OfferChange"][];
-            sellerType?: null | components["schemas"]["OfferSellerType"];
-            listings?: components["schemas"]["FlatListing"][];
+            changes?: null | components["schemas"]["OfferChange"][];
+            listings?: null | components["schemas"]["FlatListing"][];
             surroundings?: null | components["schemas"]["OfferSurroundings"];
         };
         /** @enum {unknown} */
@@ -907,6 +908,8 @@ export interface components {
             county: null | string;
             municipality: null | string;
             kind: null | components["schemas"]["PlaceKind"];
+            /** Format: int32 */
+            population: null | number;
             /** Format: int32 */
             offerCount: number;
         };

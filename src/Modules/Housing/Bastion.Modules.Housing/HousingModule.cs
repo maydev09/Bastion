@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Bastion.BuildingBlocks.Jobs;
@@ -167,9 +168,17 @@ public sealed class HousingModule : IModule
         services.AddTransient<MarketStatisticsHandler>();
         services.AddTransient<ListPlacesHandler>();
 
-        // Enum values as names, as in the HTTP API.
-        var toolJson = new JsonSerializerOptions(McpJsonUtilities.DefaultOptions) { Converters = { new JsonStringEnumConverter() } };
-        services.AddMcpServer().WithTools<HousingTools>(toolJson);
+        // Enum values as names, as in the HTTP API. Shorter for an LLM than the HTTP API: no null keys (the tool descriptions
+        // say a missing key is not known), letters as they are instead of \u escapes (the result is never put in HTML).
+        var toolJson = new JsonSerializerOptions(McpJsonUtilities.DefaultOptions)
+        {
+            Converters = { new JsonStringEnumConverter() },
+            DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+            Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+        };
+        // The tools link to the offer cards on the address the client used (HousingTools).
+        services.AddHttpContextAccessor();
+        services.AddMcpServer(options => options.ServerInstructions += " " + HousingTools.Instructions).WithTools<HousingTools>(toolJson);
 
         services.AddJobs(Schema, moduleSection)
             .Add<ImportNewOffersJob>(ImportNewOffersJob.Name)

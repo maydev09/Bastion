@@ -55,7 +55,7 @@ public sealed class PlaceRepository(NpgsqlDataSource db) : IPlaceRepository
             FROM housing.offer
             WHERE removed_at IS NULL AND place_id IS NOT NULL
             GROUP BY place_id)
-        SELECT p.id, p.name, p.voivodeship, p.county, p.municipality, p.kind, coalesce(c.offer_count, 0) AS offer_count
+        SELECT p.id, p.name, p.voivodeship, p.county, p.municipality, p.kind, p.population, coalesce(c.offer_count, 0) AS offer_count
         FROM housing.place p
         LEFT JOIN counts c ON c.place_id = p.id
         WHERE p.name_key LIKE @Prefix || '%' OR p.name_key LIKE '%-' || @Prefix || '%'
@@ -64,7 +64,7 @@ public sealed class PlaceRepository(NpgsqlDataSource db) : IPlaceRepository
         """;
 
     private const string GetListItemSql = """
-        SELECT p.id, p.name, p.voivodeship, p.county, p.municipality, p.kind,
+        SELECT p.id, p.name, p.voivodeship, p.county, p.municipality, p.kind, p.population,
             (SELECT count(*)::int FROM housing.offer o WHERE o.place_id = p.id AND o.removed_at IS NULL) AS offer_count
         FROM housing.place p
         WHERE p.id = @Id
@@ -201,9 +201,10 @@ public sealed class PlaceRepository(NpgsqlDataSource db) : IPlaceRepository
     { Id = r.Id };
 
     private static PlaceListItem ToListItem(PlaceListRow r) =>
-        new(r.Id, r.Name, (Voivodeship)r.Voivodeship, r.County, r.Municipality, (PlaceKind?)r.Kind, r.OfferCount);
+        new(r.Id, r.Name, (Voivodeship)r.Voivodeship, r.County, r.Municipality, (PlaceKind?)r.Kind, r.Population, r.OfferCount);
 
-    private sealed record PlaceListRow(int Id, string Name, int Voivodeship, string? County, string? Municipality, int? Kind, int OfferCount);
+    private sealed record PlaceListRow(
+        int Id, string Name, int Voivodeship, string? County, string? Municipality, int? Kind, int? Population, int OfferCount);
 
     private sealed record PlaceRow(
         int Id, string Simc, string Name, int Voivodeship, string? County, string? Municipality, int? Kind, int? Role,

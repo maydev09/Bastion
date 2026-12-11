@@ -44,6 +44,7 @@ export function PlaceFilter({ value, onChange }: Props) {
         county: null,
         municipality: null,
         kind: null,
+        population: null,
         offerCount: 0,
       },
   );

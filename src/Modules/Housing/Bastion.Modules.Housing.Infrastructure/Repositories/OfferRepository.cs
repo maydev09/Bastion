@@ -94,6 +94,7 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
         o.area_m2, o.rooms, o.created_at, o.updated_at, o.external_created_at, o.external_updated_at,
         o.place_id, p.name AS place_name, p.kind AS place_kind, p.role AS place_role, p.voivodeship, p.county, p.municipality,
         p.population, p.population_year, p.population_source, o.rent, o.rent_currency, o.furnished,
+        o.deposit, o.deposit_currency, o.available_from, o.floor, o.floor_position, o.seller_type,
         coalesce(dp.name, d.name) AS district, CASE WHEN dp.id IS NOT NULL THEN d.name END AS neighborhood,
         (SELECT (c.changes -> 'price' ->> 0)::numeric
          FROM housing.offer_change c
@@ -298,9 +299,9 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
     // A removed offer is still shown, e.g. from an old link.
     private const string GetSql = $"""
         SELECT {OfferColumns},
-            o.deposit, o.deposit_currency, o.available_from, o.floor, o.building_floors,
+            o.building_floors,
             o.build_year, o.building_type, o.heating, o.condition, o.latitude, o.longitude, o.location_radius_m,
-            o.description, o.seller_type, o.floor_position, o.window_frame, o.building_material, o.energy_certificate,
+            o.description, o.window_frame, o.building_material, o.energy_certificate,
             o.rent_to_students, f.fetched_at AS details_fetched_at, {CostColumns}, {ExclusionColumns}, {ComparisonColumns}
         FROM housing.offer o
         LEFT JOIN housing.place p ON p.id = o.place_id
@@ -907,7 +908,7 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
         parameters.Add("MaxBars", HistogramMaxBars);
         for (var i = 0; i < countAddedSince.Count; i++)
         {
-            parameters.Add($"CountAddedSince{i}", countAddedSince[i]);
+            parameters.Add($"CountAddedSince{i}", countAddedSince[i].ToUniversalTime());
         }
 
         await using var connection = await db.OpenConnectionAsync(cancellationToken);
@@ -1124,7 +1125,8 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
             filter.BuildYearMax,
             filter.FloorMin,
             filter.FloorMax,
-            filter.AddedSince,
+            // Npgsql writes only a UTC moment into timestamptz; a caller may give any offset ("2026-12-10T08:00:00+01:00").
+            AddedSince = filter.AddedSince?.ToUniversalTime(),
             filter.ExcludeOffer,
         });
     }
@@ -1480,7 +1482,9 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
         using var document = JsonDocument.Parse(changes);
         return document.RootElement.EnumerateObject()
             .OrderBy(f => f.Name, StringComparer.Ordinal)
-            .Select(f => new FieldChange(ConvertToCamelCase(f.Name), ReadChangedValue(f.Name, f.Value[0])!, ReadChangedValue(f.Name, f.Value[1])))
+            .Select(f => f.Name == "description"
+                ? new FieldChange("description", null, null)
+                : new FieldChange(ConvertToCamelCase(f.Name), ReadChangedValue(f.Name, f.Value[0]), ReadChangedValue(f.Name, f.Value[1])))
             .ToList();
     }
 

@@ -10,7 +10,11 @@ public sealed record OfferListItem
 
     public required string Title { get; init; }
 
+    // The offer on its portal.
     public required string Url { get; init; }
+
+    // The offer's card in the Bastion UI, on the address the request came to; set by the API.
+    public string? CardUrl { get; init; }
 
     public required PropertyType PropertyType { get; init; }
 
@@ -65,7 +69,6 @@ public sealed record OfferListItem
     // The monthly cost against similar offers nearby; null for an offer the statistics leave out or with too few of them.
     public CostComparisonItem? CostComparison { get; init; }
 
-    // From Deposit to Features only on the offer card (GetAsync); the list does not show them.
     public decimal? Deposit { get; init; }
 
     public Currency? DepositCurrency { get; init; }
@@ -77,6 +80,10 @@ public sealed record OfferListItem
     // Where the flat lies when the page gives no floor number (Floor is then null).
     public OfferFloorPosition? FloorPosition { get; init; }
 
+    // Who lists the offer (from its detail page).
+    public OfferSellerType? SellerType { get; init; }
+
+    // From BuildingFloors to Features only on the offer card (GetAsync); the list does not show them.
     public int? BuildingFloors { get; init; }
 
     public int? BuildYear { get; init; }
@@ -104,7 +111,8 @@ public sealed record OfferListItem
 
     public string? Description { get; init; }
 
-    public IReadOnlyList<Feature> Features { get; init; } = [];
+    // Null on the list: it does not load them.
+    public IReadOnlyList<Feature>? Features { get; init; }
 
     // When the detail page was last fetched; null while it never was. Also on the list.
     public DateTimeOffset? DetailsFetchedAt { get; init; }
@@ -139,16 +147,13 @@ public sealed record OfferListItem
     // Nearest places by tier (see NearbyTier), each tier nearest first.
     public IReadOnlyList<NearbyPlace> Nearby { get; init; } = [];
 
-    // Only on the offer card; newest first.
-    public IReadOnlyList<OfferChange> Changes { get; init; } = [];
+    // Only on the offer card (null on the list); newest first.
+    public IReadOnlyList<OfferChange>? Changes { get; init; }
 
-    // Who lists the offer (from its detail page); only on the offer card.
-    public OfferSellerType? SellerType { get; init; }
-
-    // Only on the offer card: every listing of the same flat by its seller (this one included), the first seen first: the
+    // Only on the offer card (null on the list): every listing of the same flat by its seller (this one included), the first seen first: the
     // flat posted twice under the seller's same number, or listed again after an earlier listing was removed. Empty when the
     // flat has no other listing. The statistics count the flat once.
-    public IReadOnlyList<FlatListing> Listings { get; init; } = [];
+    public IReadOnlyList<FlatListing>? Listings { get; init; }
 
     // Only on the offer card: its nearest points of interest; null before the first import of them.
     public OfferSurroundings? Surroundings { get; init; }
