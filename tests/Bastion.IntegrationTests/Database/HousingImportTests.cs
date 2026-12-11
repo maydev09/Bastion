@@ -2232,6 +2232,25 @@ public class HousingImportTests
     }
 
     [Test]
+    public async Task The_offer_list_shows_the_heating()
+    {
+        await using var factory = App(s => s.Replace(ServiceDescriptor.Singleton<IOfferSource>(_source)));
+        using var client = factory.CreateClient();
+        _source.Pages = [[Small, Large]];
+        _source.Details["1"] = new ParsedOfferDetails(Heating: Heating.Gas);
+        _source.Details["2"] = new ParsedOfferDetails(Heating: Heating.District);
+        await RunImport(client);
+
+        var list = (await client.GetFromJsonAsync<PagedResult<OfferListItem>>("/api/housing/offers", Json))!.Items;
+
+        Assert.That(list.Select(o => (o.Title, o.Heating)), Is.EquivalentTo(new (string, Heating?)[]
+        {
+            ("Small apartment", Heating.Gas),
+            ("Large apartment", Heating.District),
+        }));
+    }
+
+    [Test]
     public async Task The_offer_card_shows_the_changes_newest_first_with_enum_names()
     {
         await using var factory = App(s => s.Replace(ServiceDescriptor.Singleton<IOfferSource>(_source)));
