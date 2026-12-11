@@ -92,4 +92,72 @@ public class OfferTextTests
     [TestCase("BEZCZYNSZOWE", "Mieszkanie wymagające prac remontowych w zamian za obniżony czynsz.")]
     public void A_flat_let_for_renovating_it_is_rent_for_renovation(string title, string? description) =>
         Assert.That(OfferText.IsRentForRenovation(title, description), Is.True);
+
+    [TestCase("REZERWACJA | 3 pok. | Muranów - Śródmieście | Parking")]
+    [TestCase("[Rezerwacja] Nowoczesny 2-pokojowy apartament")]
+    [TestCase("Zarezerwowane - Do wynajęcia dwupokojowe mieszkanie")]
+    [TestCase("Przytulne mieszkanie w kameralnej kamienicy – rezerwacja")]
+    public void A_reserved_flat_is_reserved(string title) => Assert.That(OfferText.IsReserved(title), Is.True);
+
+    [Test]
+    public void A_flat_by_a_nature_reserve_is_not_reserved() =>
+        Assert.That(OfferText.IsReserved("Bezpośrednio | 3 pokoje (60 m²) przy Rezerwacie – Gocławek, garaż"), Is.False);
+
+    [TestCase("Lokal użytkowy 21 m² | Poznań, Grunwald")]
+    [TestCase("Biuro w Centrum")]
+    [TestCase("Lokal do wynajęcia pod biuro/kancelarię/ od zaraz")]
+    [TestCase("Reprezentacyjny lokal biurowy 119 m² | al. Szucha")]
+    [TestCase("Magazyn/hala")]
+    public void An_office_or_a_shop_is_a_commercial_unit(string title) => Assert.That(OfferText.IsCommercialUnit(title), Is.True);
+
+    [TestCase("Mieszkanie lub biuro w centrum Poznania")]
+    [TestCase("BEZPOŚREDNIO - 3 pokoje na biuro przy Placu Zawiszy")]
+    [TestCase("Piękny lokal użytkowy o FUNKCJI MIESZKANIOWEJ!!!")]
+    [TestCase("Fort Cze| Ostatnie piętro| Duży taras| Również na biuro|")]
+    [TestCase("56 m² przy pętli Bronowice|Balicka|opcja biura")]
+    [TestCase("Słoneczne 55m² | Oddzielny gabinet do pracy")]
+    [TestCase("Penthouse, 5 sypialni, gabinet, garaż, taras")]
+    public void A_flat_that_may_be_an_office_is_no_commercial_unit(string title) =>
+        Assert.That(OfferText.IsCommercialUnit(title), Is.False);
+
+    [TestCase(1000, "Wynajem dla pracowników – maksymalnie 4 osoby: 1000 zł od osoby + media według zużycia.")]
+    [TestCase(800, "Mieszkanie, 3 pokoje do wynajęcia, cena od 800 zł/ osoba.")]
+    public void A_price_per_person_is_per_person(decimal price, string description) =>
+        Assert.That(OfferText.IsPricePerPerson(price, description), Is.True);
+
+    [Test]
+    public void A_fee_per_person_is_no_price_per_person() =>
+        Assert.That(OfferText.IsPricePerPerson(2000, "Czynsz najmu 2000 zł + czynsz administracyjny ok 650 zł + zaliczka na media 150 zł/osobę."), Is.False);
+
+    [TestCase(6500, "Mieszkanie", "KOSZT NAJMU: 6500 PLN/miesięcznie + 23% VAT CZYNSZ ADMINISTRACYJNY wynosi 1400 PLN")]
+    [TestCase(4000, "Mieszkanie", "Cena 4000 PLN netto (+ 23 % VAT) miesięcznie + czynsz administracyjny (1100 PLN)")]
+    [TestCase(9800, "Apartament", "Czynsz najmu 9 800 zł netto / 12 054 zł brutto")]
+    [TestCase(3000, "Mieszkanie", "Mieszkanie do wynajęcia wyłącznie dla firm. Do podanej kwoty najmu należy doliczyć VAT.")]
+    [TestCase(2800, "Nowe - 18p/Olimpijska/tylko firma FV.", "Do wynajęcia nowoczesna kawalerka.")]
+    public void A_flat_for_companies_or_with_vat_on_top_is_for_companies(decimal price, string title, string description) =>
+        Assert.That(OfferText.IsForCompanies(price, title, description), Is.True);
+
+    [TestCase(2550, "Prowizja dla biura: 2550 + 23% VAT (płatna jednorazowo przy podpisaniu umowy).")]
+    [TestCase(1950, "Cena najmu: 1950 zł + czynsz. Prowizja dla agencji jednomiesięczny czynsz tj.: 1950 zł + vat.")]
+    [TestCase(3240, "Deposit: 4360 zł, one-time agency fee: 3240 zł + vat")]
+    [TestCase(2200, "Cena: 2200 netto (dla osób prywatnych) +23 % vat (dla firm)")]
+    [TestCase(3500, "Najem dla osoby prywatnej – 3 500,00 zł/mies. Najem dla firmy – 3 500,00 zł netto + 23% VAT.")]
+    [TestCase(3500, "Czynsz 3500 netto + vat 23%, osoby prywatne 3500 zł (zwolnione z vat)")]
+    [TestCase(3600, "Autorskie prawa majątkowe do fotografii przysługują wyłącznie firmie X. Czynsz najmu: 3 600 zł.")]
+    public void A_commission_or_vat_for_companies_only_is_no_flat_for_companies(decimal price, string description) =>
+        Assert.That(OfferText.IsForCompanies(price, "Mieszkanie", description), Is.False);
+
+    [TestCase(2800, "Cena - 2800 PLN (cena jednostkowa obowiązuje przy 3 pierwszych miesiącach, potem 3200 PLN/ mc) + 530 PLN")]
+    [TestCase(2000, "Promocja grudniowa! Grudzień 2026 r. – jedynie 2 000 PLN za cały miesiąc najmu. Od stycznia 2027 r. – czynsz najmu 3 500 PLN miesięcznie.")]
+    [TestCase(1499, "Przestronne mieszkanie. Pierwsze 3 miesiące za 1499 zł.")]
+    [TestCase(1500, "Promocja! Finanse: tylko 1500 zł - czynsz najmu - przez pierwsze 6 miesięcy, 500 zł - opłaty administracyjne")]
+    [TestCase(2200, "Czynsz najmu całoroczny 2 500 zł UWAGA: promocja do maja: 2200 zł")]
+    [TestCase(1999, "Czynsz najmu na pierwsze 6 miesięcy to 1999 zł, następne 6 miesięcy 2100 zł")]
+    public void A_price_for_the_first_months_is_a_promotion(decimal price, string description) =>
+        Assert.That(OfferText.IsPromotion(price, "Mieszkanie", description), Is.True);
+
+    [TestCase(2850, "Oferta specjalna! Wynajmij mieszkanie i skorzystaj z promocji – miejsce parkingowe 50% taniej. Czynsz 2850 zł.")]
+    [TestCase(2900, "Promocja: pierwszy miesiąc bez prowizji. Czynsz najmu 2900 zł, czynsz administracyjny 600 zł.")]
+    public void A_promotion_of_something_else_is_no_promotion(decimal price, string description) =>
+        Assert.That(OfferText.IsPromotion(price, "Mieszkanie", description), Is.False);
 }

@@ -164,6 +164,10 @@
         "perPerson": "For workers, price per person",
         "rentForRenovation": "Rent for renovation",
         "unusualPrices": "Unusual price",
+        "reserved": "Reserved",
+        "commercialUnits": "Offices and shops",
+        "forCompanies": "For companies, plus VAT",
+        "promotions": "Promotional price",
         "flatsWithDuplicates": "Flats with several listings",
         "duplicateOffers": "Repeated listings",
         "sameReference": "Same seller number",
@@ -278,7 +282,11 @@
       "Auction": "auction",
       "PerPerson": "for workers",
       "RentForRenovation": "rent for renovation",
-      "UnusualPrice": "unusual price"
+      "UnusualPrice": "unusual price",
+      "Reserved": "reserved",
+      "CommercialUnit": "office or shop",
+      "ForCompanies": "for companies",
+      "Promotion": "promotional price"
     },
     "note": {
       "Room": "The title is about a room in a shared flat, not a whole flat, so typical prices and comparisons do not count this offer.",
@@ -286,9 +294,13 @@
       "ImplausibleArea": "The area cannot be right (a few m², the same as the price, or hundreds of m² at a few zł per m²), so typical prices and comparisons do not count this offer.",
       "ImplausiblePrice": "The price is not a monthly rent (a token amount or a sale price), so typical prices and comparisons do not count this offer.",
       "Auction": "The price per m² is far from the usual ones, and the description is about an auction or a tender: the amount is paid once, not each month.",
-      "PerPerson": "This is housing for workers: let per bed or to companies, another market than a flat to live in. Or the price per m² is far from the usual ones and the offer gives a price per person or bed. Typical prices and comparisons do not count this offer.",
+      "PerPerson": "This is housing for workers: let per bed or to companies, another market than a flat to live in. Or the offer gives its price per person or bed. Typical prices and comparisons do not count this offer.",
       "RentForRenovation": "The price per m² is far from the usual ones, and the flat is let in return for renovating it.",
-      "UnusualPrice": "The price per m² is far from the usual ones in its group, and the offer does not say why: a typo or a very unusual flat. Typical prices and comparisons do not count this offer."
+      "UnusualPrice": "The price per m² is far from the usual ones in its group, and the offer does not say why: a typo or a very unusual flat. Typical prices and comparisons do not count this offer.",
+      "Reserved": "The title says the flat is reserved: it is no longer to be had, so typical prices and comparisons do not count this offer.",
+      "CommercialUnit": "The title is about an office or a shop, not a flat, so typical prices and comparisons do not count this offer.",
+      "ForCompanies": "The flat is let only to companies, or VAT comes on top of the price: a private tenant pays more or cannot rent it, so typical prices and comparisons do not count this offer.",
+      "Promotion": "The price holds only for the first months or a season, and the offer names a higher regular price, so typical prices and comparisons do not count this offer."
     },
     "fences_one": "Usual in the group {{group}}: {{low}}–{{high}} ({{count, number}} offer); this offer: {{value}}.",
     "fences_other": "Usual in the group {{group}}: {{low}}–{{high}} ({{count, number}} offers); this offer: {{value}}.",

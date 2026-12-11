@@ -182,6 +182,8 @@ Replaces the legacy flat offers scraper.
   marks groups with fewer offers than a configured minimum (30) as uncertain, and a row opens exactly the offers of its
   group. The offer list filters by building type, build year and floor too. The same comparison is an MCP tool. Rules from the stored offers (deterministic, no paid AI service):
   a room in a shared flat (by the title), housing for workers (by the title, at any price: let per bed or to companies),
+  a reserved flat or an office or shop (by the title), a price the text gives per person, with VAT on top or only for
+  companies, or only for the first months with a higher regular price named,
   a parking space (by the title, small area or price), an area or a price that
   cannot be right (a few m², the area equal to the price, a token price, a sale price), and a price per m² far outside
   the usual ones of its group (Tukey's fences on ln(price per m²) by rooms in the place, else among places of the same

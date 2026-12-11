@@ -117,6 +117,10 @@ export const exclusionReasons: ExclusionReason[] = [
   "PerPerson",
   "RentForRenovation",
   "UnusualPrice",
+  "Reserved",
+  "CommercialUnit",
+  "ForCompanies",
+  "Promotion",
 ];
 export const sorts: OfferSort[] = [
   "FirstSeen",
