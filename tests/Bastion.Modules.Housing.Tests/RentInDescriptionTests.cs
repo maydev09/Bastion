@@ -28,6 +28,11 @@ public class RentInDescriptionTests
     [TestCase("Czynsz do wspólnoty w wysokości 1.250 zł", 1250)]
     [TestCase("czynsz dla spółdzielni (aktualnie) 480 PLN", 480)]
     [TestCase("Czynsz&nbsp;administracyjny&nbsp;– 600,- płatny do 10. dnia", 600)]
+    [TestCase("Opłaty: Czynsz najmu - 2400 zł Opłata na rzecz wspólnoty - 670 zł (zawiera zaliczki na ogrzewanie)", 670)]
+    [TestCase("Kwota najmu odstępne 1500zł + opłata na rzecz spółdzielni 1530 zł w tym zaliczka na centralne ogrzewanie", 1530)]
+    [TestCase("Czynsz: 3100 PLN + zaliczki: 912 PLN Warunki najmu: Umowa na 12 miesięcy", 912)]
+    [TestCase("Wynajem 2500 zł + opłaty 800 zł, łącznie 3300 zł, zawsze stała jedna kwota.", 800)]
+    [TestCase("Koszty: czynsz najmu: 4400 zł miejsce parkingowe: 250 zł czynsz administracyjny: 1100 zł zaliczka media (prąd): wg. zużycia", 1100)]
     public void Reads_the_amount_after_a_label_of_the_admin_rent(string description, decimal amount)
     {
         var reading = RentInDescription.Read(null, description);
@@ -40,6 +45,10 @@ public class RentInDescriptionTests
     [TestCase("KOSZT 2.500,00 zł - czynsz najmu dla właściciela 160,00 zł - czynsz administracyjny 540,00 zł - zaliczka na media (prąd, woda) 4.000,00 zł - kaucja", 160)]
     [TestCase("Opłaty 2 700 PLN – czynsz najmu 900 PLN – czynsz administracyjny 3 600 PLN – kaucja zwrotna", 900)]
     [TestCase("Opłaty 2 700 PLN – czynsz najmu 900 PLN – opłaty administracyjne (w tym zaliczki na wodę) 3 600 PLN – kaucja", 900)]
+    [TestCase("Opłaty miesięczne 1700 zł czynsz najmu 900 zł zaliczka na czynsz do administracji koszty mediów", 900)]
+    [TestCase("Opłaty: 3000 zł + 750 zł zaliczka na czynsz administracyjny + prąd", 750)]
+    [TestCase("KOSZTY: 2000 PLN czynsz najmu 850 PLN czynsz administracyjny 150 PLN zaliczka na prąd Zainteresowany?", 850)]
+    [TestCase("KOSZTY: 2000 PLN czynsz najmu 850 PLN czynsz administracyjny (w tym: woda, c.o.) 150 PLN zaliczka na prąd Zapraszamy", 850)]
     public void Reads_the_amount_before_the_label_in_a_list_of_amounts_first(string description, decimal amount)
     {
         var reading = RentInDescription.Read(null, description);
@@ -54,6 +63,7 @@ public class RentInDescriptionTests
     [TestCase("2 200 zł plus opłaty administracyjne")]
     [TestCase("Mieszkanie zostało odmalowane w 2024 Czynsz dla spółdzielni zawiera zaliczki na ogrzewanie.")]
     [TestCase("Wolne od 2026 Czynsz administracyjny według rozliczenia.")]
+    [TestCase("Kaucja: 2000 zł Czynsz administracyjny 600 zł zaliczka na prąd wg zużycia")]
     public void The_deposit_the_price_or_a_year_before_the_label_is_no_rent(string description)
     {
         var reading = RentInDescription.Read(null, description);
@@ -82,6 +92,11 @@ public class RentInDescriptionTests
     [TestCase("Nowe, bezczynszowe mieszkanie z ogródkiem.")]
     [TestCase("Brak dodatkowego czynszu administracyjnego.")]
     [TestCase("Nie ma czynszu do spółdzielni ani wspólnoty.")]
+    [TestCase("Czynsz w cenie | 3 pokoje | 71m2 | Metro M2")]
+    [TestCase("Kawalerka w Śródmieściu (czynsz wliczony w cenę).")]
+    [TestCase("Najem 4200zł (czynsz już w cenie) + dodatkowo opłaty za prąd, gaz, wodę.")]
+    [TestCase("Wynajmę mieszkanie na 6 piętrze. 1650zl w cenie czynsz. Dodatkowo woda wg zużycia.")]
+    [TestCase("Cena zawiera czynsz i Internet. Dodatkowo: opłaty według zużycia ciepła.")]
     public void Reads_that_the_admin_rent_is_included_or_there_is_none(string description)
     {
         var reading = RentInDescription.Read(null, description);
@@ -171,6 +186,37 @@ public class RentInDescriptionTests
         Assert.That(reading.Amounts, Is.Empty);
     }
 
+    // An amount that holds utilities is kept apart: the monthly cost takes it only when nothing else gives the rent.
+    [TestCase("Opłaty 1200 zł miesięcznie opłaty administracyjne i media 1600zł prąd według zużycia", 1600)]
+    [TestCase("Kawalerka, przy ul. Zakopiańskiej, 1300zl+900zl czynsz z mediami", 900)]
+    [TestCase("Opłaty eksploatacyjne (media + Wi-Fi): 500 zł", 500)]
+    [TestCase("czynsz administracyjny 1300 zł - ryczałt z mediami", 1300)]
+    [TestCase("Opłaty dodatkowe: 1.500 zł - zaliczka na czynsz administracyjny, prąd, Internet Kaucja: 6.500 zł", 1500)]
+    [TestCase("Cena 2500 zł + opłaty 200 zł za prąd i internet", 200)]
+    public void Reads_an_amount_with_utilities_apart(string description, decimal expected)
+    {
+        var reading = RentInDescription.Read(null, description);
+
+        Assert.That((reading.Amounts.Count, reading.AmountsWithUtilities.Select(m => m.Amount)), Is.EqualTo((0, new[] { expected })));
+    }
+
+    // Only an amount right after its own label can be a rent above the price ("odstępne 1500 zł + opłata na rzecz spółdzielni
+    // 1530 zł"); one after a label joined to the price or before "kaucja" may be the total or the deposit.
+    [TestCase("Kwota najmu odstępne 1500zł + opłata na rzecz spółdzielni 1530 zł w tym zaliczka na centralne ogrzewanie", true)]
+    [TestCase("Cena najmu: 950 zł Opłaty administracyjne: 1 150 zł/1 osoba; 1 450 zł/2 osoby", true)]
+    [TestCase("Cena najmu wraz z czynszem administracyjnym: 4 400 zł miesięcznie.", false)]
+    [TestCase("Czynsz najmu: 1 700 zł. Łącznie najem i wskazana opłata administracyjna wynoszą 2 049,28 zł miesięcznie.", false)]
+    [TestCase("1700 zł – miesięczny koszt najmu 450 zł – czynsz administracyjny 2000 zł – kaucja zwrotna", false)]
+    [TestCase("1700 zł – miesięczny koszt najmu 450 zł – czynsz administracyjny 2000 zł – Kaucja zwrotna", false)]
+    [TestCase("Opłaty 1200 zł miesięcznie opłaty administracyjne i media 1600zł prąd według zużycia", true)]
+    [TestCase("Cena 1300 zł, czynsz z mediami 2200 zł.", false)]
+    public void Tells_whether_the_amount_follows_its_own_label(string description, bool followsLabel)
+    {
+        var reading = RentInDescription.Read(null, description);
+
+        Assert.That(reading.Amounts.Concat(reading.AmountsWithUtilities).Last().FollowsLabel, Is.EqualTo(followsLabel));
+    }
+
     [Test]
     [TestCase("Cena 3000 zł. W czynszu administracyjnym zawarte są: zaliczka na wodę i śmieci.")]
     [TestCase("W czynsz administracyjny wliczone są zaliczki na wodę zimną i ciepłą.")]
@@ -179,6 +225,8 @@ public class RentInDescriptionTests
     [TestCase("Akceptujemy zwierzęta bez dodatkowych opłat.")]
     [TestCase("Cena nie obejmuje czynszu administracyjnego płatnego przez najemcę.")]
     [TestCase("Koszt: 1500 zł czynszu najmu plus opłaty administracyjne według rozliczenia.")]
+    [TestCase("Najem: 2600 zł duża piwnica w cenie Czynsz: ok 800 zł w zależności od zużycia")]
+    [TestCase("Cena obejmuje czynsz właściciela 2300 zł + ok 600 zł czynsz administracyjny")]
     public void What_the_admin_rent_contains_does_not_mean_it_is_included(string description)
     {
         var reading = RentInDescription.Read(null, description);

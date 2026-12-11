@@ -135,11 +135,15 @@ Replaces the legacy flat offers scraper.
   "show N offers" button, and any of its sections can be pinned to the panel (kept per browser). Filters join with AND, the choices inside one filter with OR; each choice shows how many
   offers it would leave, and the filters in use show above the list, removable one by one. The total monthly
   cost is the price plus the admin rent (not utilities billed separately). The rent comes from the description when
-  it states one amount and the rent field is missing, nominal, implausible or lower by a tenth or more (the field often
-  holds only the admin part); else from the rent field when it is plausible; else from the description saying the rent
-  is included or none (deterministic rules, no paid AI service; the rent's advances for heating, water and waste and an
-  amount for a number of tenants count, while amounts per person, per m², with utilities billed by usage or a parking
-  space, or before "+ czynsz" (the price) are left out); else a field of 0 or 1 zł counts as no rent; else the rent is estimated from the nearest offers of the same building
+  it states one amount below the price and the rent field is missing, nominal, implausible, lower by a tenth or more (the
+  field often holds only the admin part) or above the price (a total or a typo); else from the rent field when it is
+  plausible (also above the price when the text states nothing else: a low price with higher fees); else from one amount
+  the description gives for the rent together with utilities ("opłaty administracyjne i media 900 zł", never instead of a
+  plausible field, so an offer naming its utilities does not look dearer than a silent one); else from an amount above the
+  price right after its own label ("odstępne 1500 zł + opłata na rzecz spółdzielni 1530 zł"); else from the description
+  saying the rent is included or none ("czynsz w cenie", also in the title) (deterministic rules, no paid AI service; the
+  rent's advances for heating, water and waste and an amount for a number of tenants count, while amounts per person, per
+  m² or with a parking space, or before "+ czynsz" (the price) are left out); else a field of 0 or 1 zł counts as no rent; else the rent is estimated from the nearest offers of the same building
   type (by the pin, up to 10 within 2 km) blended with the most local groups of offers (country down to the
   neighborhood) and corrected for the area. A rent read from the description or estimated is marked wherever it
   shows (list, card, API with the quote or with the neighbors and the group used, and how many of each source in

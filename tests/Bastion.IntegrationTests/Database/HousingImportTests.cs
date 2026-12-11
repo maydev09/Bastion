@@ -1156,6 +1156,47 @@ public class HousingImportTests
     }
 
     [Test]
+    public async Task The_description_gives_the_rent_with_utilities_above_the_price_or_in_the_price_when_the_field_cannot()
+    {
+        await using var factory = App(WithFakes);
+        using var client = factory.CreateClient();
+        ParsedOffer Flat(string id, string title, decimal price, decimal? rent) =>
+            new(id, title, new Uri($"https://www.otodom.pl/pl/oferta/flat-ID{id}"), PropertyType.Apartment, Transaction.Rent, At(9),
+                price, Currency.Pln, 40m, 2, RentAmount: rent, RentCurrency: rent is null ? null : Currency.Pln);
+        _source.Pages = [[
+            Flat("1", "With utilities", 1300m, null),
+            Flat("2", "With utilities and a field", 2500m, 1000m),
+            Flat("3", "Low price, higher fees", 1500m, null),
+            Flat("4", "Field above the price", 3000m, 3634m),
+            Flat("5", "Czynsz w cenie | 3 pokoje", 8000m, null),
+            Flat("6", "Amounts that disagree", 1500m, null),
+        ]];
+        _source.Details["1"] = new ParsedOfferDetails(Description: "Koszt wynajmu 1300 zł + 900 zł czynsz z mediami.");
+        _source.Details["2"] = new ParsedOfferDetails(RentAmount: 1000m, RentCurrency: Currency.Pln, Description: "1300 zł - czynsz administracyjny, prąd, gaz, internet.");
+        _source.Details["3"] = new ParsedOfferDetails(Description: "Kwota najmu odstępne 1500 zł + opłata na rzecz spółdzielni 1530 zł w tym zaliczka na ogrzewanie.");
+        _source.Details["4"] = new ParsedOfferDetails(RentAmount: 3634m, RentCurrency: Currency.Pln, Description: "Czynsz najmu: 3000 zł Czynsz administracyjny: 634 zł");
+        _source.Details["5"] = new ParsedOfferDetails(Description: "Mieszkanie blisko metra.");
+        _source.Details["6"] = new ParsedOfferDetails(Description: "Czynsz administracyjny 400 zł, od stycznia czynsz do wspólnoty 450 zł. Opłata na rzecz spółdzielni 1600 zł.");
+        await RunDetails(client);
+
+        var list = (await client.GetFromJsonAsync<PagedResult<OfferListItem>>("/api/housing/offers?sort=TotalCost&direction=Ascending", Json))!.Items;
+
+        // Amounts below the price that disagree leave the rent unknown; the one above them is no answer.
+        Assert.That(list.Single(o => o.Title == "Amounts that disagree").MonthlyCost?.RentSource, Is.Not.EqualTo(RentSource.Description));
+        Assert.That(list.Where(o => o.Title != "Amounts that disagree").Select(o => (o.Title, o.MonthlyCost?.Total, o.MonthlyCost?.RentSource)), Is.EqualTo(new (string, decimal?, RentSource?)[]
+        {
+            // The amount with utilities is what the tenant is told to pay, closer than an estimate of the rent alone...
+            ("With utilities", 2200m, RentSource.Description),
+            // ...but never instead of a plausible field: an offer naming its utilities would look dearer than a silent one.
+            ("Low price, higher fees", 3030m, RentSource.Description),
+            ("With utilities and a field", 3500m, RentSource.Stated),
+            // The field holds the total; the text the admin rent.
+            ("Field above the price", 3634m, RentSource.Description),
+            ("Czynsz w cenie | 3 pokoje", 8000m, RentSource.Included),
+        }));
+    }
+
+    [Test]
     public async Task A_missing_or_implausible_rent_is_estimated_from_similar_offers()
     {
         // Without the area correction, so the rates read plainly.
