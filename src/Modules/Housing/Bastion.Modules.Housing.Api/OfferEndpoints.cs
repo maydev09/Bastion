@@ -32,15 +32,18 @@ public static class OfferEndpoints
     {
         app.MapGet("/offers", async (
             ListOffersHandler handler,
+            HttpRequest request,
             CancellationToken cancellationToken,
             [AsParameters] OfferFilterQuery filter,
             [Range(1, int.MaxValue)] int page = 1,
             [Range(1, PageRequest.MaxPageSize)] int pageSize = PageRequest.DefaultPageSize,
             OfferSort sort = OfferSort.FirstSeen,
             SortDirection direction = SortDirection.Descending) =>
-            TypedResults.Ok(await handler.Handle(filter.ToFilter(), new PageRequest(page, pageSize), sort, direction, cancellationToken)))
+            TypedResults.Ok(OfferCardLinks.AddCardUrls(
+                await handler.Handle(filter.ToFilter(), new PageRequest(page, pageSize), sort, direction, cancellationToken), request)))
         .WithName("ListHousingOffers")
         .WithSummary("Returns stored offers that match all given filters, by default newest first; offers without the sorted value come last. "
+            + "url is the offer on its portal, cardUrl its card in the Bastion UI. "
             + "A flat one seller listed more than once is one offer, its newest listing: otherListingCount says how many other "
             + "listings it has (the offer card lists them) and flatListedSince since when the flat has been on the market. "
             + "Prices are in PLN (an offer priced in euro is compared and sorted at a fixed rate set in the configuration; "
@@ -123,8 +126,10 @@ public static class OfferEndpoints
         .WithSummary("Returns the districts of a place and the neighborhoods inside them (parentId is the district), most listed offers first; a district counts the offers of its neighborhoods too. Empty for a place without districts.");
 
         app.MapGet("/offers/{id:int}", async Task<Results<Ok<OfferListItem>, NotFound>> (
-            int id, ListOffersHandler handler, CancellationToken cancellationToken) =>
-            await handler.Get(id, cancellationToken) is { } offer ? TypedResults.Ok(offer) : TypedResults.NotFound())
+            int id, ListOffersHandler handler, HttpRequest request, CancellationToken cancellationToken) =>
+            await handler.Get(id, cancellationToken) is { } offer
+                ? TypedResults.Ok(OfferCardLinks.AddCardUrl(offer, request))
+                : TypedResults.NotFound())
         .WithName("GetHousingOffer")
         .WithSummary("Returns one stored offer with its place and the nearest big cities, also a removed one. sellerType says "
             + "who lists it (Agency, Private, Developer); listings are every listing of the same flat by its seller, the first "
