@@ -20,8 +20,8 @@ public enum StatisticsExclusionReason
     // a one-time amount.
     Auction = 5,
 
-    // Housing for workers by its title, at any price (let per bed or to companies); or outside the fences, and the
-    // text tells of workers' quarters or a price per person or bed.
+    // Housing for workers by its title, at any price (let per bed or to companies); the text gives the price itself per
+    // person or bed; or outside the fences, and the text tells of workers' quarters or a price per person or bed.
     PerPerson = 6,
 
     // Outside the fences, and the flat is rented for renovating it ("najem za remont").
@@ -29,4 +29,17 @@ public enum StatisticsExclusionReason
 
     // Outside the fences, with no reason found in the offer: a typo or a very unusual flat.
     UnusualPrice = 8,
+
+    // Reserved for someone already, by its title ("REZERWACJA"): the flat is not to be had, and its price is no longer asked.
+    Reserved = 9,
+
+    // An office or a shop by its title ("Lokal użytkowy", "Biuro w Centrum"), not a flat.
+    CommercialUnit = 10,
+
+    // Let only to companies, or VAT comes on top of the price ("6500 PLN + 23% VAT"): a private tenant pays more or cannot
+    // rent it.
+    ForCompanies = 11,
+
+    // The price holds only for the first months or a season, and the offer names the higher regular price.
+    Promotion = 12,
 }

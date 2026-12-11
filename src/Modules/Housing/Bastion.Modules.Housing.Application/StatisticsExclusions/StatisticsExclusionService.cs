@@ -10,7 +10,8 @@ namespace Bastion.Modules.Housing.Application.StatisticsExclusions;
 // offers (2026-11-27, 28 110 listed): the numbers alone show typos and prices that are no monthly rent; the price per m²
 // outside the fences of its group (PriceFences) finds the rest, and the text then tells why (workers' quarters, an
 // auction). Words alone are no reason (most offers that name a parking space or companies are ordinary flats), except for
-// a room and housing for workers, which their titles tell plainly.
+// what a title tells plainly (a room, housing for workers, a reservation, an office) and what the text says of the price
+// itself (per person, VAT on top or only for companies, a promotion), measured on the stored offers 2026-12-11.
 public sealed class StatisticsExclusionService(
     IStatisticsExclusionRepository repository,
     IOptions<StatisticsExclusionOptions> options,
@@ -47,8 +48,8 @@ public sealed class StatisticsExclusionService(
         return exclusions;
     }
 
-    // The first rule that matches. A room and housing for workers are told by the title alone; the other rules need a
-    // price in PLN and an area.
+    // The first rule that matches. A room, housing for workers, a reservation and an office are told by the title alone; the
+    // other rules need a price in PLN and an area.
     private StatisticsExclusionReason? FindReason(ExclusionInput offer, PriceFence? fence)
     {
         if (OfferText.IsRoom(offer.Title))
@@ -59,6 +60,16 @@ public sealed class StatisticsExclusionService(
         if (OfferText.IsWorkersHousing(offer.Title))
         {
             return StatisticsExclusionReason.PerPerson;
+        }
+
+        if (OfferText.IsReserved(offer.Title))
+        {
+            return StatisticsExclusionReason.Reserved;
+        }
+
+        if (OfferText.IsCommercialUnit(offer.Title))
+        {
+            return StatisticsExclusionReason.CommercialUnit;
         }
 
         if (offer is not { Price: { } price, PriceCurrency: Currency.Pln, AreaM2: { } area } || area <= 0)
@@ -81,6 +92,21 @@ public sealed class StatisticsExclusionService(
         if (OfferText.IsParking(offer.Title) && (area < limits.ParkingMaxAreaM2 || price < limits.ParkingMaxPrice))
         {
             return StatisticsExclusionReason.Parking;
+        }
+
+        if (OfferText.IsPricePerPerson(price, offer.Description))
+        {
+            return StatisticsExclusionReason.PerPerson;
+        }
+
+        if (OfferText.IsForCompanies(price, offer.Title, offer.Description))
+        {
+            return StatisticsExclusionReason.ForCompanies;
+        }
+
+        if (OfferText.IsPromotion(price, offer.Title, offer.Description))
+        {
+            return StatisticsExclusionReason.Promotion;
         }
 
         if (fence is null || (perM2 >= fence.LowPerM2 && perM2 <= fence.HighPerM2))
