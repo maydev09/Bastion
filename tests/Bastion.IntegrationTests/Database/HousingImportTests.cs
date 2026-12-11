@@ -1115,6 +1115,10 @@ public class HousingImportTests
                 ("Large apartment", MonthlyCostCertainty.Estimated),
             }));
             Assert.That(list.Single(o => o.Title == "In the text").MonthlyCost!.RentQuote, Does.Contain("544,08 zł"));
+            // The total the description states stands next to the cost, with its words.
+            Assert.That(list.Single(o => o.Title == "With a total").MonthlyCost!.DescriptionTotal, Is.EqualTo(2310m));
+            Assert.That(list.Single(o => o.Title == "With a total").MonthlyCost!.DescriptionTotalQuote, Does.Contain("2310 zł"));
+            Assert.That(list.Single(o => o.Title == "In the text").MonthlyCost!.DescriptionTotal, Is.Null);
             Assert.That(list.Single(o => o.Title == "In the text").Rent, Is.EqualTo(1m));
             Assert.That(list.Where(o => o.MonthlyCost is not null).Select(o => o.MonthlyCost!.CalculatedAt), Has.All.GreaterThan(DateTimeOffset.MinValue));
             Assert.That(cheap, Is.EquivalentTo(new[] { "With a total", "Included", "Small apartment" }));

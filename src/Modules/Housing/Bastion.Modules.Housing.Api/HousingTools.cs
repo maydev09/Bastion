@@ -27,6 +27,8 @@ public sealed class HousingTools(
         + "The value-for-money score is a hint, not a verdict: before recommending an offer read its description for a "
         + "monthly total, advance payments, a price per person, a promotion, VAT, a reservation or a commission. "
         + "monthlyCost.certainty Complete means only that the admin rent is known; bills by usage are never included. "
+        + "monthlyCost.descriptionTotal is the monthly total the description itself states (descriptionTotalQuote): it often holds "
+        + "utilities or a parking space, so compare it with monthlyCost.total and ask what the difference pays for. "
         + "Distances are in a straight line; a surroundings category is an OpenStreetMap tag, not checked (a Gym may be a "
         + "small studio). A key missing from a result is not known (null).";
 
@@ -63,7 +65,8 @@ public sealed class HousingTools(
     [Description("Returns listed rental offers that match the filter, with their price (PLN), area (m²), rooms, place, "
         + "who lists it (sellerType), floor, deposit, availableFrom, "
         + "monthly cost (price plus admin rent, with where the rent comes from and its certainty: Incomplete when the rent is 0 or "
-        + "below 7 zł/m², so bills or the rent come on top and the offer gets no score), why the statistics leave an offer out "
+        + "below 7 zł/m², so bills or the rent come on top and the offer gets no score; descriptionTotal is the total the "
+        + "description states, never part of the cost), why the statistics leave an offer out "
         + "(statisticsExclusion), the value for money (costComparison: expectedTotal the expected monthly cost, differencePercent "
         + "against it, -10 is 10% cheaper, score 0 to 100 with 50 typical and more better value; scoreMin=81 keeps the best fifth; "
         + "the filter comparableTo=<offer id> lists the offers an offer is compared with) "

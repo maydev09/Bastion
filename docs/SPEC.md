@@ -150,7 +150,11 @@ Replaces the legacy flat offers scraper.
   every summary). A cost whose rent is 0 or below 7 zł/m² (in the field, the description, "w cenie" or a field of 0) is
   incomplete: the tenant pays heating, water and waste, or the admin rent, on top by amounts the offer does not state
   ("bezczynszowe", "czynsz administracyjny opłaca właściciel", "+ czynsz do spółdzielni" with a field of 0); the list,
-  the card and the API say so (complete, estimated, incomplete). The cost of a listed offer follows the market with every collecting run; a removed offer keeps the cost of the time
+  the card and the API say so (complete, estimated, incomplete). Next to the cost, the API and MCP give the one monthly
+  total the description states ("łącznie 2 766 zł miesięcznie + prąd", with its quote; at least the price, not the first
+  amount of a sum, not paid once, not per person), never used in the cost or the score: a seller's total often holds
+  utilities or a parking space, and letting it win would make an offer that lists them look dearer than a silent one.
+  The cost of a listed offer follows the market with every collecting run; a removed offer keeps the cost of the time
   it was listed, so statistics over time compare each offer with its own market. Above the list,
   the typical price, price per m², rent (known rents only: the field or the description), total monthly cost and area of
   the filtered offers (median and the middle half), and

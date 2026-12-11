@@ -162,14 +162,14 @@ public static partial class RentInDescription
     }
 
     // Descriptions are stored as safe HTML: tags and entities go, spaces are joined.
-    private static string Clean(string text)
+    internal static string Clean(string text)
     {
         var plain = WebUtility.HtmlDecode(Tags().Replace(text, " ")).Replace('\u00a0', ' ');
         return Spaces().Replace(plain, " ").Trim();
     }
 
     // "1 500", "1.500" and "1500" are thousands; ",08" or ".5" are grosze.
-    private static decimal ReadAmount(Match amount)
+    internal static decimal ReadAmount(Match amount)
     {
         var whole = decimal.Parse(amount.Groups["whole"].Value.Replace(" ", "").Replace(".", ""), CultureInfo.InvariantCulture);
         var fraction = amount.Groups["fraction"].Value;
@@ -177,7 +177,7 @@ public static partial class RentInDescription
     }
 
     // From the label on, with a few words after the amount.
-    private static string Quote(string text, int start, int length)
+    internal static string Quote(string text, int start, int length)
     {
         var to = Math.Min(text.Length, start + length + 25);
         return text[start..to].Trim();
@@ -314,7 +314,7 @@ public static partial class RentInDescription
     [GeneratedRegex(
         @"^[^.;\n]{0,40}(?:/\s*os|(?:za|na|od)\s+(?:każd\w*\s+|jedn\w*\s+)?(?:os[oó]b\w*|os\b)|(?:za|od|na)\s+g[łl]ow\w*|każd\w*\s+os[oó]b\w*)",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex PerPerson();
+    internal static partial Regex PerPerson();
 
     // "Kaucja" without an amount of its own right after the amount: the amount may be the deposit's, in a list of "amount -
     // item" ("czynsz administracyjny 2000 zł – kaucja zwrotna", "+ czynsz 4 000zł kaucja"), or the rent's ("opłaty

@@ -114,7 +114,7 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
     // The monthly cost and the estimate of its rent, last in a row: each is read as its own object, from its first column
     // on (CostSplit), and is null when that column is.
     private const string CostColumns = """
-        mc.total, mc.currency, mc.rent, mc.rent_source, mc.certainty, mc.rent_quote, mc.calculated_at,
+        mc.total, mc.currency, mc.rent, mc.rent_source, mc.certainty, mc.rent_quote, mc.description_total, mc.description_total_quote, mc.calculated_at,
         re.rate_per_m2, re.basis, re.basis_per_m2, re.sample_size, re.neighbors, re.neighbors_per_m2, re.neighbors_km
         """;
 
