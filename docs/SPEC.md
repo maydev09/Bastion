@@ -123,7 +123,7 @@ Replaces the legacy flat offers scraper.
   are amenities, yes/no attributes, sets of values (building type, condition, heating, seller), ranges (monthly cost,
   price, area, rooms, floor, build year) and the value-for-money score; must and must not drop only an offer known to
   break them, an unknown value keeps it, flagged. The wishes come with the request and are never stored; the ranking
-  reads stored values only (all of Poland well under a second). Not yet: distances, transparency, places, a UI.
+  reads stored values only (all of Poland in about 0.4 s on a developer machine). Not yet: distances, transparency, places, a UI.
 - **Duplicates across sellers and portals:** offers that are probably the same flat listed by different agencies or on
   different portals are grouped, so the list shows one entry with links to every source. A grouping is a suggestion:
   the user can confirm or split it.

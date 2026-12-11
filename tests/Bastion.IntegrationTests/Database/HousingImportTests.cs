@@ -889,8 +889,8 @@ public class HousingImportTests
         var transport = new HttpClientTransport(new HttpClientTransportOptions { Endpoint = new Uri(http.BaseAddress!, "/mcp") }, http);
         await using var mcp = await McpClient.CreateAsync(transport);
         const string Preferences = """
-            [{ "criterion": "Feature", "feature": "Balcony", "importance": "Must" },
-             { "criterion": "Furnished", "importance": "Nice" }]
+            [{ "criterion": "Furnished", "importance": "Must" },
+             { "criterion": "Feature", "feature": "Balcony", "importance": "Nice" }]
             """;
 
         var ranked = await mcp.CallToolAsync("housing_rank_offers", JsonSerializer.Deserialize<Dictionary<string, object?>>(
@@ -903,12 +903,12 @@ public class HousingImportTests
         Assert.Multiple(() =>
         {
             Assert.That(ranked.IsError, Is.Not.True, ((TextContentBlock)ranked.Content.Single()).Text);
-            // The medium flat has no balcony on its page, a Must: it drops out. The large one does not say whether it is
-            // furnished: 50 points for that wish, and it is flagged as unknown.
+            // The medium flat is not furnished, a Must: it drops out. The large one does not say whether it is furnished:
+            // it stays with 50 points for that wish, flagged as unknown.
             Assert.That(items.Select(i => i.GetProperty("offer").GetProperty("title").GetString()), Is.EqualTo(new[] { "Small apartment", "Large apartment" }));
-            Assert.That(items.Select(i => i.GetProperty("attractiveness").GetProperty("score").GetInt32()), Is.EqualTo(new[] { 100, 88 }));
+            Assert.That(items.Select(i => i.GetProperty("attractiveness").GetProperty("score").GetInt32()), Is.EqualTo(new[] { 100, 63 }));
             Assert.That(result.GetProperty("droppedCount").GetInt32(), Is.EqualTo(1));
-            var furnished = items[1].GetProperty("attractiveness").GetProperty("breakdown")[1];
+            var furnished = items[1].GetProperty("attractiveness").GetProperty("breakdown")[0];
             Assert.That((furnished.GetProperty("criterion").GetString(), furnished.GetProperty("known").GetBoolean()), Is.EqualTo(("Furnished", false)));
             Assert.That(items[0].GetProperty("offer").GetProperty("cardUrl").GetString(), Does.EndWith($"/housing/offers/{items[0].GetProperty("offer").GetProperty("id").GetInt32()}"));
             Assert.That(invalid.IsError, Is.True);

@@ -107,6 +107,8 @@ Spend effort only on what solves a real problem the maintainer has today
 - MCP (docs/adr/0021-read-only-mcp-server.md): the Host serves `/mcp`; a module's tools are one class in its Api layer,
   registered in the module root with `services.AddMcpServer().WithTools<T>(...)`. Tools only read, call the same
   handlers as the endpoints, take the same filter records, and their names start with the module (`housing_`).
+  A tool may come before its endpoint while no UI needs it (`housing_rank_offers` until the preference UI); the endpoint
+  then calls the same handler.
 - UI texts only from i18next dictionaries by key; no hardcoded texts. Every new or
   changed text goes to both `pl` (default) and `en` in the same change
  .

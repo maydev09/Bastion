@@ -35,7 +35,7 @@ public class RankOffersTests
     [Test]
     public void An_amenity_is_unknown_until_the_detail_page_is_fetched()
     {
-        var balcony = new Preference { Criterion = PreferenceCriterion.Feature, Feature = Feature.Balcony, Importance = PreferenceImportance.Must };
+        var balcony = new Preference { Criterion = PreferenceCriterion.Feature, Feature = Feature.Balcony, Importance = PreferenceImportance.Nice };
 
         var notFetched = RankOffersHandler.Rate(balcony, new RankingRow { Id = 1 });
         var notListed = RankOffersHandler.Rate(balcony, Fetched);
@@ -47,6 +47,16 @@ public class RankOffersTests
             Assert.That((notListed.Points, notListed.Known), Is.EqualTo((0, true)));
             Assert.That((listed.Points, listed.Known), Is.EqualTo((100, true)));
         });
+    }
+
+    [Test]
+    public void A_must_amenity_left_unticked_is_unknown_not_a_no()
+    {
+        var parking = new Preference { Criterion = PreferenceCriterion.Feature, Feature = Feature.Parking, Importance = PreferenceImportance.Must };
+
+        var rating = RankOffersHandler.Rate(parking, Fetched);
+
+        Assert.That((rating.Points, rating.Known), Is.EqualTo((50, false)));
     }
 
     [Test]
@@ -88,6 +98,7 @@ public class RankOffersTests
             Assert.That(new Preference { Criterion = PreferenceCriterion.Feature, Importance = PreferenceImportance.Nice }.FindProblem(), Does.Contain("feature"));
             Assert.That(new Preference { Criterion = PreferenceCriterion.Rooms, Importance = PreferenceImportance.Nice }.FindProblem(), Does.Contain("idealMin"));
             Assert.That(Range(PreferenceCriterion.TotalCostPln, idealMax: 3000, acceptableMax: 2500).FindProblem(), Is.Not.Null);
+            Assert.That(Range(PreferenceCriterion.AreaM2, idealMin: 40, acceptableMax: 70).FindProblem(), Does.Contain("acceptableMax needs idealMax"));
             Assert.That(Range(PreferenceCriterion.TotalCostPln, idealMax: 3000, acceptableMax: 3300).FindProblem(), Is.Null);
         });
     }

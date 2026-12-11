@@ -105,6 +105,11 @@ public sealed class HousingTools(
         [Description("Offers per page, at most 20.")] int pageSize = 10,
         CancellationToken cancellationToken = default)
     {
+        if (preferences is null)
+        {
+            throw new McpException("preferences is required: one {criterion, importance, ...} per wish of the person.");
+        }
+
         if (preferences.Select(p => p.FindProblem()).FirstOrDefault(p => p is not null) is { } problem)
         {
             throw new McpException(problem);

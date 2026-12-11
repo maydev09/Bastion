@@ -17,7 +17,7 @@ public sealed class RankOffersHandler(IOfferRepository repository, ListOffersHan
         "Ranks the listed offers that match the filter (each flat once; offers the statistics leave out, such as rooms, parking "
         + "spaces, auctions and prices per person, only when the filter asks for them with countedInStatistics or exclusionReason) "
         + "by attractiveness for the given preferences. Each preference gives an offer 0 to 100 points: an amenity listed on the "
-        + "detail page 100, not listed 0; a yes/no attribute Yes 100, No 0; a set of values 100 when the offer's value is in it, "
+        + "detail page 100, not listed 0 (unknown for Must, as sellers leave amenities unticked); a yes/no attribute Yes 100, No 0; a set of values 100 when the offer's value is in it, "
         + "else 0; a range 100 from idealMin to idealMax, falling linearly to 0 at acceptableMin or acceptableMax (0 outside the "
         + "ideal range without them); Score the value-for-money score itself. RatherNot and MustNot count the opposite (100 minus "
         + "the points). A value the offer does not give (no detail page yet, not stated, no monthly cost or score) is unknown: 50 "
@@ -60,7 +60,11 @@ public sealed class RankOffersHandler(IOfferRepository repository, ListOffersHan
         (int? Points, string? Value) reading = preference.Criterion switch
         {
             PreferenceCriterion.Feature when !row.DetailsFetched => (null, null),
-            PreferenceCriterion.Feature => row.HasFeature(preference.Feature!.Value) ? (100, "listed") : (0, "not listed"),
+            PreferenceCriterion.Feature when row.HasFeature(preference.Feature!.Value) => (100, "listed"),
+            // Sellers often leave an amenity unticked that the description has (parking in the 2026-12-10 test), so a must
+            // does not drop an offer for it: not listed is unknown there, and only counts as a weak no for the softer wishes.
+            PreferenceCriterion.Feature when preference.Importance == PreferenceImportance.Must => (null, "not listed"),
+            PreferenceCriterion.Feature => (0, "not listed"),
             PreferenceCriterion.Furnished => RateAnswer(row.Furnished),
             PreferenceCriterion.RentToStudents => RateAnswer(row.RentToStudents),
             PreferenceCriterion.BuildingType => RateChoice(row.BuildingType, preference.BuildingTypes),

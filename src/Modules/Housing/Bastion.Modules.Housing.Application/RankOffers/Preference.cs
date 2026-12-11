@@ -65,6 +65,11 @@ public sealed record Preference
             return $"A {Criterion} preference needs idealMin or idealMax.";
         }
 
+        if (AcceptableMin is not null && IdealMin is null || AcceptableMax is not null && IdealMax is null)
+        {
+            return $"{Criterion}: acceptableMin needs idealMin and acceptableMax needs idealMax (the acceptable bound softens the ideal one on its side).";
+        }
+
         if (IdealMin > IdealMax)
         {
             return $"{Criterion}: idealMin is above idealMax.";
