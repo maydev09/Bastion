@@ -1576,40 +1576,44 @@ public class HousingImportTests
     }
 
     [Test]
-    public async Task Anonymizing_again_masks_what_older_rules_missed_and_goes_on_past_a_lost_page()
+    public async Task Anonymizing_again_masks_what_older_rules_missed_and_goes_on_past_lost_and_damaged_pages()
     {
         await using var factory = App(s => s.Replace(ServiceDescriptor.Singleton<IOfferSource>(_source)));
         using var client = factory.CreateClient();
         _source.MaskedName = "nobody";
-        _source.Pages = [[Small with { Title = "Flat of Jan Kowalski" }]];
+        _source.Pages = [[Small with { Title = "Flat of Jan Kowalski" }], [Large]];
         _source.Details["1"] = new ParsedOfferDetails(Description: "Call Jan Kowalski");
         await RunDetails(client);
         await Sql("""
             INSERT INTO housing.offer_change (offer_id, changed_at, changes)
             SELECT id, now(), '{"description": ["Call Jan Kowalski", "Call Jan"], "price": [2300, 2200]}' FROM housing.offer
+            WHERE external_id = '1'
             """);
-        var listingPage = await Scalar<int>($"SELECT id FROM housing.raw_capture WHERE kind = {(int)CaptureKind.ListingPage}");
-        File.Delete(Directory.GetFiles(_rawPath, $"{listingPage}.zst", SearchOption.AllDirectories).Single());
+        var lostPage = await Scalar<int>($"SELECT min(id) FROM housing.raw_capture WHERE kind = {(int)CaptureKind.ListingPage}");
+        var damagedPage = await Scalar<int>($"SELECT max(id) FROM housing.raw_capture WHERE kind = {(int)CaptureKind.ListingPage}");
+        File.Delete(Directory.GetFiles(_rawPath, $"{lostPage}.zst", SearchOption.AllDirectories).Single());
+        await File.WriteAllTextAsync(Directory.GetFiles(_rawPath, $"{damagedPage}.zst", SearchOption.AllDirectories).Single(), "not zstd");
         _source.MaskedName = "Kowalski";
 
         var first = await JobRuns.Run(client, AnonymizeStoredData);
         var second = await JobRuns.Run(client, AnonymizeStoredData);
-        var card = await GetCardAsync(client);
+        var card = await CardOf(client, "Flat of Jan ***");
         var change = await Scalar<string>("SELECT changes::text FROM housing.offer_change");
-        var file = Directory.GetFiles(_rawPath, "*.zst", SearchOption.AllDirectories).Single();
+        var detailPage = await Scalar<int>($"SELECT id FROM housing.raw_capture WHERE kind = {(int)CaptureKind.DetailPage}");
+        var file = Directory.GetFiles(_rawPath, $"{detailPage}.zst", SearchOption.AllDirectories).Single();
         await using var zstd = new DecompressionStream(File.OpenRead(file));
         var stored = await new StreamReader(zstd).ReadToEndAsync();
-        var hash = await Scalar<string>($"SELECT sha256 FROM housing.raw_capture WHERE id <> {listingPage}");
+        var hash = await Scalar<string>($"SELECT sha256 FROM housing.raw_capture WHERE id = {detailPage}");
 
         Assert.Multiple(() =>
         {
             Assert.That(first.Summary!.Counts, Is.EquivalentTo(new Dictionary<string, long>
             {
-                ["pages"] = 2, ["anonymizedPages"] = 1, ["failedPages"] = 1, ["anonymizedOffers"] = 1, ["anonymizedChanges"] = 1,
+                ["pages"] = 3, ["anonymizedPages"] = 1, ["failedPages"] = 2, ["anonymizedOffers"] = 1, ["anonymizedChanges"] = 1,
             }));
             Assert.That(second.Summary!.Counts, Is.EquivalentTo(new Dictionary<string, long>
             {
-                ["pages"] = 2, ["anonymizedPages"] = 0, ["failedPages"] = 1, ["anonymizedOffers"] = 0, ["anonymizedChanges"] = 0,
+                ["pages"] = 3, ["anonymizedPages"] = 0, ["failedPages"] = 2, ["anonymizedOffers"] = 0, ["anonymizedChanges"] = 0,
             }));
             Assert.That((card.Title, card.Description), Is.EqualTo(("Flat of Jan ***", "Call Jan ***")));
             Assert.That(change, Does.Contain("[\"Call Jan ***\", \"Call Jan\"]").And.Contain("[2300, 2200]"));

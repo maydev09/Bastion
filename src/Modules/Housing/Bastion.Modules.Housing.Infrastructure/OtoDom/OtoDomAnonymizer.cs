@@ -175,13 +175,19 @@ public static partial class OtoDomAnonymizer
         return StrictPhoneRegex().Replace(EmailRegex().Replace(html, anonymizationMask), anonymizationMask);
     }
 
-    // The phone numbers found are added to the masked texts: the markup repeats the free text.
-    private static string MaskFreeText(string text, HashSet<string> masked, string anonymizationMask) =>
-        PhoneRegex().Replace(EmailRegex().Replace(text, anonymizationMask), phone =>
+    // The phone numbers found are added to the masked texts: the markup repeats the free text. The strict rule runs too:
+    // the wide one leaves two numbers in a row ("600 100 200 / 601 200 300"), which read as one long run of digits.
+    private static string MaskFreeText(string text, HashSet<string> masked, string anonymizationMask)
+    {
+        string Mask(Match phone)
         {
             masked.Add(phone.Value);
             return anonymizationMask;
-        });
+        }
+
+        var withoutPhones = PhoneRegex().Replace(EmailRegex().Replace(text, anonymizationMask), Mask);
+        return StrictPhoneRegex().Replace(withoutPhones, Mask);
+    }
 
     // Masks e-mail addresses and phone numbers in a text the portal shows, such as a description stored earlier.
     public static string MaskContacts(string text, string anonymizationMask) => MaskFreeText(text, [], anonymizationMask);
@@ -196,7 +202,7 @@ public static partial class OtoDomAnonymizer
 
     // Between the digits of a phone number in free text, as sellers hide their numbers from portals. Not a comma, a plus or
     // a semicolon: they separate lists of bus lines and amounts ("2400 + 600 + 50").
-    private const string PhoneSeparator = @"(?:[\s.()x*#_/\-–—•]|&nbsp;)";
+    private const string PhoneSeparator = @"(?:[\s.()xX*#_/\-–—•]|&nbsp;)";
 
     // In free text: nine digits, as a Polish number has (with 48 or a leading 0 before them), or a number after + or 00, with
     // up to three separators between any two digits: 600 100 200, +48 600 100 200, (12) 345 67 89, 012/423-05-04, 600x100x200,

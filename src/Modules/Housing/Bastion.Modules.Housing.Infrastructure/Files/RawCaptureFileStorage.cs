@@ -42,7 +42,15 @@ public sealed class RawCaptureFileStorage(IOptions<RawCaptureOptions> options, I
         await using var input = File.OpenRead(file);
         await using var zstd = new DecompressionStream(input);
         using var content = new MemoryStream();
-        await zstd.CopyToAsync(content, cancellationToken);
+        try
+        {
+            await zstd.CopyToAsync(content, cancellationToken);
+        }
+        catch (ZstdException)
+        {
+            return null;
+        }
+
         return content.ToArray();
     }
 
