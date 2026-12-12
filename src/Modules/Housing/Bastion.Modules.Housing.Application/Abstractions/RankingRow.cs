@@ -1,3 +1,4 @@
+using Bastion.Modules.Housing.Application.Places;
 using Bastion.Modules.Housing.Domain;
 
 namespace Bastion.Modules.Housing.Application.Abstractions;
@@ -45,5 +46,61 @@ public sealed record RankingRow
     // The amenities the detail page lists, as stored in housing.offer_feature.
     public int[] FeatureIds { get; init; } = [];
 
+    public decimal? Latitude { get; init; }
+
+    public decimal? Longitude { get; init; }
+
+    // How far the real place may be from the pin, in metres; 0 for an exact pin.
+    public int? LocationRadiusM { get; init; }
+
+    // Whether the offer's surroundings (housing.offer_point_of_interest) are measured: before it no distance is known.
+    public bool SurroundingsMeasured { get; init; }
+
+    // Of the categories the ranking asked for, those with a point of interest within the search radius and the distance to
+    // the nearest of each, in the same order.
+    public int[] NearestCategoryIds { get; init; } = [];
+
+    public int[] NearestDistancesM { get; init; } = [];
+
+    // Whether the offer's place has a point, so its distances to bigger places are known.
+    public bool PlaceLocated { get; init; }
+
+    public PlaceKind? PlaceKind { get; init; }
+
+    public PlaceRole? PlaceRole { get; init; }
+
+    public int? Population { get; init; }
+
+    // From the offer's place to the nearest place of each tier (housing.place_nearby, rank 1), in the same order. A tier the
+    // place meets itself has no row: Warszawa is its own metropolis.
+    public int[] NearbyTierIds { get; init; } = [];
+
+    public decimal[] NearbyKms { get; init; } = [];
+
     public bool HasFeature(Feature feature) => FeatureIds.Contains((int)feature);
+
+    // Null when the category has no point of interest within the search radius.
+    public int? FindNearestDistanceM(PointOfInterestCategory category)
+    {
+        var index = Array.IndexOf(NearestCategoryIds, (int)category);
+        return index >= 0 ? NearestDistancesM[index] : null;
+    }
+
+    // 0 when the place meets the tier itself; null when the place is not known, has no point, or lacks the row for another
+    // reason (its nearby places not computed yet).
+    public decimal? FindCityKm(NearbyTier tier, int metropolisMinPopulation)
+    {
+        if (!PlaceLocated)
+        {
+            return null;
+        }
+
+        var index = Array.IndexOf(NearbyTierIds, (int)tier);
+        if (index >= 0)
+        {
+            return NearbyKms[index];
+        }
+
+        return NearbyPlaces.IsMetBy(tier, PlaceKind, PlaceRole, Population, metropolisMinPopulation) ? 0 : null;
+    }
 }

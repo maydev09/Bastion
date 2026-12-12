@@ -917,6 +917,47 @@ public class HousingImportTests
     }
 
     [Test]
+    public async Task Mcp_ranks_offers_by_their_distances()
+    {
+        await using var factory = App(WithFakes, FewPointsOfInterest);
+        using var http = factory.CreateClient();
+        await JobRuns.Run(http, ImportPlaces);
+        await JobRuns.Run(http, ImportPointsOfInterest);
+        _source.Pages = [[Small with { LocationKey = WarszawaKey }, Large with { LocationKey = GoscicinoKey }]];
+        _source.Details["1"] = new ParsedOfferDetails(Latitude: 52.2297m, Longitude: 21.0122m);
+        await RunImport(http);
+        var transport = new HttpClientTransport(new HttpClientTransportOptions { Endpoint = new Uri(http.BaseAddress!, "/mcp") }, http);
+        await using var mcp = await McpClient.CreateAsync(transport);
+        const string Preferences = """
+            [{ "criterion": "NearestDistanceM", "category": "Supermarket", "importance": "Important", "idealMax": 500 },
+             { "criterion": "PointDistanceM", "latitude": 52.2297, "longitude": 21.0280, "importance": "Nice", "idealMax": 500, "acceptableMax": 1500 },
+             { "criterion": "CityDistanceKm", "tier": "VoivodeshipCapital", "importance": "Nice", "idealMax": 50 }]
+            """;
+
+        var ranked = await mcp.CallToolAsync("housing_rank_offers", JsonSerializer.Deserialize<Dictionary<string, object?>>(
+            $$"""{ "preferences": {{Preferences}} }"""));
+        var result = JsonDocument.Parse(((TextContentBlock)ranked.Content.Single()).Text).RootElement;
+        var items = result.GetProperty("items").EnumerateArray().ToList();
+        var inWarszawa = items[0].GetProperty("attractiveness").GetProperty("breakdown").EnumerateArray().ToList();
+        var inGoscicino = items[1].GetProperty("attractiveness").GetProperty("breakdown").EnumerateArray().ToList();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(ranked.IsError, Is.Not.True, ((TextContentBlock)ranked.Content.Single()).Text);
+            Assert.That(items.Select(i => i.GetProperty("offer").GetProperty("title").GetString()), Is.EqualTo(new[] { "Small apartment", "Large apartment" }));
+            // Lidl is about 300 m away; the point about 1 070 m east (0.0158° of longitude at 52°N); Warszawa is a
+            // voivodeship capital itself.
+            Assert.That(inWarszawa.Select(r => (r.GetProperty("points").GetInt32(), r.GetProperty("known").GetBoolean())),
+                Is.EqualTo(new[] { (100, true), (42, true), (100, true) }));
+            Assert.That(inWarszawa[0].GetProperty("category").GetString(), Is.EqualTo("Supermarket"));
+            // The Gościcino offer has no point, so its surroundings and the distance to the point are unknown; its village
+            // is some 300 km from Warszawa, the only voivodeship capital of this test.
+            Assert.That(inGoscicino.Select(r => (r.GetProperty("points").GetInt32(), r.GetProperty("known").GetBoolean())),
+                Is.EqualTo(new[] { (50, false), (50, false), (0, true) }));
+        });
+    }
+
+    [Test]
     public async Task Price_histogram_copes_with_a_price_far_beyond_the_others()
     {
         await using var factory = App(WithFakes);

@@ -36,9 +36,13 @@ public interface IOfferRepository
     Task<IReadOnlyList<StatisticsRow>> ListStatisticsRowsAsync(
         OfferFilter filter, IReadOnlyList<PopulationRange> placeSizes, CancellationToken cancellationToken);
 
-    // One row per listed offer that matches the filter (each flat once, as the list), for the ranking to score.
+    // One row per listed offer that matches the filter (each flat once, as the list), for the ranking to score, with the
+    // distances to the nearest point of interest of nearestCategories only.
     Task<IReadOnlyList<RankingRow>> ListRankingRowsAsync(
-        OfferFilter filter, IReadOnlyList<PopulationRange> placeSizes, CancellationToken cancellationToken);
+        OfferFilter filter,
+        IReadOnlyList<PopulationRange> placeSizes,
+        IReadOnlyList<PointOfInterestCategory> nearestCategories,
+        CancellationToken cancellationToken);
 
     // The offers with these ids as the list shows them, also removed ones.
     Task<IReadOnlyList<OfferListItem>> ListByIdsAsync(IReadOnlyList<int> ids, CancellationToken cancellationToken);

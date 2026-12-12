@@ -21,22 +21,22 @@ public static class NearbyPlaces
         foreach (var point in located)
         {
             var place = point.Place;
-            if (place.Kind != PlaceKind.Town)
+            if (!IsMetBy(NearbyTier.Town, place.Kind, place.Role, place.Population, metropolisMinPopulation))
             {
                 AddNearest(NearbyTier.Town, towns);
             }
 
-            if (place.Role is not (PlaceRole.CountySeat or PlaceRole.VoivodeshipCapital))
+            if (!IsMetBy(NearbyTier.CountySeat, place.Kind, place.Role, place.Population, metropolisMinPopulation))
             {
                 AddNearest(NearbyTier.CountySeat, countySeats);
             }
 
-            if (place.Role != PlaceRole.VoivodeshipCapital)
+            if (!IsMetBy(NearbyTier.VoivodeshipCapital, place.Kind, place.Role, place.Population, metropolisMinPopulation))
             {
                 AddNearest(NearbyTier.VoivodeshipCapital, capitals);
             }
 
-            if (!(place.Kind == PlaceKind.Town && place.Population >= metropolisMinPopulation))
+            if (!IsMetBy(NearbyTier.Metropolis, place.Kind, place.Role, place.Population, metropolisMinPopulation))
             {
                 AddNearest(NearbyTier.Metropolis, metropolises);
             }
@@ -65,6 +65,18 @@ public static class NearbyPlaces
 
         return result;
     }
+
+    // Whether a place is of the tier itself, so it has no nearest place of it. Big cities are listed around every place.
+    public static bool IsMetBy(NearbyTier tier, PlaceKind? kind, PlaceRole? role, int? population, int metropolisMinPopulation) =>
+        tier switch
+        {
+            NearbyTier.Town => kind == PlaceKind.Town,
+            NearbyTier.CountySeat => role is PlaceRole.CountySeat or PlaceRole.VoivodeshipCapital,
+            NearbyTier.VoivodeshipCapital => role == PlaceRole.VoivodeshipCapital,
+            NearbyTier.Metropolis => kind == PlaceKind.Town && population >= metropolisMinPopulation,
+            NearbyTier.BigCity => false,
+            _ => throw new ArgumentOutOfRangeException(nameof(tier), tier, null),
+        };
 
     private static decimal Round(double km) => Math.Round((decimal)km, 1);
 
