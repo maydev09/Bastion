@@ -48,7 +48,7 @@ public sealed class RankOffersHandler(IOfferRepository repository, ListOffersHan
             .Distinct()
             .ToList();
         var rows = await repository.ListRankingRowsAsync(filter, placeSizes, nearestCategories, cancellationToken);
-        var rated = rows.Select(row => (Row: row, Ratings: preferences.Select(p => Rate(p, row)).ToList())).ToList();
+        var rated = rows.Select(row => (Row: row, Ratings: preferences.Select(p => Rate(p, row, sizes.Value.Town.Metropolis)).ToList())).ToList();
         var ranked = rated
             .Where(r => !r.Ratings.Any(IsBroken))
             .Select(r => (r.Row, Attractiveness: Combine(r.Ratings)))
@@ -65,7 +65,7 @@ public sealed class RankOffersHandler(IOfferRepository repository, ListOffersHan
         return new OfferRanking(Method, rows.Count, rows.Count - ranked.Count, ranked.Count, page.Page, page.PageSize, items);
     }
 
-    public static PreferenceRating Rate(Preference preference, RankingRow row)
+    public static PreferenceRating Rate(Preference preference, RankingRow row, int metropolisMinPopulation)
     {
         (int? Points, string? Value) reading = preference.Criterion switch
         {
@@ -93,7 +93,7 @@ public sealed class RankOffersHandler(IOfferRepository repository, ListOffersHan
                 RateRange((decimal?)MeasureDistanceM(latitude, longitude, preference.Latitude!.Value, preference.Longitude!.Value), preference),
                 row),
             PreferenceCriterion.PointDistanceM => (null, null),
-            PreferenceCriterion.CityDistanceKm => RateRange(row.FindCityKm(preference.Tier!.Value), preference),
+            PreferenceCriterion.CityDistanceKm => RateRange(row.FindCityKm(preference.Tier!.Value, metropolisMinPopulation), preference),
             PreferenceCriterion.Score => row.Score is { } score ? (score, score.ToString(CultureInfo.InvariantCulture)) : (null, null),
             _ => throw new ArgumentOutOfRangeException(nameof(preference), preference.Criterion, null),
         };

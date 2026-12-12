@@ -1,3 +1,4 @@
+using Bastion.Modules.Housing.Application.Places;
 using Bastion.Modules.Housing.Domain;
 
 namespace Bastion.Modules.Housing.Application.Abstractions;
@@ -64,6 +65,12 @@ public sealed record RankingRow
     // Whether the offer's place has a point, so its distances to bigger places are known.
     public bool PlaceLocated { get; init; }
 
+    public PlaceKind? PlaceKind { get; init; }
+
+    public PlaceRole? PlaceRole { get; init; }
+
+    public int? Population { get; init; }
+
     // From the offer's place to the nearest place of each tier (housing.place_nearby, rank 1), in the same order. A tier the
     // place meets itself has no row: Warszawa is its own metropolis.
     public int[] NearbyTierIds { get; init; } = [];
@@ -79,8 +86,9 @@ public sealed record RankingRow
         return index >= 0 ? NearestDistancesM[index] : null;
     }
 
-    // Null when the offer's place is not known or has no point; 0 when the place meets the tier itself.
-    public decimal? FindCityKm(NearbyTier tier)
+    // 0 when the place meets the tier itself; null when the place is not known, has no point, or lacks the row for another
+    // reason (its nearby places not computed yet).
+    public decimal? FindCityKm(NearbyTier tier, int metropolisMinPopulation)
     {
         if (!PlaceLocated)
         {
@@ -88,6 +96,11 @@ public sealed record RankingRow
         }
 
         var index = Array.IndexOf(NearbyTierIds, (int)tier);
-        return index >= 0 ? NearbyKms[index] : 0;
+        if (index >= 0)
+        {
+            return NearbyKms[index];
+        }
+
+        return NearbyPlaces.IsMetBy(tier, PlaceKind, PlaceRole, Population, metropolisMinPopulation) ? 0 : null;
     }
 }

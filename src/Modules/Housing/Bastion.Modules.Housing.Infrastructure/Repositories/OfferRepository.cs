@@ -1076,7 +1076,6 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
         return rows.AsList();
     }
 
-    // The values of every condition BuildWhere may add.
     // The distances come from two lookups joined once (offer_nearest: only the categories asked for; place_nearest_city:
     // every place), as a subquery per offer took about a second for all of Poland.
     public async Task<IReadOnlyList<RankingRow>> ListRankingRowsAsync(
@@ -1103,7 +1102,7 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
                 o.latitude, o.longitude, o.location_radius_m,
                 EXISTS (SELECT 1 FROM housing.offer_point_of_interest p WHERE p.offer_id = o.id) AS surroundings_measured,
                 COALESCE(nearest.category_ids, ARRAY[]::integer[]) AS nearest_category_ids, COALESCE(nearest.distances_m, ARRAY[]::integer[]) AS nearest_distances_m,
-                pl.latitude IS NOT NULL AS place_located,
+                pl.latitude IS NOT NULL AS place_located, pl.kind AS place_kind, pl.role AS place_role, pl.population,
                 COALESCE(city.tier_ids, ARRAY[]::integer[]) AS nearby_tier_ids, COALESCE(city.kms, ARRAY[]::numeric[]) AS nearby_kms
             FROM housing.offer o
             LEFT JOIN housing.monthly_cost mc ON mc.offer_id = o.id

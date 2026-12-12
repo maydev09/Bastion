@@ -74,6 +74,10 @@ public sealed record Preference
         PreferenceCriterion.NearestDistanceM when Category is null => "A NearestDistanceM preference needs category.",
         PreferenceCriterion.PointDistanceM when Latitude is null || Longitude is null =>
             "A PointDistanceM preference needs latitude and longitude.",
+        // Offers are only in Poland, so a point elsewhere is a mistake, most often latitude and longitude swapped.
+        PreferenceCriterion.PointDistanceM when Latitude is < 49 or > 55 || Longitude is < 14 or > 24.2m =>
+            $"PointDistanceM: latitude {Latitude}, longitude {Longitude} is outside Poland (latitude 49 to 55, longitude 14 to "
+            + "24.2); check that latitude comes first.",
         // Big cities are counted only within a radius, so a place without one says nothing about its distance.
         PreferenceCriterion.CityDistanceKm when Tier is null or NearbyTier.BigCity =>
             "A CityDistanceKm preference needs tier: Town, CountySeat, VoivodeshipCapital or Metropolis.",
