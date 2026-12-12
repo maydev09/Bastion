@@ -1077,23 +1077,47 @@ public sealed class OfferRepository(NpgsqlDataSource db, IOptions<MonthlyCostOpt
     }
 
     // The values of every condition BuildWhere may add.
+    // The distances come from two lookups joined once (offer_nearest: only the categories asked for; place_nearest_city:
+    // every place), as a subquery per offer took about a second for all of Poland.
     public async Task<IReadOnlyList<RankingRow>> ListRankingRowsAsync(
-        OfferFilter filter, IReadOnlyList<PopulationRange> placeSizes, CancellationToken cancellationToken)
+        OfferFilter filter,
+        IReadOnlyList<PopulationRange> placeSizes,
+        IReadOnlyList<PointOfInterestCategory> nearestCategories,
+        CancellationToken cancellationToken)
     {
         var sql = $"""
+            WITH offer_nearest AS (
+                SELECT offer_id, array_agg(category ORDER BY category) AS category_ids, array_agg(distance_m ORDER BY category) AS distances_m
+                FROM housing.offer_point_of_interest
+                WHERE category = ANY(@NearestCategories)
+                GROUP BY offer_id),
+            place_nearest_city AS (
+                SELECT place_id, array_agg(tier ORDER BY tier) AS tier_ids, array_agg(km ORDER BY tier) AS kms
+                FROM housing.place_nearby
+                WHERE rank = 1
+                GROUP BY place_id)
             SELECT o.id, CASE WHEN mc.currency = @PriceCurrency THEN mc.total END AS total_cost_pln, mc.certainty, {PricePln} AS price_pln,
                 o.area_m2, o.rooms, {FloorNumber} AS floor, o.build_year, o.building_type, o.condition, o.heating, o.seller_type,
                 o.furnished, o.rent_to_students, df.fetched_at IS NOT NULL AS details_fetched, cc.score,
-                ARRAY(SELECT f.feature FROM housing.offer_feature f WHERE f.offer_id = o.id) AS feature_ids
+                ARRAY(SELECT f.feature FROM housing.offer_feature f WHERE f.offer_id = o.id) AS feature_ids,
+                o.latitude, o.longitude, o.location_radius_m,
+                EXISTS (SELECT 1 FROM housing.offer_point_of_interest p WHERE p.offer_id = o.id) AS surroundings_measured,
+                COALESCE(nearest.category_ids, ARRAY[]::integer[]) AS nearest_category_ids, COALESCE(nearest.distances_m, ARRAY[]::integer[]) AS nearest_distances_m,
+                pl.latitude IS NOT NULL AS place_located,
+                COALESCE(city.tier_ids, ARRAY[]::integer[]) AS nearby_tier_ids, COALESCE(city.kms, ARRAY[]::numeric[]) AS nearby_kms
             FROM housing.offer o
             LEFT JOIN housing.monthly_cost mc ON mc.offer_id = o.id
             LEFT JOIN housing.cost_comparison cc ON cc.offer_id = o.id
             LEFT JOIN housing.offer_detail_fetch df ON df.offer_id = o.id
+            LEFT JOIN offer_nearest nearest ON nearest.offer_id = o.id
+            LEFT JOIN housing.place pl ON pl.id = o.place_id
+            LEFT JOIN place_nearest_city city ON city.place_id = o.place_id
             WHERE {BuildWhere(filter, placeSizes)}
             """;
+        var parameters = BuildParameters(filter, placeSizes);
+        parameters.Add("NearestCategories", nearestCategories.Select(c => (int)c).ToArray());
         await using var connection = await db.OpenConnectionAsync(cancellationToken);
-        var rows = await connection.QueryAsync<RankingRow>(
-            new CommandDefinition(sql, BuildParameters(filter, placeSizes), cancellationToken: cancellationToken));
+        var rows = await connection.QueryAsync<RankingRow>(new CommandDefinition(sql, parameters, cancellationToken: cancellationToken));
         return rows.AsList();
     }
 

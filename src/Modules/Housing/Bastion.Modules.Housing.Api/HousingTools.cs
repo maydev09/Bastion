@@ -96,8 +96,13 @@ public sealed class HousingTools(
         + "{criterion: Feature, feature: Balcony, importance: Must}; \"balkon fajnie, nie musi\" = Feature Balcony Nice; "
         + "\"do 3 000 zł, max 3 300\" = {criterion: TotalCostPln, importance: Important, idealMax: 3000, acceptableMax: 3300}; "
         + "\"raczej nie parter\" = {criterion: Floor, importance: RatherNot, idealMax: 0}; \"tylko od osoby prywatnej\" = "
-        + "{criterion: SellerType, importance: Must, sellerTypes: [Private]}; \"liczy się cena\" = Score Important. Put hard "
-        + "limits the person states (place, rooms) in the filter. " + RankOffersHandler.Method)]
+        + "{criterion: SellerType, importance: Must, sellerTypes: [Private]}; \"liczy się cena\" = Score Important; \"pieszo do "
+        + "pociągu, max kwadrans\" = {criterion: NearestDistanceM, category: RailStation, importance: Important, idealMax: 800, "
+        + "acceptableMax: 1300}; \"biuro przy rondzie Daszyńskiego\" = {criterion: PointDistanceM, latitude: 52.2302, longitude: "
+        + "20.9836, importance: Important, idealMax: 3000, acceptableMax: 10000}; \"w godzinę do dużego miasta\" = {criterion: "
+        + "CityDistanceKm, tier: VoivodeshipCapital, importance: Important, idealMax: 40, acceptableMax: 70} (Metropolis only for "
+        + "the biggest cities, e.g. not Rzeszów); \"nie przy fabryce\" = "
+        + "NearestDistanceM IndustrialWorks MustNot idealMax 500. Put hard limits the person states (place, rooms) in the filter. " + RankOffersHandler.Method)]
     public async Task<OfferRanking> RankOffers(
         [Description("The person's wishes, one per preference.")] IReadOnlyList<Preference> preferences,
         [Description(FilterDescription)] OfferFilterQuery? filter = null,

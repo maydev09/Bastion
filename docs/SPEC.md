@@ -110,7 +110,8 @@ Replaces the legacy flat offers scraper.
   never committed or published), imported by a job every 3 months; every collecting run measures new and moved offers.
   A map on the card (MapLibre, vector tiles from OpenFreeMap fetched by the browser) shows the offer's point, its circle
   when the point is approximate, and the nearest place of each category with the category's icon, which opens it on
-  OpenStreetMap. Walking times (a routing engine) and filters by distance come later.
+  OpenStreetMap. Walking times (a routing engine) and filters by distance on the offer list come later; the MCP ranking
+  already takes distances (Ranking by preferences).
 - **Duplicates of one seller:** offers of one seller that list one flat are stored as one flat (`offer_duplicate`,
   recalculated at the end of every collecting run): posted twice under the seller's same number, or listed again after
   the earlier listing was removed, with a nearly unchanged description. Both offers stay; the offer list, the filter
@@ -121,9 +122,11 @@ Replaces the legacy flat offers scraper.
   nice, rather not, must not); one MCP tool ranks the listed offers by attractiveness for those wishes, each with a
   breakdown (the offer's value, its points, whether it is known) and the share of the wishes its data answers. Wishes
   are amenities, yes/no attributes, sets of values (building type, condition, heating, seller), ranges (monthly cost,
-  price, area, rooms, floor, build year) and the value-for-money score; must and must not drop only an offer known to
-  break them, an unknown value keeps it, flagged. The wishes come with the request and are never stored; the ranking
-  reads stored values only (all of Poland in about 0.4 s on a developer machine). Not yet: distances, transparency, places, a UI.
+  price, area, rooms, floor, build year), distances (to the nearest place of a surroundings category, to a point such as an
+  office, from the offer's town or village to the nearest town, county seat, voivodeship capital or metropolis) and the
+  value-for-money score; must and must not drop only an offer known to break them, an unknown value keeps it, flagged. The
+  wishes come with the request and are never stored; the ranking reads stored values only (all of Poland in under 0.7 s on
+  a developer machine). Not yet: transparency, places, a UI.
 - **Duplicates across sellers and portals:** offers that are probably the same flat listed by different agencies or on
   different portals are grouped, so the list shows one entry with links to every source. A grouping is a suggestion:
   the user can confirm or split it.

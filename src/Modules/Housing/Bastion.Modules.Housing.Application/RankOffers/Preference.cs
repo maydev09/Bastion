@@ -9,7 +9,9 @@ public sealed record Preference
     [Description("What the preference is about: Feature (an amenity, see feature), Furnished, RentToStudents; BuildingType, "
         + "Condition, Heating, SellerType (one of the values in buildingTypes, conditions, heatings or sellerTypes); "
         + "TotalCostPln (price plus admin rent a month), PricePln, AreaM2, Rooms, Floor (0 the ground floor), BuildYear (a range, "
-        + "see idealMin); Score (value for money, 0 to 100).")]
+        + "see idealMin); NearestDistanceM (metres to the nearest point of interest of category), PointDistanceM (metres to the "
+        + "point at latitude and longitude), CityDistanceKm (km from the offer's town or village to the nearest place of tier), "
+        + "each a range too; Score (value for money, 0 to 100).")]
     public required PreferenceCriterion Criterion { get; init; }
 
     [Description("Must (a known no drops the offer), Important, Nice, RatherNot (points for not having it), MustNot (a known yes "
@@ -30,6 +32,22 @@ public sealed record Preference
 
     [Description("Who a SellerType preference wants to list the offer: Private, Agency, Developer.")]
     public IReadOnlyList<OfferSellerType> SellerTypes { get; init; } = [];
+
+    [Description("The surroundings category of a NearestDistanceM preference: Supermarket, ParcelLocker, TransitStop, "
+        + "RailStation, Pharmacy, Gym, SwimmingPool, Park, Forest, Cinema, Bar, Restaurant, Clinic, Hospital, Parking, "
+        + "IndustrialWorks.")]
+    public PointOfInterestCategory? Category { get; init; }
+
+    [Description("The latitude of the point of a PointDistanceM preference (an office, a university), in degrees.")]
+    public decimal? Latitude { get; init; }
+
+    [Description("The longitude of the point of a PointDistanceM preference, in degrees.")]
+    public decimal? Longitude { get; init; }
+
+    [Description("The kind of place a CityDistanceKm preference measures to: Town, CountySeat, VoivodeshipCapital or "
+        + "Metropolis (the biggest cities, the same as placeSize Metropolis). The distance is between the centers of the two "
+        + "places; the offer item's nearby lists them with their names.")]
+    public NearbyTier? Tier { get; init; }
 
     [Description("A range preference: the lowest ideal value, inclusive (in the criterion's unit).")]
     public decimal? IdealMin { get; init; }
@@ -53,8 +71,15 @@ public sealed record Preference
         PreferenceCriterion.Condition when Conditions.Count == 0 => "A Condition preference needs conditions.",
         PreferenceCriterion.Heating when Heatings.Count == 0 => "A Heating preference needs heatings.",
         PreferenceCriterion.SellerType when SellerTypes.Count == 0 => "A SellerType preference needs sellerTypes.",
+        PreferenceCriterion.NearestDistanceM when Category is null => "A NearestDistanceM preference needs category.",
+        PreferenceCriterion.PointDistanceM when Latitude is null || Longitude is null =>
+            "A PointDistanceM preference needs latitude and longitude.",
+        // Big cities are counted only within a radius, so a place without one says nothing about its distance.
+        PreferenceCriterion.CityDistanceKm when Tier is null or NearbyTier.BigCity =>
+            "A CityDistanceKm preference needs tier: Town, CountySeat, VoivodeshipCapital or Metropolis.",
         PreferenceCriterion.TotalCostPln or PreferenceCriterion.PricePln or PreferenceCriterion.AreaM2 or PreferenceCriterion.Rooms
-            or PreferenceCriterion.Floor or PreferenceCriterion.BuildYear => FindRangeProblem(),
+            or PreferenceCriterion.Floor or PreferenceCriterion.BuildYear or PreferenceCriterion.NearestDistanceM
+            or PreferenceCriterion.PointDistanceM or PreferenceCriterion.CityDistanceKm => FindRangeProblem(),
         _ => null,
     };
 

@@ -91,6 +91,66 @@ public class RankOffersTests
     }
 
     [Test]
+    public void An_incomplete_monthly_cost_already_above_the_budget_breaks_it()
+    {
+        var budget = Range(PreferenceCriterion.TotalCostPln, idealMax: 2500, acceptableMax: 2600) with { Importance = PreferenceImportance.Must };
+
+        var rating = RankOffersHandler.Rate(budget, Fetched with { TotalCostPln = 2700m, Certainty = MonthlyCostCertainty.Incomplete });
+
+        Assert.That((rating.Points, rating.Known), Is.EqualTo((0, true)));
+    }
+
+    [Test]
+    public void A_distance_from_an_approximate_pin_says_so()
+    {
+        var row = new RankingRow
+        {
+            Id = 1, SurroundingsMeasured = true, LocationRadiusM = 500,
+            NearestCategoryIds = [(int)PointOfInterestCategory.Park], NearestDistancesM = [320],
+        };
+
+        var rating = RankOffersHandler.Rate(Nearest(PointOfInterestCategory.Park, idealMax: 500), row);
+
+        Assert.That(rating.Value, Does.Contain("500"));
+    }
+
+    [Test]
+    public void A_category_with_nothing_within_the_radius_is_farther_than_any_bound()
+    {
+        var notMeasured = new RankingRow { Id = 1 };
+        var measured = new RankingRow
+        {
+            Id = 1, SurroundingsMeasured = true, NearestCategoryIds = [(int)PointOfInterestCategory.Supermarket], NearestDistancesM = [400],
+        };
+        var nearStation = Nearest(PointOfInterestCategory.RailStation, idealMax: 800);
+        var farFromWorks = Nearest(PointOfInterestCategory.IndustrialWorks, idealMin: 1000);
+        var nearShop = Nearest(PointOfInterestCategory.Supermarket, idealMax: 300, acceptableMax: 500);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(RankOffersHandler.Rate(nearStation, notMeasured).Known, Is.False);
+            Assert.That((RankOffersHandler.Rate(nearStation, measured).Points, RankOffersHandler.Rate(nearStation, measured).Known), Is.EqualTo((0, true)));
+            Assert.That(RankOffersHandler.Rate(farFromWorks, measured).Points, Is.EqualTo(100));
+            Assert.That(RankOffersHandler.Rate(nearShop, measured).Points, Is.EqualTo(50));
+        });
+    }
+
+    [Test]
+    public void A_place_that_meets_the_tier_itself_is_at_no_distance_from_it()
+    {
+        var nearCapital = Range(PreferenceCriterion.CityDistanceKm, idealMax: 20, acceptableMax: 60) with { Tier = NearbyTier.VoivodeshipCapital };
+        var capital = new RankingRow { Id = 1, PlaceLocated = true, NearbyTierIds = [(int)NearbyTier.Metropolis], NearbyKms = [290m] };
+        var village = new RankingRow { Id = 1, PlaceLocated = true, NearbyTierIds = [(int)NearbyTier.VoivodeshipCapital], NearbyKms = [40m] };
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(RankOffersHandler.Rate(nearCapital, capital).Points, Is.EqualTo(100));
+            Assert.That(RankOffersHandler.Rate(nearCapital, village).Points, Is.EqualTo(50));
+            Assert.That(RankOffersHandler.Rate(nearCapital, new RankingRow { Id = 1 }).Known, Is.False);
+        });
+    }
+
+    [Test]
     public void A_preference_without_its_target_says_what_is_missing()
     {
         Assert.Multiple(() =>
@@ -100,8 +160,16 @@ public class RankOffersTests
             Assert.That(Range(PreferenceCriterion.TotalCostPln, idealMax: 3000, acceptableMax: 2500).FindProblem(), Is.Not.Null);
             Assert.That(Range(PreferenceCriterion.AreaM2, idealMin: 40, acceptableMax: 70).FindProblem(), Does.Contain("acceptableMax needs idealMax"));
             Assert.That(Range(PreferenceCriterion.TotalCostPln, idealMax: 3000, acceptableMax: 3300).FindProblem(), Is.Null);
+            Assert.That(Range(PreferenceCriterion.NearestDistanceM, idealMax: 800).FindProblem(), Does.Contain("category"));
+            Assert.That(Range(PreferenceCriterion.PointDistanceM, idealMax: 800).FindProblem(), Does.Contain("latitude"));
+            Assert.That((Range(PreferenceCriterion.CityDistanceKm, idealMax: 30) with { Tier = NearbyTier.BigCity }).FindProblem(), Does.Contain("tier"));
+            Assert.That(Nearest(PointOfInterestCategory.Park, idealMax: 300).FindProblem(), Is.Null);
         });
     }
+
+    private static Preference Nearest(
+        PointOfInterestCategory category, decimal? idealMin = null, decimal? idealMax = null, decimal? acceptableMax = null) =>
+        Range(PreferenceCriterion.NearestDistanceM, idealMin, idealMax, acceptableMax: acceptableMax) with { Category = category };
 
     private static Preference Range(
         PreferenceCriterion criterion, decimal? idealMin = null, decimal? idealMax = null, decimal? acceptableMin = null, decimal? acceptableMax = null) =>
